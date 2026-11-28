@@ -47,7 +47,9 @@
   "bank": {
     "not_found": "Bank not found",
     "in_use": "This bank is used by {{count}} account(s).",
-    "no_file": "No file provided"
+    "no_file": "No file provided",
+    "no_login_url": "This bank has no login URL",
+    "logo_fetch_failed": "Could not fetch the site logo"
   },
   "category": {
     "not_found": "Category not found",

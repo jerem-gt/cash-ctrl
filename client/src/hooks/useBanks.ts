@@ -35,7 +35,20 @@ export function useUploadBankLogo() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, file }: { id: number; file: File }) => banksApi.uploadLogo(id, file),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.banks() }),
+    onSuccess: () => invalidateBankAndAccounts(qc),
+  });
+}
+
+/** Logo actuel du site de la banque, à comparer avec celui enregistré (rien n'est modifié). */
+export function useRemoteBankLogo() {
+  return useMutation({ mutationFn: banksApi.fetchRemoteLogo });
+}
+
+export function useApplyRemoteBankLogo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: banksApi.applyRemoteLogo,
+    onSuccess: () => invalidateBankAndAccounts(qc),
   });
 }
 

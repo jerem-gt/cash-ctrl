@@ -216,7 +216,9 @@ export function createImportRepo(db: Database) {
   const findBankByName = db.prepare<[string], { id: number }>(
     `SELECT id FROM banks WHERE name = ?`,
   );
-  const insertBank = db.prepare(`INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)`);
+  const insertBank = db.prepare(
+    `INSERT INTO banks (name, logo, logo_source, login_url) VALUES (?, ?, ?, ?)`,
+  );
   const findAccountByName = db.prepare<[number, string, number | null], { id: number }>(
     `SELECT id FROM accounts WHERE user_id = ? AND name = ? AND bank_id IS ?`,
   );
@@ -325,9 +327,14 @@ export function createImportRepo(db: Database) {
     const map = new Map<number, number>();
     for (const b of banks) {
       const existing = findBankByName.get(b.name);
+      // Ancien export sans logo_source : un logo présent est tenu pour envoyé à la main
+      const defaultSource = b.logo === null ? null : 'upload';
       const id = existing
         ? existing.id
-        : Number(insertBank.run(b.name, b.logo, b.login_url).lastInsertRowid);
+        : Number(
+            insertBank.run(b.name, b.logo, b.logo_source ?? defaultSource, b.login_url)
+              .lastInsertRowid,
+          );
       map.set(b.id, id);
     }
     return map;

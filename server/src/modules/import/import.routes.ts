@@ -146,6 +146,7 @@ export const jsonFullSchema = z.object({
       id: z.number().int().positive(),
       name: z.string().min(1).max(100),
       logo: z.string().nullable(),
+      logo_source: z.enum(['auto', 'upload']).nullable().optional(),
       login_url: z.string().nullable(),
     }),
   ),

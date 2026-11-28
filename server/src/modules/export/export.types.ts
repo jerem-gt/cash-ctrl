@@ -8,6 +8,7 @@ export interface FullExportBank {
   id: number;
   name: string;
   logo: string | null;
+  logo_source?: 'auto' | 'upload' | null;
   login_url: string | null;
 }
 

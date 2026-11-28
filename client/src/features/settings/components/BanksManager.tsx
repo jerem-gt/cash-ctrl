@@ -17,7 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ExternalLink, GripVertical } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ExternalLink, GripVertical, RefreshCw } from 'lucide-react';
 import { type ChangeEvent, type ReactNode, type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -27,9 +27,11 @@ import { SettingsCard } from '@/features/settings/components/SettingsCard.tsx';
 import { SettingsManagerSkeleton } from '@/features/settings/components/SettingsManager.tsx';
 import { useDeleteConfirmation } from '@/features/settings/hooks/useDeleteConfirmation';
 import {
+  useApplyRemoteBankLogo,
   useBanks,
   useCreateBank,
   useDeleteBank,
+  useRemoteBankLogo,
   useReorderBanks,
   useUpdateBank,
   useUploadBankLogo,
@@ -41,6 +43,9 @@ function BankEditForm({ bank, onClose }: Readonly<{ bank: Bank; onClose: () => v
   const { t: tc } = useTranslation('common');
   const updateBank = useUpdateBank();
   const uploadLogo = useUploadBankLogo();
+  const fetchRemote = useRemoteBankLogo();
+  const applyRemote = useApplyRemoteBankLogo();
+  const [remoteLogo, setRemoteLogo] = useState<string | null>(null);
   const [name, setName] = useState(bank.name);
   const [loginUrl, setLoginUrl] = useState(bank.login_url ?? '');
   const [file, setFile] = useState<File | null>(null);
@@ -57,6 +62,27 @@ function BankEditForm({ bank, onClose }: Readonly<{ bank: Bank; onClose: () => v
   };
 
   const logoSrc = preview ?? bank.logo ?? null;
+
+  const handleFetchRemote = () =>
+    fetchRemote.mutate(bank.id, {
+      onSuccess: ({ logo, same }) => {
+        if (same) {
+          showToast(t('banks.logo_up_to_date'));
+        } else {
+          setRemoteLogo(logo);
+        }
+      },
+      onError: (err) => showToast(err.message),
+    });
+
+  const handleApplyRemote = () =>
+    applyRemote.mutate(bank.id, {
+      onSuccess: () => {
+        setRemoteLogo(null);
+        showToast(t('banks.logo_replaced'));
+      },
+      onError: (err) => showToast(err.message),
+    });
 
   const handleSubmit = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -106,7 +132,7 @@ function BankEditForm({ bank, onClose }: Readonly<{ bank: Bank; onClose: () => v
         onChange={(e) => setLoginUrl(e.target.value)}
         placeholder={t('banks.login_url_placeholder')}
       />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {logoSrc && (
           <img
             src={logoSrc}
@@ -121,7 +147,49 @@ function BankEditForm({ bank, onClose }: Readonly<{ bank: Bank; onClose: () => v
           </span>
           <input type="file" accept="image/*" onChange={handleFile} className="hidden" />
         </label>
+        {bank.login_url && (
+          <button
+            type="button"
+            onClick={handleFetchRemote}
+            disabled={fetchRemote.isPending}
+            className="flex items-center gap-1 text-xs text-brand-500 hover:underline disabled:opacity-50"
+          >
+            <RefreshCw size={12} />
+            {t('banks.logo_fetch')}
+          </button>
+        )}
       </div>
+      {remoteLogo && (
+        <div className="flex flex-wrap items-center gap-2">
+          {bank.logo ? (
+            <img
+              src={bank.logo}
+              alt={t('banks.logo_current')}
+              className="w-6 h-6 object-contain rounded shrink-0"
+            />
+          ) : (
+            <span aria-label={t('banks.logo_current')}>🏦</span>
+          )}
+          <ArrowRight size={14} className="text-content-subtle shrink-0" />
+          <img
+            src={remoteLogo}
+            alt={t('banks.logo_new')}
+            className="w-6 h-6 object-contain rounded shrink-0"
+          />
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleApplyRemote}
+            disabled={applyRemote.isPending}
+          >
+            {t('banks.logo_replace')}
+          </Button>
+          <Button type="button" variant="default" size="sm" onClick={() => setRemoteLogo(null)}>
+            {t('banks.logo_keep')}
+          </Button>
+        </div>
+      )}
       <div className="flex gap-2">
         <Button
           type="submit"

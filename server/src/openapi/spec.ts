@@ -272,7 +272,8 @@ export function buildOpenApiSpec() {
         },
         post: {
           tags: ['Banks'],
-          summary: 'Créer une banque',
+          summary:
+            'Créer une banque (logo du site récupéré si une adresse de connexion est donnée)',
           security: sessionAuth,
           requestBody: body(bankSchema),
           responses: { ...r201, ...r400 },
@@ -290,7 +291,8 @@ export function buildOpenApiSpec() {
       '/api/banks/{id}': {
         put: {
           tags: ['Banks'],
-          summary: 'Modifier une banque',
+          summary:
+            'Modifier une banque (logo du site remplacé si le domaine change, sauf logo envoyé à la main)',
           security: sessionAuth,
           parameters: pId,
           requestBody: body(bankSchema),
@@ -322,6 +324,33 @@ export function buildOpenApiSpec() {
             },
           },
           responses: { ...r200(), ...r400, ...r404 },
+        },
+      },
+      '/api/banks/{id}/logo/remote': {
+        get: {
+          tags: ['Banks'],
+          summary:
+            'Logo actuel du site de la banque (data URL PNG) et indicateur « identique au logo enregistré »',
+          security: sessionAuth,
+          parameters: pId,
+          responses: {
+            ...r200(),
+            ...r400,
+            ...r404,
+            502: errorResponse('Logo du site injoignable'),
+          },
+        },
+        post: {
+          tags: ['Banks'],
+          summary: 'Remplacer le logo de la banque par celui de son site (source « auto »)',
+          security: sessionAuth,
+          parameters: pId,
+          responses: {
+            ...r200(),
+            ...r400,
+            ...r404,
+            502: errorResponse('Logo du site injoignable'),
+          },
         },
       },
 

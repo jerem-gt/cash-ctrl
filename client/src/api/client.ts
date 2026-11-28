@@ -240,6 +240,9 @@ export const banksApi = {
     const res = await fetch(`/api/banks/${id}/logo`, { method: 'POST', body: fd });
     return parseResponse<Bank>(res);
   },
+  fetchRemoteLogo: (id: number) =>
+    request<{ logo: string; same: boolean }>('GET', `/api/banks/${id}/logo/remote`),
+  applyRemoteLogo: (id: number) => request<Bank>('POST', `/api/banks/${id}/logo/remote`),
 };
 
 // Account types

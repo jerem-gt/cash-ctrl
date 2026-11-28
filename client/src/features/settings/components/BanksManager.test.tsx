@@ -153,6 +153,99 @@ describe('BanksManager', () => {
     });
   });
 
+  // ─── BankEditForm — logo du site ───────────────────────────────────────────
+
+  describe('BankEditForm — logo du site', () => {
+    const openEdit = async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<BanksManager />);
+      await screen.findByText('BNP');
+      await user.click(screen.getByRole('button', { name: /modifier/i }));
+      return user;
+    };
+
+    it("n'affiche pas le bouton sans login_url enregistrée", async () => {
+      server.use(
+        http.get('/api/banks', () => HttpResponse.json([{ ...BANKS[0], login_url: null }])),
+      );
+      await openEdit();
+      expect(screen.queryByRole('button', { name: /logo du site/i })).not.toBeInTheDocument();
+    });
+
+    it('affiche le bouton avec une login_url enregistrée', async () => {
+      await openEdit();
+      expect(screen.getByRole('button', { name: /logo du site/i })).toBeInTheDocument();
+    });
+
+    it('toast quand le logo est déjà à jour', async () => {
+      server.use(
+        http.get('/api/banks/:id/logo/remote', () =>
+          HttpResponse.json({ logo: 'data:image/png;base64,AAAA', same: true }),
+        ),
+      );
+      const user = await openEdit();
+      await user.click(screen.getByRole('button', { name: /logo du site/i }));
+      await waitFor(() =>
+        expect(document.getElementById('toast')?.textContent).toContain('déjà à jour'),
+      );
+      expect(screen.queryByRole('button', { name: /remplacer/i })).not.toBeInTheDocument();
+    });
+
+    it('compare puis remplace le logo', async () => {
+      const applySpy = vi.spyOn(banksApi, 'applyRemoteLogo');
+      const user = await openEdit();
+      await user.click(screen.getByRole('button', { name: /logo du site/i }));
+      expect(await screen.findByAltText('Logo du site')).toHaveAttribute(
+        'src',
+        'data:image/png;base64,AAAA',
+      );
+      await user.click(screen.getByRole('button', { name: /remplacer/i }));
+      await waitFor(() =>
+        expect(document.getElementById('toast')?.textContent).toContain('Logo remplacé'),
+      );
+      expect(applySpy.mock.calls[0][0]).toBe(1);
+      expect(screen.queryByRole('button', { name: /remplacer/i })).not.toBeInTheDocument();
+      applySpy.mockRestore();
+    });
+
+    it('garde le logo actuel', async () => {
+      const applySpy = vi.spyOn(banksApi, 'applyRemoteLogo');
+      const user = await openEdit();
+      await user.click(screen.getByRole('button', { name: /logo du site/i }));
+      await user.click(await screen.findByRole('button', { name: /garder/i }));
+      expect(screen.queryByRole('button', { name: /remplacer/i })).not.toBeInTheDocument();
+      expect(applySpy).not.toHaveBeenCalled();
+      applySpy.mockRestore();
+    });
+
+    it("toast l'erreur si la récupération échoue", async () => {
+      server.use(
+        http.get('/api/banks/:id/logo/remote', () =>
+          HttpResponse.json({ error: 'Site injoignable' }, { status: 502 }),
+        ),
+      );
+      const user = await openEdit();
+      await user.click(screen.getByRole('button', { name: /logo du site/i }));
+      await waitFor(() =>
+        expect(document.getElementById('toast')?.textContent).toContain('Site injoignable'),
+      );
+    });
+
+    it("toast l'erreur si le remplacement échoue", async () => {
+      server.use(
+        http.post('/api/banks/:id/logo/remote', () =>
+          HttpResponse.json({ error: 'Remplacement impossible' }, { status: 502 }),
+        ),
+      );
+      const user = await openEdit();
+      await user.click(screen.getByRole('button', { name: /logo du site/i }));
+      await user.click(await screen.findByRole('button', { name: /remplacer/i }));
+      await waitFor(() =>
+        expect(document.getElementById('toast')?.textContent).toContain('Remplacement impossible'),
+      );
+    });
+  });
+
   it('toast si la sauvegarde échoue', async () => {
     server.use(
       http.put('/api/banks/:id', () =>
@@ -240,7 +333,14 @@ describe('BanksManager', () => {
       http.get('/api/banks', () =>
         HttpResponse.json([
           { ...BANKS[0], id: 1, sort_order: 0 },
-          { id: 2, name: 'Société Générale', logo: null, login_url: null, sort_order: 1 },
+          {
+            id: 2,
+            name: 'Société Générale',
+            logo: null,
+            logo_source: null,
+            login_url: null,
+            sort_order: 1,
+          },
         ]),
       ),
     );

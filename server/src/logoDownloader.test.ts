@@ -8,15 +8,16 @@ const fsMock = {
   existsSync: vi.fn(),
   mkdirSync: vi.fn(),
   writeFileSync: vi.fn(),
+  unlinkSync: vi.fn(),
 };
 let logger: (typeof import('./logger.js'))['logger'];
-let downloadDefaultBankLogos: (typeof import('./logoDownloader.js'))['downloadDefaultBankLogos'];
+let mod: typeof import('./logoDownloader.js');
 
 beforeAll(async () => {
   vi.doMock('node:fs', () => ({ default: fsMock }));
   vi.resetModules();
   ({ logger } = await import('./logger.js'));
-  ({ downloadDefaultBankLogos } = await import('./logoDownloader.js'));
+  mod = await import('./logoDownloader.js');
 });
 
 afterAll(() => {
@@ -24,136 +25,192 @@ afterAll(() => {
   vi.resetModules();
 });
 
-describe('downloadDefaultBankLogos', () => {
-  function setupDb() {
-    const db = createDb(':memory:');
-    initSchema(db);
-    return db;
-  }
+function setupDb() {
+  const db = createDb(':memory:');
+  initSchema(db);
+  return db;
+}
 
-  beforeEach(() => {
-    fsMock.existsSync.mockReturnValue(true);
-    vi.spyOn(logger, 'warn').mockImplementation(() => {});
-    vi.spyOn(logger, 'info').mockImplementation(() => {});
+function insertBank(
+  db: ReturnType<typeof setupDb>,
+  name: string,
+  logo: string | null,
+  loginUrl: string | null,
+) {
+  return Number(
+    db
+      .prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)')
+      .run(name, logo, loginUrl).lastInsertRowid,
+  );
+}
+
+function logoOf(db: ReturnType<typeof setupDb>, id: number) {
+  return db.prepare('SELECT logo, logo_source FROM banks WHERE id = ?').get(id) as {
+    logo: string | null;
+    logo_source: string | null;
+  };
+}
+
+const okResponse = { ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) };
+
+beforeEach(() => {
+  fsMock.existsSync.mockReturnValue(true);
+  vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  vi.spyOn(logger, 'info').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('fetchFavicon', () => {
+  it('retourne le PNG du favicon et passe un timeout', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse);
+    vi.stubGlobal('fetch', fetchMock);
+    const buffer = await mod.fetchFavicon('https://www.example.com/login');
+    expect(buffer?.length).toBe(8);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://www.google.com/s2/favicons?domain=www.example.com&sz=64',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
-  afterEach(() => {
-    vi.resetAllMocks();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
+  it('retourne null sans appel réseau si l’URL est invalide', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    expect(await mod.fetchFavicon('pas-une-url')).toBeNull();
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalled();
   });
 
-  it('creates LOGOS_DIR when it does not exist', async () => {
+  it('retourne null sur une réponse HTTP en erreur', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+    expect(await mod.fetchFavicon('https://www.example.com')).toBeNull();
+    expect(logger.warn).toHaveBeenCalled();
+  });
+
+  it('retourne null sur une erreur réseau', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network error')));
+    expect(await mod.fetchFavicon('https://www.example.com')).toBeNull();
+    expect(logger.warn).toHaveBeenCalled();
+  });
+});
+
+describe('removeLogoFile', () => {
+  it('supprime le fichier quand plus aucune banque ne le référence', () => {
     const db = setupDb();
+    mod.removeLogoFile(db, '/logos/old.png');
+    expect(fsMock.unlinkSync).toHaveBeenCalledOnce();
+  });
+
+  it('garde le fichier tant qu’une banque le référence', () => {
+    const db = setupDb();
+    insertBank(db, 'B', '/logos/shared.png', null);
+    mod.removeLogoFile(db, '/logos/shared.png');
+    expect(fsMock.unlinkSync).not.toHaveBeenCalled();
+  });
+
+  it.each([null, '/logos/../secret.png', '/etc/passwd', '/logos/a/b.png'])(
+    'ignore le chemin %s',
+    (logo) => {
+      mod.removeLogoFile(setupDb(), logo);
+      expect(fsMock.unlinkSync).not.toHaveBeenCalled();
+    },
+  );
+
+  it('ignore ENOENT sans journaliser', () => {
+    fsMock.unlinkSync.mockImplementation(() => {
+      throw Object.assign(new Error('absent'), { code: 'ENOENT' });
+    });
+    mod.removeLogoFile(setupDb(), '/logos/gone.png');
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('journalise les autres erreurs', () => {
+    fsMock.unlinkSync.mockImplementation(() => {
+      throw Object.assign(new Error('refusé'), { code: 'EPERM' });
+    });
+    mod.removeLogoFile(setupDb(), '/logos/locked.png');
+    expect(logger.warn).toHaveBeenCalled();
+  });
+});
+
+describe('saveBankLogo', () => {
+  it('écrit un nouveau fichier horodaté, met à jour la base et retire l’ancien', () => {
+    const db = setupDb();
+    const id = insertBank(db, 'B', '/logos/old.png', null);
+    fsMock.existsSync.mockImplementation((p: string) => !p.includes('auto-'));
+    mod.saveBankLogo(db, id, Buffer.from('png'), 'auto');
+    const row = logoOf(db, id);
+    expect(row.logo).toMatch(new RegExp(String.raw`^/logos/auto-${id}-\d+\.png$`));
+    expect(row.logo_source).toBe('auto');
+    expect(fsMock.writeFileSync).toHaveBeenCalledOnce();
+    expect(fsMock.unlinkSync).toHaveBeenCalledOnce();
+  });
+
+  it('crée le dossier des logos s’il manque et évite un nom déjà pris', () => {
+    const db = setupDb();
+    const id = insertBank(db, 'B', null, null);
+    fsMock.existsSync
+      .mockReturnValueOnce(false) // dossier absent
+      .mockReturnValueOnce(true) // nom horodaté déjà pris
+      .mockReturnValue(false);
+    mod.saveBankLogo(db, id, Buffer.from('png'), 'upload');
+    expect(fsMock.mkdirSync).toHaveBeenCalledWith(expect.any(String), { recursive: true });
+    expect(logoOf(db, id).logo_source).toBe('upload');
+    expect(fsMock.unlinkSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('downloadDefaultBankLogos', () => {
+  it('crée LOGOS_DIR quand il n’existe pas', async () => {
     fsMock.existsSync.mockReturnValueOnce(false);
-    await downloadDefaultBankLogos(db);
+    await mod.downloadDefaultBankLogos(setupDb());
     expect(fsMock.mkdirSync).toHaveBeenCalledWith(expect.any(String), { recursive: true });
   });
 
-  it('skips banks that already have a logo', async () => {
+  it('ignore les banques qui ont déjà un logo', async () => {
     const db = setupDb();
-    db.prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)').run(
-      'BankWithLogo',
-      '/logos/x.png',
-      'https://www.example.com/login',
-    );
+    insertBank(db, 'BankWithLogo', '/logos/x.png', 'https://www.example.com/login');
     vi.stubGlobal('fetch', vi.fn());
-    await downloadDefaultBankLogos(db);
+    await mod.downloadDefaultBankLogos(db);
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it('skips banks without a login_url', async () => {
+  it('ignore les banques sans login_url', async () => {
     const db = setupDb();
-    db.prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)').run(
-      'BankNoUrl',
-      null,
-      null,
-    );
+    insertBank(db, 'BankNoUrl', null, null);
     vi.stubGlobal('fetch', vi.fn());
-    await downloadDefaultBankLogos(db);
+    await mod.downloadDefaultBankLogos(db);
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it('updates logo path when logo file already exists on disk', async () => {
+  it('télécharge et enregistre le logo en « auto »', async () => {
     const db = setupDb();
-    db.prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)').run(
-      'BankFileExists',
-      null,
-      'https://www.example.com/login',
-    );
-    const bank = db.prepare('SELECT id FROM banks WHERE name = ?').get('BankFileExists') as {
-      id: number;
-    };
-    fsMock.existsSync
-      .mockReturnValueOnce(true) // LOGOS_DIR exists
-      .mockReturnValueOnce(true); // logo file exists → update path, no fetch
-    vi.stubGlobal('fetch', vi.fn());
-    await downloadDefaultBankLogos(db);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
-    const updated = db.prepare('SELECT logo FROM banks WHERE id = ?').get(bank.id) as {
-      logo: string;
-    };
-    expect(updated.logo).toMatch(/\/logos\/bankfileexists-\d+\.png/);
-  });
-
-  it('fetches and saves logo when file does not exist on disk', async () => {
-    const db = setupDb();
-    db.prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)').run(
-      'BankToFetch',
-      null,
-      'https://www.example.com/login',
-    );
-    fsMock.existsSync
-      .mockReturnValueOnce(true) // LOGOS_DIR exists
-      .mockReturnValueOnce(false); // logo file absent → fetch
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
-      }),
-    );
-    await downloadDefaultBankLogos(db);
+    const id = insertBank(db, 'BankToFetch', null, 'https://www.example.com/login');
+    fsMock.existsSync.mockReturnValueOnce(true).mockReturnValue(false);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse));
+    await mod.downloadDefaultBankLogos(db);
     expect(vi.mocked(fetch)).toHaveBeenCalledOnce();
     expect(fsMock.writeFileSync).toHaveBeenCalled();
+    expect(logoOf(db, id).logo_source).toBe('auto');
   });
 
-  it('logs a warning when fetch returns an HTTP error', async () => {
+  it('journalise et laisse la banque sans logo quand le téléchargement échoue', async () => {
     const db = setupDb();
-    db.prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)').run(
-      'BankHttpErr',
-      null,
-      'https://www.example.com/login',
-    );
-    fsMock.existsSync.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    const id = insertBank(db, 'BankHttpErr', null, 'https://www.example.com/login');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
-    await downloadDefaultBankLogos(db);
+    await mod.downloadDefaultBankLogos(db);
     expect(logger.warn).toHaveBeenCalled();
+    expect(logoOf(db, id).logo).toBeNull();
   });
+});
 
-  it('logs a warning and skips when login_url is not a valid URL', async () => {
+describe('refreshAutoLogo', () => {
+  it('retourne false sans login_url', async () => {
     const db = setupDb();
-    db.prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)').run(
-      'BankBadUrl',
-      null,
-      'pas-une-url',
-    );
-    vi.stubGlobal('fetch', vi.fn());
-    await downloadDefaultBankLogos(db);
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalled();
-  });
-
-  it('logs a warning when fetch throws', async () => {
-    const db = setupDb();
-    db.prepare('INSERT INTO banks (name, logo, login_url) VALUES (?, ?, ?)').run(
-      'BankThrows',
-      null,
-      'https://www.example.com/login',
-    );
-    fsMock.existsSync.mockReturnValueOnce(true).mockReturnValueOnce(false);
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network error')));
-    await downloadDefaultBankLogos(db);
-    expect(logger.warn).toHaveBeenCalled();
+    const id = insertBank(db, 'NoUrl', null, null);
+    expect(await mod.refreshAutoLogo(db, id)).toBe(false);
   });
 });

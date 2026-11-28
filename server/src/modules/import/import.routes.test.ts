@@ -775,6 +775,43 @@ describe('POST /api/import/json-full', () => {
     expect(newBank).toBeDefined();
   });
 
+  it('importe logo_source, et déduit « upload » pour un ancien export avec logo', async () => {
+    const body = {
+      ...EMPTY_EXPORT,
+      account_types: [courantAtExport],
+      banks: [
+        {
+          id: EX_BANK1,
+          name: 'Avec source',
+          logo: '/logos/a.png',
+          logo_source: 'auto',
+          login_url: null,
+        },
+        { id: EX_BANK2, name: 'Ancien export', logo: '/logos/b.png', login_url: null },
+        { id: EX_BANK2 + 1, name: 'Sans logo', logo: null, login_url: null },
+      ],
+    };
+    const res = await ctx.agent.post('/api/import/json-full').send(body);
+    expect(res.status).toBe(201);
+    const source = (name: string) =>
+      (
+        ctx.db.prepare('SELECT logo_source FROM banks WHERE name = ?').get(name) as {
+          logo_source: string | null;
+        }
+      ).logo_source;
+    expect(source('Avec source')).toBe('auto');
+    expect(source('Ancien export')).toBe('upload');
+    expect(source('Sans logo')).toBeNull();
+  });
+
+  it('refuse un logo_source inconnu', async () => {
+    const body = {
+      ...EMPTY_EXPORT,
+      banks: [{ id: EX_BANK1, name: 'X', logo: null, logo_source: 'bizarre', login_url: null }],
+    };
+    expect((await ctx.agent.post('/api/import/json-full').send(body)).status).toBe(400);
+  });
+
   // ─── buildAccountMap ──────────────────────────────────────────────────────
 
   it('réutilise un compte existant (par nom) et crée les nouveaux', async () => {

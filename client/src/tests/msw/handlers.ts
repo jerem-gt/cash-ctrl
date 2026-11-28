@@ -148,11 +148,18 @@ export const handlers = [
       id: 99,
       name: 'Nouvelle banque',
       logo: null,
+      logo_source: null,
       login_url: null,
       sort_order: 1,
     }),
   ),
   http.put('/api/banks/reorder', () => new HttpResponse(null, { status: 204 })),
+  http.get('/api/banks/:id/logo/remote', () =>
+    HttpResponse.json({ logo: 'data:image/png;base64,AAAA', same: false }),
+  ),
+  http.post('/api/banks/:id/logo/remote', () =>
+    HttpResponse.json({ ...BANKS[0], logo: '/logos/auto-1-2.png', logo_source: 'auto' }),
+  ),
   http.put('/api/banks/:id', () => HttpResponse.json(BANKS[0])),
   http.delete('/api/banks/:id', () => new HttpResponse(null, { status: 204 })),
 

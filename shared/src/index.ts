@@ -39,6 +39,7 @@ export interface Bank {
   id: number;
   name: string;
   logo: string | null;
+  logo_source: 'auto' | 'upload' | null;
   login_url: string | null;
   sort_order: number;
   acc_count?: number;

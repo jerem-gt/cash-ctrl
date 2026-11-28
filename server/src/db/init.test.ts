@@ -22,6 +22,7 @@ function rollbackTo(db: Database, version: number) {
     db.exec('ALTER TABLE user_settings DROP COLUMN interest_subcategory_id');
     db.exec('ALTER TABLE user_settings DROP COLUMN wire_payment_method_id');
   }
+  if (version <= 10) db.exec('ALTER TABLE banks DROP COLUMN logo_source');
   if (version <= 9) db.exec('DROP INDEX idx_users_email');
   if (version <= 7) db.exec('ALTER TABLE users DROP COLUMN email');
   if (version <= 8) db.exec('ALTER TABLE users DROP COLUMN totp_last_step');
@@ -129,7 +130,7 @@ describe('initDatabase', () => {
     expect(countFor('categories', adminId)).toBeGreaterThan(0);
     expect(countFor('categories', seededAdminId)).toBe(0);
     expect(countFor('categories', userId)).toBe(0);
-    expect(db.pragma('user_version', { simple: true })).toBe(10);
+    expect(db.pragma('user_version', { simple: true })).toBe(11);
   });
 
   it('migre une base v8 : ajoute le dernier pas TOTP, nul pour les comptes existants', () => {
@@ -143,7 +144,30 @@ describe('initDatabase', () => {
     expect(db.prepare('SELECT totp_last_step FROM users WHERE id = ?').get(userId)).toEqual({
       totp_last_step: null,
     });
-    expect(db.pragma('user_version', { simple: true })).toBe(10);
+    expect(db.pragma('user_version', { simple: true })).toBe(11);
+  });
+
+  it("migre une base v10 : classe les logos existants en 'upload' (envoyés à la main) ou 'auto'", () => {
+    const db = createDb(':memory:');
+    initDatabase(db);
+    const insert = db.prepare('INSERT INTO banks (name, logo) VALUES (?, ?)');
+    insert.run('Manuel', '/logos/bank-3-1700000000000.png');
+    insert.run('Favicon', '/logos/boursobank-2.png');
+    insert.run('Sans', null);
+    rollbackTo(db, 10);
+
+    initDatabase(db);
+
+    const source = (name: string) =>
+      (
+        db.prepare('SELECT logo_source FROM banks WHERE name = ?').get(name) as {
+          logo_source: string | null;
+        }
+      ).logo_source;
+    expect(source('Manuel')).toBe('upload');
+    expect(source('Favicon')).toBe('auto');
+    expect(source('Sans')).toBeNull();
+    expect(db.pragma('user_version', { simple: true })).toBe(11);
   });
 
   it('une base neuve refuse deux comptes avec le même e-mail, pas deux sans e-mail', () => {
@@ -170,7 +194,7 @@ describe('initDatabase', () => {
 
     initDatabase(db);
 
-    expect(db.pragma('user_version', { simple: true })).toBe(10);
+    expect(db.pragma('user_version', { simple: true })).toBe(11);
     expect(() => insert.run('b', 'same@test.fr')).toThrow(/UNIQUE/);
   });
 

@@ -98,6 +98,17 @@ const MIGRATIONS: readonly Migration[] = [
   // 2FA : dernier pas TOTP accepté (anti-rejeu, un code ne sert qu'une fois)
   (db) => db.exec('ALTER TABLE users ADD COLUMN totp_last_step INTEGER;'),
   createUsersEmailIndex,
+  // Origine du logo de banque : 'upload' (envoyé à la main, jamais remplacé auto) ou 'auto' (favicon)
+  (db) =>
+    db.exec(`
+      ALTER TABLE banks ADD COLUMN logo_source TEXT;
+      UPDATE banks
+      SET logo_source = CASE
+        WHEN logo GLOB '/logos/bank-[0-9]*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].png' THEN 'upload'
+        ELSE 'auto'
+      END
+      WHERE logo IS NOT NULL;
+    `),
 ];
 
 /** Retire les diacritiques (accents) d'une chaîne ; null-safe pour usage direct en fonction SQLite. */

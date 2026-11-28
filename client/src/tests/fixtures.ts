@@ -363,6 +363,7 @@ export const BANKS: Bank[] = [
     id: 1,
     name: 'BNP',
     logo: 'image-qui-n-existe-pas.png',
+    logo_source: 'upload',
     login_url: 'https://mabanque.bnpparibas.com/fr/connexion',
     sort_order: 0,
   },

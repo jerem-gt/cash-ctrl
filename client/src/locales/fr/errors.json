@@ -47,7 +47,9 @@
   "bank": {
     "not_found": "Banque introuvable",
     "in_use": "Cette banque est utilisée par {{count}} compte(s).",
-    "no_file": "Aucun fichier fourni"
+    "no_file": "Aucun fichier fourni",
+    "no_login_url": "Cette banque n'a pas d'adresse de connexion",
+    "logo_fetch_failed": "Impossible de récupérer le logo du site"
   },
   "category": {
     "not_found": "Catégorie introuvable",

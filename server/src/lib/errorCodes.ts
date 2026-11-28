@@ -52,6 +52,8 @@ export const ERROR_MESSAGES = {
   'bank.not_found': 'Banque introuvable',
   'bank.in_use': 'Cette banque est utilisée par {{count}} compte(s).',
   'bank.no_file': 'Aucun fichier fourni',
+  'bank.no_login_url': "Cette banque n'a pas d'adresse de connexion",
+  'bank.logo_fetch_failed': 'Impossible de récupérer le logo du site',
 
   // ── Catégories / sous-catégories / moyens de paiement ─────────────────────
   'category.not_found': 'Catégorie introuvable',

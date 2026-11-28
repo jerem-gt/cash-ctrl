@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { findBankByName } from './Shared';
 
 function makeBank(id: number, name: string): Bank {
-  return { id, name, logo: null, login_url: null, sort_order: id };
+  return { id, name, logo: null, logo_source: null, login_url: null, sort_order: id };
 }
 
 describe('findBankByName', () => {

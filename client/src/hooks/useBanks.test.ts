@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 import { createHookWrapper, spyInvalidations } from '@/tests/helpers/hookWrapper';
 
-import { useBanks, useCreateBank, useDeleteBank, useReorderBanks, useUpdateBank } from './useBanks';
+import {
+  useApplyRemoteBankLogo,
+  useBanks,
+  useCreateBank,
+  useDeleteBank,
+  useRemoteBankLogo,
+  useReorderBanks,
+  useUpdateBank,
+} from './useBanks';
 
 describe('useBanks', () => {
   it('charge les banques', async () => {
@@ -34,6 +42,30 @@ describe('useUpdateBank', () => {
       login_url: 'https://mabanque.bnpparibas.com/fr/connexion',
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+});
+
+describe('useRemoteBankLogo', () => {
+  it('récupère le logo du site sans rien invalider', async () => {
+    const { qc, Wrapper } = createHookWrapper();
+    const keys = spyInvalidations(qc);
+    const { result } = renderHook(() => useRemoteBankLogo(), { wrapper: Wrapper });
+    result.current.mutate(1);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual({ logo: 'data:image/png;base64,AAAA', same: false });
+    expect(keys()).toEqual([]);
+  });
+});
+
+describe('useApplyRemoteBankLogo', () => {
+  it('applique le logo du site et invalide banques et comptes', async () => {
+    const { qc, Wrapper } = createHookWrapper();
+    const keys = spyInvalidations(qc);
+    const { result } = renderHook(() => useApplyRemoteBankLogo(), { wrapper: Wrapper });
+    result.current.mutate(1);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.logo_source).toBe('auto');
+    expect(keys()).toEqual(expect.arrayContaining([['banks'], ['accounts']]));
   });
 });
 
