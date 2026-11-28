@@ -9,6 +9,7 @@ import { type SplitInput } from '@/features/transactions/components/TxSplitEdito
 
 import {
   buildSplitPayload,
+  buildSwapPatch,
   buildToggleCore,
   emptyCore,
   findCategoryId,
@@ -514,5 +515,63 @@ describe('buildToggleCore', () => {
 
   it('sans compte fixe : garde account_id', () => {
     expect(buildToggleCore(core, false, accounts, undefined).account_id).toBe('2');
+  });
+});
+
+describe('buildSwapPatch', () => {
+  const accounts = [
+    { id: 1, name: 'A' },
+    { id: 2, name: 'B' },
+  ] as Parameters<typeof buildSwapPatch>[1];
+
+  it('permute source et destination', () => {
+    const patch = buildSwapPatch(
+      { account_id: '1', to_account_id: '2', description: 'Epargne' },
+      accounts,
+    );
+    expect(patch.account_id).toBe('2');
+    expect(patch.to_account_id).toBe('1');
+  });
+
+  it('régénère la description automatique', () => {
+    const patch = buildSwapPatch(
+      { account_id: '1', to_account_id: '2', description: 'A → B' },
+      accounts,
+    );
+    expect(patch.description).toBe('B → A');
+  });
+
+  it('régénère une description vide', () => {
+    const patch = buildSwapPatch(
+      { account_id: '1', to_account_id: '2', description: '' },
+      accounts,
+    );
+    expect(patch.description).toBe('B → A');
+  });
+
+  it.each(['Virement épargne', 'A → B → C', 'X →'])(
+    'conserve la description « %s »',
+    (description) => {
+      const patch = buildSwapPatch({ account_id: '1', to_account_id: '2', description }, accounts);
+      expect(patch).not.toHaveProperty('description');
+    },
+  );
+
+  it('inverse une description personnalisée de forme « X → Y »', () => {
+    const patch = buildSwapPatch(
+      { account_id: '1', to_account_id: '2', description: 'Ancien nom → Livret' },
+      accounts,
+    );
+    expect(patch.description).toBe('Livret → Ancien nom');
+  });
+
+  it('gère un côté vide', () => {
+    const patch = buildSwapPatch(
+      { account_id: '1', to_account_id: '', description: 'A →' },
+      accounts,
+    );
+    expect(patch.account_id).toBe('');
+    expect(patch.to_account_id).toBe('1');
+    expect(patch.description).toBe('');
   });
 });

@@ -165,7 +165,7 @@ export function AccountSelect({
             <span className="flex-1 truncate">{selected.name}</span>
           </>
         ) : (
-          <span className="flex-1">{resolvedPlaceholder}</span>
+          <span className="flex-1 truncate">{resolvedPlaceholder}</span>
         )}
         {disabled ? <Lock size={14} /> : <ChevronDown size={16} />}
       </button>

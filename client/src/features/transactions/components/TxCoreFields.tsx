@@ -195,6 +195,7 @@ export function TxCoreFields({
             fieldErrors={fieldErrors}
             onSourceChange={handleSourceChange}
             onDestChange={handleDestChange}
+            className="col-span-2"
           />
         )}
         {!isTransfer && fixedAccountId == null && (

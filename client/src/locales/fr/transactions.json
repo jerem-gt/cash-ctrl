@@ -141,8 +141,6 @@
     "submit_add": "Ajouter",
     "submit_edit": "Enregistrer",
     "submit_transfer": "Transférer",
-    "source_account": "Compte source",
-    "dest_account": "Compte destination",
     "amount": "Montant (€)",
     "description": "Description"
   },

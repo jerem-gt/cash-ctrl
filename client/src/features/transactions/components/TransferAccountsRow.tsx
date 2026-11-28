@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FormGroup } from '@/components/ui';
 import { AccountSelect } from '@/features/accounts/components/AccountSelect';
 import { type TxCoreState } from '@/features/transactions/components/TxCoreFields';
-import { transferLabel } from '@/lib/transfer-label';
+import { buildSwapPatch } from '@/features/transactions/lib/txForm';
 
 interface Props {
   value: Pick<TxCoreState, 'account_id' | 'to_account_id' | 'description'>;
@@ -17,6 +17,7 @@ interface Props {
   fieldErrors?: Set<string>;
   onSourceChange?: (v: string) => void;
   onDestChange?: (v: string) => void;
+  className?: string;
 }
 
 export function TransferAccountsRow({
@@ -28,25 +29,17 @@ export function TransferAccountsRow({
   fieldErrors,
   onSourceChange,
   onDestChange,
+  className,
 }: Readonly<Props>) {
   const { t } = useTranslation('transactions');
   const locked = lockedAccountId == null ? null : String(lockedAccountId);
 
-  const handleSwap = () => {
-    const find = (id: string) => accounts.find((a) => String(a.id) === id);
-    const oldLabel = transferLabel(find(value.account_id), find(value.to_account_id));
-    const patch: Partial<TxCoreState> = {
-      account_id: value.to_account_id,
-      to_account_id: value.account_id,
-    };
-    if (value.description === '' || value.description === oldLabel) {
-      patch.description = transferLabel(find(value.to_account_id), find(value.account_id));
-    }
-    onChange(patch);
-  };
+  const handleSwap = () => onChange(buildSwapPatch(value, accounts));
 
   return (
-    <div className="col-span-2 grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+    <div
+      className={`grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-end ${className ?? ''}`}
+    >
       <FormGroup label={t('tx_core.account_source')} minWidthClass="min-w-0">
         <AccountSelect
           id="source-account-select"
@@ -64,9 +57,9 @@ export function TransferAccountsRow({
         onClick={handleSwap}
         aria-label={t('tx_core.swap_accounts')}
         title={t('tx_core.swap_accounts')}
-        className="h-9 w-9 flex items-center justify-center rounded-lg border border-line text-content-subtle hover:text-brand-500 hover:bg-surface-muted transition-colors"
+        className="h-9 w-9 justify-self-center flex items-center justify-center rounded-lg border border-line text-content-subtle hover:text-brand-500 hover:bg-surface-muted transition-colors"
       >
-        <ArrowLeftRight size={16} />
+        <ArrowLeftRight size={16} className="rotate-90 sm:rotate-0" />
       </button>
       <FormGroup label={t('tx_core.account_dest')} minWidthClass="min-w-0">
         <AccountSelect

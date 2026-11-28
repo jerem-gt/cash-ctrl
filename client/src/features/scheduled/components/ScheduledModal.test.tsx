@@ -116,6 +116,29 @@ describe('ScheduledModal — création', () => {
     );
   });
 
+  it('inverse source et destination du transfert avant enregistrement', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    renderCreate({ onSave });
+    await user.click(screen.getByRole('button', { name: 'Transfert' }));
+    await user.type(screen.getByPlaceholderText('0,00'), '50');
+
+    await user.click(document.getElementById('source-account-select')!);
+    await user.click(await screen.findByRole('option', { name: /Compte test/i }));
+    await user.click(document.getElementById('dest-account-select')!);
+    await user.click(await screen.findByRole('option', { name: /Livret A/i }));
+
+    await user.click(screen.getByRole('button', { name: 'Inverser le sens' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      mode: 'transfer',
+      account_id: '2',
+      to_account_id: '1',
+    });
+  });
+
   it('toast si les champs versement sont manquants', async () => {
     const user = userEvent.setup();
     renderCreate();

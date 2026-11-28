@@ -80,6 +80,18 @@ describe('TxTransferFields', () => {
     );
   });
 
+  it('le bouton ⇄ appelle onPatch avec source et destination permutées', async () => {
+    const onPatch = vi.fn();
+    renderFields(onPatch);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Inverser le sens' }));
+    expect(onPatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        account_id: String(ACCOUNTS[1].id),
+        to_account_id: String(ACCOUNTS[0].id),
+      }),
+    );
+  });
+
   it('affiche le nom du compte source sélectionné', () => {
     renderFields();
     expect(screen.getByText(ACCOUNTS[0].name)).toBeInTheDocument();

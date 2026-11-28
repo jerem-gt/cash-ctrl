@@ -34,14 +34,7 @@ export function TxTransferFields({ core, onPatch, accounts, logoMap }: Readonly<
           />
         </FormGroup>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <TransferAccountsRow
-          value={core}
-          onChange={onPatch}
-          accounts={accounts}
-          logoMap={logoMap}
-        />
-      </div>
+      <TransferAccountsRow value={core} onChange={onPatch} accounts={accounts} logoMap={logoMap} />
     </div>
   );
 }

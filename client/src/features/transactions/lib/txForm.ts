@@ -12,6 +12,7 @@ import { type TxCoreState } from '@/features/transactions/components/TxCoreField
 import { type SplitInput } from '@/features/transactions/components/TxSplitEditor';
 import { useCreateTransaction, useCreateTransfer } from '@/hooks/useTransactions';
 import { toCents } from '@/lib/money';
+import { transferLabel } from '@/lib/transfer-label';
 
 export type TTx = TFunction<'transactions'>;
 export type TCommon = TFunction<'common'>;
@@ -55,6 +56,25 @@ export function getTransferAccounts(tx: Transaction): { from: string; to: string
   };
 }
 
+function resolveSourceAccountId(p: {
+  accountId: string;
+  toAccountId: string;
+  fixedAccountId: number | undefined;
+  isTransfer: boolean;
+  isEdit: boolean;
+  isDuplicate: boolean;
+}): string {
+  if (!p.fixedAccountId) return p.accountId;
+  // L'édition d'un transfert garde son sens d'origine.
+  if (p.isTransfer && p.isEdit) return p.accountId;
+  // Duplication d'un transfert : sens d'origine conservé si le compte fixe y participe.
+  const fixed = String(p.fixedAccountId);
+  if (p.isDuplicate && p.isTransfer && (p.accountId === fixed || p.toAccountId === fixed)) {
+    return p.accountId;
+  }
+  return fixed;
+}
+
 export function initCore(
   tx: Transaction | null,
   duplicateFrom: Transaction | undefined,
@@ -74,16 +94,14 @@ export function initCore(
     to_account_id = accounts.to;
   }
 
-  // Duplication d'un transfert : on garde le sens d'origine si le compte fixe y participe.
-  const keepDirection =
-    isDuplicate &&
-    isTransfer &&
-    fixedAccountId != null &&
-    (account_id === String(fixedAccountId) || to_account_id === String(fixedAccountId));
-  let resolvedAccountId = account_id;
-  if (fixedAccountId && !(isTransfer && tx !== null) && !keepDirection) {
-    resolvedAccountId = String(fixedAccountId);
-  }
+  const resolvedAccountId = resolveSourceAccountId({
+    accountId: account_id,
+    toAccountId: to_account_id,
+    fixedAccountId,
+    isTransfer,
+    isEdit: tx !== null,
+    isDuplicate,
+  });
 
   return {
     type: isDuplicate && isTransfer ? 'expense' : source.type,
@@ -181,8 +199,8 @@ export function buildToggleCore(
   accounts: Account[],
   fixedAccountId: number | undefined,
 ): TxCoreState {
+  const accountId = fixedAccountId == null ? c.account_id : String(fixedAccountId);
   if (toTransfer) {
-    const accountId = fixedAccountId == null ? c.account_id : String(fixedAccountId);
     const src = accounts.find((a) => String(a.id) === accountId);
     return {
       ...c,
@@ -195,10 +213,32 @@ export function buildToggleCore(
   }
   return {
     ...c,
-    account_id: fixedAccountId == null ? c.account_id : String(fixedAccountId),
+    account_id: accountId,
     to_account_id: '',
     description: '',
   };
+}
+
+/** Patch permutant source et destination ; description auto régénérée, « X → Y » inversée, autre conservée. */
+export function buildSwapPatch(
+  core: Pick<TxCoreState, 'account_id' | 'to_account_id' | 'description'>,
+  accounts: Account[],
+): Partial<TxCoreState> {
+  const find = (id: string) => accounts.find((a) => String(a.id) === id);
+  const oldLabel = transferLabel(find(core.account_id), find(core.to_account_id));
+  const patch: Partial<TxCoreState> = {
+    account_id: core.to_account_id,
+    to_account_id: core.account_id,
+  };
+  if (core.description === '' || core.description === oldLabel) {
+    patch.description = transferLabel(find(core.to_account_id), find(core.account_id));
+    return patch;
+  }
+  const parts = core.description.split('→').map((s) => s.trim());
+  if (parts.length === 2 && parts[0] !== '' && parts[1] !== '') {
+    patch.description = `${parts[1]} → ${parts[0]}`;
+  }
+  return patch;
 }
 
 // ─── i18n helpers ────────────────────────────────────────────────────────────

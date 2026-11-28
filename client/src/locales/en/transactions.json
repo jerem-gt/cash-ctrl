@@ -141,8 +141,6 @@
     "submit_add": "Add",
     "submit_edit": "Save",
     "submit_transfer": "Transfer",
-    "source_account": "Source account",
-    "dest_account": "Destination account",
     "amount": "Amount (€)",
     "description": "Description"
   },
