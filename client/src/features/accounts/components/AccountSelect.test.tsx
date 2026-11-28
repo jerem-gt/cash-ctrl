@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -297,6 +297,63 @@ describe('AccountSelect', () => {
     // ArrowUp depuis la première option → retour au champ de recherche
     await user.keyboard('{ArrowUp}');
     expect(searchInput).toHaveFocus();
+  });
+
+  const mockTriggerRect = (trigger: HTMLElement, top: number, bottom: number) => {
+    trigger.getBoundingClientRect = () =>
+      ({ top, bottom, left: 10, right: 210, width: 200, height: bottom - top }) as DOMRect;
+  };
+
+  it('ouvre la liste vers le bas par défaut', async () => {
+    const user = userEvent.setup();
+    render(
+      <AccountSelect id="down" value="" onChange={vi.fn()} accounts={ACCOUNTS} logoMap={logoMap} />,
+    );
+    const trigger = document.getElementById('down')!;
+    mockTriggerRect(trigger, 20, 56);
+    await user.click(trigger);
+    const style = screen.getByRole('listbox').style;
+    expect(style.top).toBe('60px');
+    expect(style.bottom).toBe('');
+    expect(style.left).toBe('10px');
+    expect(style.width).toBe('200px');
+  });
+
+  it('ouvre la liste vers le haut quand le trigger est près du bas', async () => {
+    const user = userEvent.setup();
+    render(
+      <AccountSelect id="up" value="" onChange={vi.fn()} accounts={ACCOUNTS} logoMap={logoMap} />,
+    );
+    const trigger = document.getElementById('up')!;
+    mockTriggerRect(trigger, window.innerHeight - 50, window.innerHeight - 14);
+    await user.click(trigger);
+    const style = screen.getByRole('listbox').style;
+    expect(style.bottom).toBe('54px');
+    expect(style.top).toBe('');
+  });
+
+  it('suit le trigger sur un scroll extérieur ou un resize, sans se fermer', async () => {
+    const user = userEvent.setup();
+    render(
+      <AccountSelect
+        id="scroll"
+        value=""
+        onChange={vi.fn()}
+        accounts={ACCOUNTS}
+        logoMap={logoMap}
+      />,
+    );
+    const trigger = document.getElementById('scroll')!;
+    mockTriggerRect(trigger, 20, 56);
+    await user.click(trigger);
+    mockTriggerRect(trigger, 120, 156);
+    fireEvent.scroll(screen.getByRole('listbox'));
+    expect(screen.getByRole('listbox').style.top).toBe('60px');
+    fireEvent.scroll(document);
+    expect(screen.getByRole('listbox').style.top).toBe('160px');
+    mockTriggerRect(trigger, 220, 256);
+    fireEvent(globalThis as unknown as Window, new Event('resize'));
+    expect(screen.getByRole('listbox').style.top).toBe('260px');
   });
 
   it('désactivé : ne s’ouvre pas au clic', async () => {

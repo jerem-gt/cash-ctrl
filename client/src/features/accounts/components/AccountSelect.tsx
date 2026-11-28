@@ -1,6 +1,14 @@
 import type { Account } from '@cashctrl/types';
 import { ChevronDown, Lock } from 'lucide-react';
-import { type FocusEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useBanks } from '@/hooks/useBanks';
@@ -16,6 +24,17 @@ interface Props {
   placeholder?: string;
   error?: boolean;
   disabled?: boolean;
+}
+
+// max-h-52 (208 px) + marge
+const LIST_MAX_HEIGHT = 216;
+const GAP = 4;
+
+interface ListPosition {
+  top?: number;
+  bottom?: number;
+  left: number;
+  width: number;
 }
 
 function Logo({
@@ -63,6 +82,8 @@ export function AccountSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<ListPosition | null>(null);
 
   const selected = accounts.find((a) => String(a.id) === value) ?? null;
   const showSearch = accounts.length > 5;
@@ -90,6 +111,33 @@ export function AccountSelect({
   useEffect(() => {
     if (focusedIndex >= 0) itemsRef.current[focusedIndex]?.focus();
   }, [focusedIndex]);
+
+  // Position fixed (hors défilement de la modale), recalculée au scroll/resize (clavier mobile).
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openUp = spaceBelow < LIST_MAX_HEIGHT && rect.top > spaceBelow;
+      setPos(
+        openUp
+          ? { bottom: window.innerHeight - rect.top + GAP, left: rect.left, width: rect.width }
+          : { top: rect.bottom + GAP, left: rect.left, width: rect.width },
+      );
+    };
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && listRef.current?.contains(e.target)) return;
+      place();
+    };
+    place();
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
 
   const close = () => {
     setOpen(false);
@@ -172,9 +220,11 @@ export function AccountSelect({
 
       {open && !disabled && (
         <div
+          ref={listRef}
           role="listbox"
           onBlur={handleBlur}
-          className="absolute z-20 mt-1 w-full bg-surface border border-line-subtle rounded-lg shadow-lg py-1 max-h-52 overflow-y-auto"
+          style={pos ?? undefined}
+          className="fixed z-20 bg-surface border border-line-subtle rounded-lg shadow-lg py-1 max-h-52 overflow-y-auto"
         >
           {showSearch && (
             <div className="px-2 pb-1 border-b border-line-subtle">
