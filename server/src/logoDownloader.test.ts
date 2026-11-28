@@ -9,6 +9,7 @@ const fsMock = {
   mkdirSync: vi.fn(),
   writeFileSync: vi.fn(),
   unlinkSync: vi.fn(),
+  readFileSync: vi.fn(),
 };
 let logger: (typeof import('./logger.js'))['logger'];
 let mod: typeof import('./logoDownloader.js');
@@ -136,12 +137,12 @@ describe('removeLogoFile', () => {
   });
 });
 
-describe('saveBankLogo', () => {
+describe('replaceWithAutoLogo', () => {
   it('écrit un nouveau fichier horodaté, met à jour la base et retire l’ancien', () => {
     const db = setupDb();
     const id = insertBank(db, 'B', '/logos/old.png', null);
     fsMock.existsSync.mockImplementation((p: string) => !p.includes('auto-'));
-    mod.saveBankLogo(db, id, Buffer.from('png'), 'auto');
+    mod.replaceWithAutoLogo(db, id, Buffer.from('png'));
     const row = logoOf(db, id);
     expect(row.logo).toMatch(new RegExp(String.raw`^/logos/auto-${id}-\d+\.png$`));
     expect(row.logo_source).toBe('auto');
@@ -156,10 +157,71 @@ describe('saveBankLogo', () => {
       .mockReturnValueOnce(false) // dossier absent
       .mockReturnValueOnce(true) // nom horodaté déjà pris
       .mockReturnValue(false);
-    mod.saveBankLogo(db, id, Buffer.from('png'), 'upload');
+    mod.replaceWithAutoLogo(db, id, Buffer.from('png'));
     expect(fsMock.mkdirSync).toHaveBeenCalledWith(expect.any(String), { recursive: true });
-    expect(logoOf(db, id).logo_source).toBe('upload');
+    expect(logoOf(db, id).logo_source).toBe('auto');
     expect(fsMock.unlinkSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('hostOf', () => {
+  it.each([
+    ['https://www.example.com/login', 'www.example.com'],
+    [null, null],
+    ['pas-une-url', null],
+  ])('%s -> %s', (url, expected) => {
+    expect(mod.hostOf(url)).toBe(expected);
+  });
+});
+
+describe('isSameAsCurrentLogo', () => {
+  it('vrai quand le fichier a les mêmes octets', () => {
+    fsMock.readFileSync.mockReturnValue(Buffer.from('png'));
+    expect(mod.isSameAsCurrentLogo('/logos/a.png', Buffer.from('png'))).toBe(true);
+  });
+
+  it('faux quand les octets diffèrent', () => {
+    fsMock.readFileSync.mockReturnValue(Buffer.from('autre'));
+    expect(mod.isSameAsCurrentLogo('/logos/a.png', Buffer.from('png'))).toBe(false);
+  });
+
+  it('faux sans logo ou quand le fichier est absent', () => {
+    expect(mod.isSameAsCurrentLogo(null, Buffer.from('png'))).toBe(false);
+    fsMock.readFileSync.mockImplementation(() => {
+      throw new Error('ENOENT');
+    });
+    expect(mod.isSameAsCurrentLogo('/logos/a.png', Buffer.from('png'))).toBe(false);
+  });
+});
+
+describe('shouldRefreshOnUrlChange', () => {
+  const bank = (logo_source: 'auto' | 'upload' | null, login_url: string | null) => ({
+    logo_source,
+    login_url,
+  });
+
+  it.each([null, 'auto'] as const)('vrai si logo %s et hôte changé', (source) => {
+    expect(mod.shouldRefreshOnUrlChange(bank(source, 'https://a.com'), 'https://b.com')).toBe(true);
+  });
+
+  it('vrai quand la banque n’avait pas d’URL', () => {
+    expect(mod.shouldRefreshOnUrlChange(bank(null, null), 'https://b.com')).toBe(true);
+  });
+
+  it('faux si le logo a été envoyé à la main', () => {
+    expect(mod.shouldRefreshOnUrlChange(bank('upload', 'https://a.com'), 'https://b.com')).toBe(
+      false,
+    );
+  });
+
+  it('faux si l’hôte est inchangé', () => {
+    expect(mod.shouldRefreshOnUrlChange(bank('auto', 'https://a.com/x'), 'https://a.com/y')).toBe(
+      false,
+    );
+  });
+
+  it('faux si la nouvelle URL est nulle', () => {
+    expect(mod.shouldRefreshOnUrlChange(bank('auto', 'https://a.com'), null)).toBe(false);
   });
 });
 
@@ -176,6 +238,29 @@ describe('downloadDefaultBankLogos', () => {
     vi.stubGlobal('fetch', vi.fn());
     await mod.downloadDefaultBankLogos(db);
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  });
+
+  it('retélécharge un logo dont le fichier est absent (source auto ou inconnue)', async () => {
+    const db = setupDb();
+    const id = insertBank(db, 'Missing', '/logos/gone.png', 'https://www.example.com/login');
+    fsMock.existsSync.mockImplementation(
+      (p: string) => !p.includes('gone.png') && !p.includes('auto-'),
+    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse));
+    await mod.downloadDefaultBankLogos(db);
+    expect(vi.mocked(fetch)).toHaveBeenCalledOnce();
+    expect(logoOf(db, id).logo).toMatch(/^\/logos\/auto-/);
+  });
+
+  it('ne touche pas à un logo « upload » dont le fichier est absent', async () => {
+    const db = setupDb();
+    const id = insertBank(db, 'Upload', '/logos/gone.png', 'https://www.example.com/login');
+    db.prepare("UPDATE banks SET logo_source = 'upload' WHERE id = ?").run(id);
+    fsMock.existsSync.mockImplementation((p: string) => !p.includes('gone.png'));
+    vi.stubGlobal('fetch', vi.fn());
+    await mod.downloadDefaultBankLogos(db);
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    expect(logoOf(db, id).logo).toBe('/logos/gone.png');
   });
 
   it('ignore les banques sans login_url', async () => {

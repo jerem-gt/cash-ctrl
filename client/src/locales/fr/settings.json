@@ -324,6 +324,7 @@
     "invalid_url": "URL invalide — cliquer sur ✏ pour corriger",
     "logo_choose": "Choisir un logo…",
     "logo_fetch": "Logo du site",
+    "logo_fetch_save_first": "Enregistrez d'abord la nouvelle URL",
     "logo_up_to_date": "Le logo est déjà à jour",
     "logo_replace": "Remplacer",
     "logo_keep": "Garder",

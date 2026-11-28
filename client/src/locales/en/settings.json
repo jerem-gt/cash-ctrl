@@ -324,6 +324,7 @@
     "invalid_url": "Invalid URL — click ✏ to fix",
     "logo_choose": "Choose a logo…",
     "logo_fetch": "Site logo",
+    "logo_fetch_save_first": "Save the new URL first",
     "logo_up_to_date": "The logo is already up to date",
     "logo_replace": "Replace",
     "logo_keep": "Keep",

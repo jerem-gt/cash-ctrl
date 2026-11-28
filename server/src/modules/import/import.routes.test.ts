@@ -789,6 +789,13 @@ describe('POST /api/import/json-full', () => {
         },
         { id: EX_BANK2, name: 'Ancien export', logo: '/logos/b.png', login_url: null },
         { id: EX_BANK2 + 1, name: 'Sans logo', logo: null, login_url: null },
+        {
+          id: EX_BANK2 + 2,
+          name: 'Source sans logo',
+          logo: null,
+          logo_source: 'auto',
+          login_url: null,
+        },
       ],
     };
     const res = await ctx.agent.post('/api/import/json-full').send(body);
@@ -802,6 +809,7 @@ describe('POST /api/import/json-full', () => {
     expect(source('Avec source')).toBe('auto');
     expect(source('Ancien export')).toBe('upload');
     expect(source('Sans logo')).toBeNull();
+    expect(source('Source sans logo')).toBeNull();
   });
 
   it('refuse un logo_source inconnu', async () => {

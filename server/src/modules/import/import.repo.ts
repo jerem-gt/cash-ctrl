@@ -328,13 +328,10 @@ export function createImportRepo(db: Database) {
     for (const b of banks) {
       const existing = findBankByName.get(b.name);
       // Ancien export sans logo_source : un logo présent est tenu pour envoyé à la main
-      const defaultSource = b.logo === null ? null : 'upload';
+      const logoSource = b.logo === null ? null : (b.logo_source ?? 'upload');
       const id = existing
         ? existing.id
-        : Number(
-            insertBank.run(b.name, b.logo, b.logo_source ?? defaultSource, b.login_url)
-              .lastInsertRowid,
-          );
+        : Number(insertBank.run(b.name, b.logo, logoSource, b.login_url).lastInsertRowid);
       map.set(b.id, id);
     }
     return map;

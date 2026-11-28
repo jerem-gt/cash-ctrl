@@ -7,7 +7,7 @@ import { DATA_DIR } from './db/init.js';
 import { mapInBatches } from './lib/batch.js';
 import { logger } from './logger.js';
 import { createBanksRepo } from './modules/banks/banks.repo.js';
-import type { LogoSource } from './modules/banks/banks.types.js';
+import type { Bank } from './modules/banks/banks.types.js';
 
 export const LOGOS_DIR = path.join(DATA_DIR, 'logos');
 
@@ -51,13 +51,8 @@ export function removeLogoFile(db: Database, oldLogo: string | null): void {
   }
 }
 
-/** Écrit le logo sous un nouveau nom horodaté (cache navigateur), le référence puis retire l'ancien fichier. */
-export function saveBankLogo(
-  db: Database,
-  bankId: number,
-  buffer: Buffer,
-  source: LogoSource,
-): void {
+/** Remplace le logo par un favicon « auto » sous un nom horodaté et supprime l'ancien fichier. */
+export function replaceWithAutoLogo(db: Database, bankId: number, buffer: Buffer): void {
   const banksRepo = createBanksRepo(db);
   const oldLogo = banksRepo.getById(bankId)?.logo ?? null;
 
@@ -67,8 +62,37 @@ export function saveBankLogo(
   const filename = `auto-${bankId}-${stamp}.png`;
   fs.writeFileSync(path.join(LOGOS_DIR, filename), buffer);
 
-  banksRepo.setLogo(bankId, `/logos/${filename}`, source);
+  banksRepo.setLogo(bankId, `/logos/${filename}`, 'auto');
   removeLogoFile(db, oldLogo);
+}
+
+/** Nom d'hôte d'une URL, ou null si absente ou invalide. */
+export function hostOf(url: string | null): string | null {
+  if (url === null) return null;
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return null;
+  }
+}
+
+/** Vrai si le fichier du logo actuel existe et contient exactement ces octets. */
+export function isSameAsCurrentLogo(logo: string | null, buffer: Buffer): boolean {
+  if (logo === null) return false;
+  try {
+    return fs.readFileSync(path.join(LOGOS_DIR, path.basename(logo))).equals(buffer);
+  } catch {
+    return false;
+  }
+}
+
+/** Vrai si le logo est remplaçable (absent ou auto), l'URL non nulle et son hôte changé. */
+export function shouldRefreshOnUrlChange(
+  bank: Pick<Bank, 'logo_source' | 'login_url'>,
+  newLoginUrl: string | null,
+): boolean {
+  const replaceable = bank.logo_source === null || bank.logo_source === 'auto';
+  return replaceable && newLoginUrl !== null && hostOf(newLoginUrl) !== hostOf(bank.login_url);
 }
 
 /** Récupère le favicon de la banque et l'enregistre en 'auto' ; false si indisponible. */
@@ -77,7 +101,7 @@ export async function refreshAutoLogo(db: Database, bankId: number): Promise<boo
   if (!bank?.login_url) return false;
   const buffer = await fetchFavicon(bank.login_url);
   if (buffer === null) return false;
-  saveBankLogo(db, bankId, buffer, 'auto');
+  replaceWithAutoLogo(db, bankId, buffer);
   return true;
 }
 
@@ -85,7 +109,12 @@ export async function downloadDefaultBankLogos(db: Database): Promise<void> {
   if (!fs.existsSync(LOGOS_DIR)) fs.mkdirSync(LOGOS_DIR, { recursive: true });
 
   await mapInBatches(createBanksRepo(db).getAll(), 5, async (bank) => {
-    if (bank.logo || !bank.login_url) return;
+    if (!bank.login_url) return;
+    if (bank.logo) {
+      // Logo référencé mais fichier absent (ex. import) : retéléchargé sauf s'il a été envoyé à la main
+      const missing = !fs.existsSync(path.join(LOGOS_DIR, path.basename(bank.logo)));
+      if (!missing || bank.logo_source === 'upload') return;
+    }
     if (await refreshAutoLogo(db, bank.id)) logger.info(`logos: downloaded ${bank.name}`);
   });
 }

@@ -62,6 +62,7 @@ function BankEditForm({ bank, onClose }: Readonly<{ bank: Bank; onClose: () => v
   };
 
   const logoSrc = preview ?? bank.logo ?? null;
+  const urlChanged = loginUrl.trim() !== (bank.login_url ?? '');
 
   const handleFetchRemote = () =>
     fetchRemote.mutate(bank.id, {
@@ -151,7 +152,8 @@ function BankEditForm({ bank, onClose }: Readonly<{ bank: Bank; onClose: () => v
           <button
             type="button"
             onClick={handleFetchRemote}
-            disabled={fetchRemote.isPending}
+            disabled={fetchRemote.isPending || urlChanged}
+            title={urlChanged ? t('banks.logo_fetch_save_first') : undefined}
             className="flex items-center gap-1 text-xs text-brand-500 hover:underline disabled:opacity-50"
           >
             <RefreshCw size={12} />

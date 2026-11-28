@@ -1,6 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import type { Database } from 'better-sqlite3';
 import { type RequestHandler, Router } from 'express';
 import multer from 'multer';
@@ -11,10 +8,12 @@ import { assertFound, parseIdParam } from '../../lib/routeHelpers.js';
 import { nameSchema } from '../../lib/validators.js';
 import {
   fetchFavicon,
+  isSameAsCurrentLogo,
   LOGOS_DIR,
   refreshAutoLogo,
   removeLogoFile,
-  saveBankLogo,
+  replaceWithAutoLogo,
+  shouldRefreshOnUrlChange,
 } from '../../logoDownloader.js';
 import { requireAuth } from '../../middleware.js';
 import { createAccountsRepo } from '../accounts/accounts.repo.js';
@@ -37,25 +36,6 @@ const upload = multer({
   limits: { fileSize: 2 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => cb(null, file.mimetype.startsWith('image/')),
 });
-
-function hostOf(url: string | null): string | null {
-  if (url === null) return null;
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return null;
-  }
-}
-
-/** Octets du fichier de logo actuel, ou null s'il n'y en a pas / est absent. */
-function currentLogoBytes(logo: string | null): Buffer | null {
-  if (logo === null) return null;
-  try {
-    return fs.readFileSync(path.join(LOGOS_DIR, path.basename(logo)));
-  } catch {
-    return null;
-  }
-}
 
 export function createBanksRouter(db: Database): Router {
   const banksRepo = createBanksRepo(db);
@@ -91,8 +71,7 @@ export function createBanksRouter(db: Database): Router {
     const login_url =
       data.login_url === undefined ? bank.login_url : data.login_url?.trim() || null;
     banksRepo.update(id, data.name.trim(), login_url);
-    const replaceable = bank.logo_source === null || bank.logo_source === 'auto';
-    if (login_url && replaceable && hostOf(login_url) !== hostOf(bank.login_url)) {
+    if (shouldRefreshOnUrlChange(bank, login_url)) {
       await refreshAutoLogo(db, id);
     }
     res.json(banksRepo.getById(id));
@@ -100,36 +79,36 @@ export function createBanksRouter(db: Database): Router {
 
   // Banque avec adresse de connexion, ou erreur 404 / 400.
   const bankWithLoginUrl = (id: number) => {
+    assertFound(banksRepo, id, 'bank.not_found');
     const bank = banksRepo.getById(id);
-    if (!bank) {
-      throw new NotFoundError('bank.not_found');
-    }
-    if (!bank.login_url) {
+    if (!bank?.login_url) {
       throw new BadRequestError('bank.no_login_url');
     }
     return { bank, loginUrl: bank.login_url };
   };
 
-  router.get('/:id/logo/remote', async (req, res) => {
-    const { bank, loginUrl } = bankWithLoginUrl(parseIdParam(req));
+  const fetchFaviconOrThrow = async (loginUrl: string): Promise<Buffer> => {
     const buffer = await fetchFavicon(loginUrl);
     if (buffer === null) {
       throw new HttpError(502, 'bank.logo_fetch_failed');
     }
+    return buffer;
+  };
+
+  router.get('/:id/logo/remote', async (req, res) => {
+    const { bank, loginUrl } = bankWithLoginUrl(parseIdParam(req));
+    const buffer = await fetchFaviconOrThrow(loginUrl);
     res.json({
       logo: `data:image/png;base64,${buffer.toString('base64')}`,
-      same: currentLogoBytes(bank.logo)?.equals(buffer) ?? false,
+      same: isSameAsCurrentLogo(bank.logo, buffer),
     });
   });
 
   router.post('/:id/logo/remote', async (req, res) => {
     const id = parseIdParam(req);
     const { loginUrl } = bankWithLoginUrl(id);
-    const buffer = await fetchFavicon(loginUrl);
-    if (buffer === null) {
-      throw new HttpError(502, 'bank.logo_fetch_failed');
-    }
-    saveBankLogo(db, id, buffer, 'auto');
+    const buffer = await fetchFaviconOrThrow(loginUrl);
+    replaceWithAutoLogo(db, id, buffer);
     res.json(banksRepo.getById(id));
   });
 

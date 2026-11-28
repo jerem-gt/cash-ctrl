@@ -177,6 +177,19 @@ describe('BanksManager', () => {
       expect(screen.getByRole('button', { name: /logo du site/i })).toBeInTheDocument();
     });
 
+    it("désactive le bouton tant que la nouvelle URL n'est pas enregistrée", async () => {
+      const user = await openEdit();
+      const button = screen.getByRole('button', { name: /logo du site/i });
+      expect(button).toBeEnabled();
+      const input = screen.getByDisplayValue(BANKS[0].login_url as string);
+      await user.type(input, 'x');
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('title', "Enregistrez d'abord la nouvelle URL");
+      await user.clear(input);
+      await user.type(input, BANKS[0].login_url as string);
+      expect(button).toBeEnabled();
+    });
+
     it('toast quand le logo est déjà à jour', async () => {
       server.use(
         http.get('/api/banks/:id/logo/remote', () =>
