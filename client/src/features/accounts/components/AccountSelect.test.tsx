@@ -298,4 +298,23 @@ describe('AccountSelect', () => {
     await user.keyboard('{ArrowUp}');
     expect(searchInput).toHaveFocus();
   });
+
+  it('désactivé : ne s’ouvre pas au clic', async () => {
+    const user = userEvent.setup();
+    render(
+      <AccountSelect
+        id="disabled-test"
+        value={String(ACCOUNTS[0].id)}
+        onChange={vi.fn()}
+        accounts={ACCOUNTS}
+        logoMap={logoMap}
+        disabled
+      />,
+    );
+    const trigger = document.getElementById('disabled-test')!;
+    expect(trigger).toBeDisabled();
+    await user.click(trigger);
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByText(ACCOUNTS[0].name)).toBeInTheDocument();
+  });
 });

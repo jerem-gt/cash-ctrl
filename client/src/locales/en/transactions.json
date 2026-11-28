@@ -109,6 +109,7 @@
     "account": "Account",
     "account_source": "Source account",
     "account_dest": "Destination account",
+    "swap_accounts": "Swap direction",
     "payment_method": "Payment method"
   },
   "frequent": {

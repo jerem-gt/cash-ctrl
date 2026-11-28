@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { DecimalInput, FormGroup, Input, Select } from '@/components/ui';
 import { AccountSelect } from '@/features/accounts/components/AccountSelect';
+import { TransferAccountsRow } from '@/features/transactions/components/TransferAccountsRow';
 import { useMatchCategorizationRule } from '@/hooks/useCategorizationRules';
 import { transferLabel } from '@/lib/transfer-label';
 
@@ -26,7 +27,7 @@ interface Props {
   categories: { id: number; name: string; subcategories: Subcategory[] }[];
   paymentMethods: { id: number; name: string; icon: string }[];
   isTransfer: boolean;
-  /** Si fourni, le sélecteur de compte source est masqué et ce compte est utilisé. */
+  /** Si fourni : sélecteur de compte masqué (transaction) ou verrouillé (transfert). */
   fixedAccountId?: number;
   /** Masque les sélecteurs catégorie/sous-catégorie (mode ventilation). */
   hideCategories?: boolean;
@@ -70,14 +71,9 @@ export function TxCoreFields({
   };
 
   const sourceAccount =
-    fixedAccountId == null
+    fixedAccountId == null || isTransfer
       ? accounts.find((a) => String(a.id) === value.account_id)
       : accounts.find((a) => a.id === fixedAccountId);
-
-  const destAccounts =
-    fixedAccountId == null
-      ? accounts.filter((a) => String(a.id) !== value.account_id)
-      : accounts.filter((a) => a.id !== fixedAccountId);
 
   const handleSourceChange = (v: string) => {
     if (isTransfer) {
@@ -189,8 +185,20 @@ export function TxCoreFields({
             <span className="text-content-faint">— {t('categorization_suggestion.apply')}</span>
           </div>
         )}
-        {fixedAccountId == null && (
-          <FormGroup label={isTransfer ? t('tx_core.account_source') : t('tx_core.account')}>
+        {isTransfer && (
+          <TransferAccountsRow
+            value={value}
+            onChange={onChange}
+            accounts={accounts}
+            logoMap={logoMap}
+            lockedAccountId={fixedAccountId}
+            fieldErrors={fieldErrors}
+            onSourceChange={handleSourceChange}
+            onDestChange={handleDestChange}
+          />
+        )}
+        {!isTransfer && fixedAccountId == null && (
+          <FormGroup label={t('tx_core.account')}>
             <AccountSelect
               id="source-account-select"
               value={value.account_id}
@@ -198,19 +206,6 @@ export function TxCoreFields({
               accounts={accounts}
               logoMap={logoMap}
               error={fieldErrors?.has('account_id')}
-            />
-          </FormGroup>
-        )}
-        {isTransfer && (
-          <FormGroup label={t('tx_core.account_dest')}>
-            <AccountSelect
-              id="dest-account-select"
-              value={value.to_account_id}
-              onChange={handleDestChange}
-              accounts={destAccounts}
-              logoMap={logoMap}
-              placeholder="— Choisir —"
-              error={fieldErrors?.has('to_account_id')}
             />
           </FormGroup>
         )}

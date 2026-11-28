@@ -466,3 +466,33 @@ describe('TxModal — suggestions fréquentes', () => {
     expect(screen.queryByRole('button', { name: /Boulangerie/ })).not.toBeInTheDocument();
   });
 });
+
+describe('TxModal — inversion du sens d’un transfert', () => {
+  it('depuis la page d’un compte, ⇄ permet de saisir un transfert reçu', async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.post('/api/transfers', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ expense: TRANSACTIONS.data[0], income: TRANSACTIONS.data[0] });
+      }),
+    );
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderWithProviders(<TxModal {...createProps} onClose={onClose} fixedAccountId={1} />);
+
+    await user.click(screen.getByRole('button', { name: 'Transfert' }));
+    expect(document.getElementById('source-account-select')).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Inverser le sens' }));
+    expect(document.getElementById('dest-account-select')).toBeDisabled();
+    expect(document.getElementById('source-account-select')).toBeEnabled();
+
+    await user.type(screen.getByPlaceholderText('0,00'), '50');
+    await user.click(document.getElementById('source-account-select')!);
+    await user.click(screen.getByText(ACCOUNTS[1].name));
+    await user.click(screen.getByRole('button', { name: 'Transférer' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(body).toMatchObject({ from_account_id: ACCOUNTS[1].id, to_account_id: 1 });
+  });
+});

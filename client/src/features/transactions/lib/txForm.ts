@@ -74,14 +74,24 @@ export function initCore(
     to_account_id = accounts.to;
   }
 
+  // Duplication d'un transfert : on garde le sens d'origine si le compte fixe y participe.
+  const keepDirection =
+    isDuplicate &&
+    isTransfer &&
+    fixedAccountId != null &&
+    (account_id === String(fixedAccountId) || to_account_id === String(fixedAccountId));
+  let resolvedAccountId = account_id;
+  if (fixedAccountId && !(isTransfer && tx !== null) && !keepDirection) {
+    resolvedAccountId = String(fixedAccountId);
+  }
+
   return {
     type: isDuplicate && isTransfer ? 'expense' : source.type,
     amount: source.amount.toFixed(2),
     description: source.description,
     category_id: source.category_id == null ? '' : String(source.category_id),
     subcategory_id: source.subcategory_id == null ? '' : String(source.subcategory_id),
-    account_id:
-      fixedAccountId && !(isTransfer && tx !== null) ? String(fixedAccountId) : account_id,
+    account_id: resolvedAccountId,
     to_account_id,
     payment_method_id: source.payment_method_id == null ? '' : String(source.payment_method_id),
   };
@@ -172,17 +182,23 @@ export function buildToggleCore(
   fixedAccountId: number | undefined,
 ): TxCoreState {
   if (toTransfer) {
-    const srcId = fixedAccountId ?? Number.parseInt(c.account_id);
-    const src = accounts.find((a) => a.id === srcId);
+    const accountId = fixedAccountId == null ? c.account_id : String(fixedAccountId);
+    const src = accounts.find((a) => String(a.id) === accountId);
     return {
       ...c,
+      account_id: accountId,
       subcategory_id: '',
       payment_method_id: '',
       to_account_id: '',
       description: src ? `${src.name} →` : '',
     };
   }
-  return { ...c, to_account_id: '', description: '' };
+  return {
+    ...c,
+    account_id: fixedAccountId == null ? c.account_id : String(fixedAccountId),
+    to_account_id: '',
+    description: '',
+  };
 }
 
 // ─── i18n helpers ────────────────────────────────────────────────────────────
@@ -282,7 +298,6 @@ export interface TxCtx {
 
 export interface TransferCtx {
   core: TxCoreState;
-  fixedAccountId: number | undefined;
   date: string;
   notes: string;
   validated: boolean;
@@ -293,14 +308,13 @@ export interface TransferCtx {
 }
 
 export function runSubmitTransfer(ctx: TransferCtx): void {
-  const missingAccountId = ctx.fixedAccountId == null && !ctx.core.account_id;
-  if (!hasValidAmount(ctx.core.amount) || !ctx.core.to_account_id || missingAccountId) {
+  if (!hasValidAmount(ctx.core.amount) || !ctx.core.to_account_id || !ctx.core.account_id) {
     showToast(ctx.t('modal.err_transfer_required'));
     return;
   }
   ctx.createTransfer.mutate(
     {
-      from_account_id: ctx.fixedAccountId ?? Number.parseInt(ctx.core.account_id),
+      from_account_id: Number.parseInt(ctx.core.account_id),
       to_account_id: Number.parseInt(ctx.core.to_account_id),
       amount: Number.parseFloat(ctx.core.amount),
       description: ctx.core.description || ctx.tc('transfer'),

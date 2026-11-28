@@ -109,6 +109,7 @@
     "account": "Compte",
     "account_source": "Compte source",
     "account_dest": "Compte destination",
+    "swap_accounts": "Inverser le sens",
     "payment_method": "Moyen de paiement"
   },
   "frequent": {

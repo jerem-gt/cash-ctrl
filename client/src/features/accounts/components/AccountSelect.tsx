@@ -1,5 +1,5 @@
 import type { Account } from '@cashctrl/types';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Lock } from 'lucide-react';
 import { type FocusEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +15,7 @@ interface Props {
   logoMap: Record<string, string | null>;
   placeholder?: string;
   error?: boolean;
+  disabled?: boolean;
 }
 
 function Logo({
@@ -43,6 +44,7 @@ export function AccountSelect({
   logoMap,
   placeholder,
   error = false,
+  disabled = false,
 }: Readonly<Props>) {
   const { t } = useTranslation('accounts');
   const resolvedPlaceholder = placeholder ?? t('bank_select.choose');
@@ -154,7 +156,8 @@ export function AccountSelect({
         onBlur={handleBlur}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`w-full h-9 flex items-center gap-2 px-3 py-2 text-sm bg-surface border rounded-lg outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500/20 transition-all text-left ${error ? 'border-danger' : 'border-line'}`}
+        disabled={disabled}
+        className={`w-full h-9 flex items-center gap-2 px-3 py-2 text-sm bg-surface border rounded-lg outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500/20 transition-all text-left disabled:opacity-60 disabled:cursor-not-allowed ${error ? 'border-danger' : 'border-line'}`}
       >
         {selected ? (
           <>
@@ -164,10 +167,10 @@ export function AccountSelect({
         ) : (
           <span className="flex-1">{resolvedPlaceholder}</span>
         )}
-        <ChevronDown size={16} />
+        {disabled ? <Lock size={14} /> : <ChevronDown size={16} />}
       </button>
 
-      {open && (
+      {open && !disabled && (
         <div
           role="listbox"
           onBlur={handleBlur}

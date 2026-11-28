@@ -9,6 +9,7 @@ import { type SplitInput } from '@/features/transactions/components/TxSplitEdito
 
 import {
   buildSplitPayload,
+  buildToggleCore,
   emptyCore,
   findCategoryId,
   getModalTitle,
@@ -470,5 +471,48 @@ describe('getSchedulingOptions', () => {
 
   it('tolère scheduledList undefined', () => {
     expect(getSchedulingOptions(true, false, undefined)).toEqual([]);
+  });
+});
+
+describe('initCore — duplication de transfert avec compte fixe', () => {
+  const incoming = makeTx({
+    type: 'income',
+    account_id: 1,
+    transfer_peer_id: 2,
+    transfer_peer_account_id: 5,
+  });
+
+  it("garde le sens d'origine si le compte fixe est l'un des deux", () => {
+    const c = initCore(null, incoming, 1);
+    expect(c.account_id).toBe('5');
+    expect(c.to_account_id).toBe('1');
+  });
+
+  it('force le compte fixe en source sinon', () => {
+    const c = initCore(null, incoming, 99);
+    expect(c.account_id).toBe('99');
+  });
+});
+
+describe('buildToggleCore', () => {
+  const accounts = [
+    { id: 1, name: 'A' },
+    { id: 2, name: 'B' },
+  ] as Parameters<typeof buildToggleCore>[2];
+  const core: TxCoreState = { ...emptyCore(), account_id: '2', to_account_id: '1' };
+
+  it('vers transfert : compte fixe en source et description préfixée', () => {
+    const c = buildToggleCore(core, true, accounts, 1);
+    expect(c.account_id).toBe('1');
+    expect(c.to_account_id).toBe('');
+    expect(c.description).toBe('A →');
+  });
+
+  it('vers transaction : restaure le compte fixe', () => {
+    expect(buildToggleCore(core, false, accounts, 1).account_id).toBe('1');
+  });
+
+  it('sans compte fixe : garde account_id', () => {
+    expect(buildToggleCore(core, false, accounts, undefined).account_id).toBe('2');
   });
 });
