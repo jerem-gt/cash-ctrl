@@ -137,7 +137,9 @@ describe('/api/banks', () => {
     it('POST / avec une URL récupère le logo (source auto)', async () => {
       stubFavicon(PNG_A);
       const bank = await newBank('https://a.example.com/login');
-      expect(bank.logo).toMatch(/^\/logos\/auto-\d+-\d+\.png$/);
+      expect(bank.logo).toMatch(
+        new RegExp(String.raw`^/logos/${bank.name.toLowerCase()}-${bank.id}-\d+\.png$`),
+      );
       expect(bank.logo_source).toBe('auto');
       expect(fs.readFileSync(fileOf(bank.logo))).toEqual(PNG_A);
     });
@@ -184,6 +186,9 @@ describe('/api/banks', () => {
         .post(`/api/banks/${bank.id}/logo`)
         .attach('logo', PNG_A, { filename: 'logo.png', contentType: 'image/png' });
       expect(up.body.logo_source).toBe('upload');
+      expect(up.body.logo).toMatch(
+        new RegExp(String.raw`^/logos/${bank.name.toLowerCase()}-${bank.id}-\d+\.png$`),
+      );
       stubFavicon(PNG_B);
       const res = await ctx.agent
         .put(`/api/banks/${bank.id}`)

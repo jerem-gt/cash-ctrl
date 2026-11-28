@@ -9,6 +9,7 @@ import { nameSchema } from '../../lib/validators.js';
 import {
   fetchFavicon,
   isSameAsCurrentLogo,
+  logoFileName,
   LOGOS_DIR,
   refreshAutoLogo,
   removeLogoFile,
@@ -28,20 +29,24 @@ export const reorderSchema = z.array(
   z.object({ id: z.number().int(), sort_order: z.number().int() }),
 );
 
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: LOGOS_DIR,
-    filename: (req, _file, cb) => cb(null, `bank-${String(req.params.id)}-${Date.now()}.png`),
-  }),
-  limits: { fileSize: 2 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => cb(null, file.mimetype.startsWith('image/')),
-});
-
 export function createBanksRouter(db: Database): Router {
   const banksRepo = createBanksRepo(db);
   const accountsRepo = createAccountsRepo(db);
   const router = Router();
   router.use(requireAuth);
+
+  // Banque déjà vérifiée par checkBank : son nom donne le nom du fichier.
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: LOGOS_DIR,
+      filename: (req, _file, cb) => {
+        const id = parseIdParam(req);
+        cb(null, logoFileName(banksRepo.getById(id)?.name ?? '', id));
+      },
+    }),
+    limits: { fileSize: 2 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => cb(null, file.mimetype.startsWith('image/')),
+  });
 
   router.get('/', (_req, res) => {
     res.json(banksRepo.getAll());

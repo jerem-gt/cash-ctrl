@@ -5,6 +5,7 @@ import type { Database } from 'better-sqlite3';
 
 import { DATA_DIR } from './db/init.js';
 import { mapInBatches } from './lib/batch.js';
+import { toFileName } from './lib/stringUtils.js';
 import { logger } from './logger.js';
 import { createBanksRepo } from './modules/banks/banks.repo.js';
 import type { Bank } from './modules/banks/banks.types.js';
@@ -60,15 +61,23 @@ export function removeLogoFile(db: Database, oldLogo: string | null): void {
   }
 }
 
+/** Nom de fichier libre `<nom-de-banque>-<id>-<horodatage>.png` (horodaté pour le cache /logos). */
+export function logoFileName(bankName: string, bankId: number): string {
+  const base = `${toFileName(bankName) || 'bank'}-${bankId}`;
+  let stamp = Date.now();
+  while (fs.existsSync(path.join(LOGOS_DIR, `${base}-${stamp}.png`))) stamp++;
+  return `${base}-${stamp}.png`;
+}
+
 /** Remplace le logo par un favicon « auto » sous un nom horodaté et supprime l'ancien fichier. */
 export function replaceWithAutoLogo(db: Database, bankId: number, buffer: Buffer): void {
   const banksRepo = createBanksRepo(db);
-  const oldLogo = banksRepo.getById(bankId)?.logo ?? null;
+  const bank = banksRepo.getById(bankId);
+  if (!bank) return;
+  const oldLogo = bank.logo;
 
   if (!fs.existsSync(LOGOS_DIR)) fs.mkdirSync(LOGOS_DIR, { recursive: true });
-  let stamp = Date.now();
-  while (fs.existsSync(path.join(LOGOS_DIR, `auto-${bankId}-${stamp}.png`))) stamp++;
-  const filename = `auto-${bankId}-${stamp}.png`;
+  const filename = logoFileName(bank.name, bankId);
   fs.writeFileSync(path.join(LOGOS_DIR, filename), buffer);
 
   banksRepo.setLogo(bankId, `/logos/${filename}`, 'auto');

@@ -171,10 +171,10 @@ describe('replaceWithAutoLogo', () => {
   it('écrit un nouveau fichier horodaté, met à jour la base et retire l’ancien', () => {
     const db = setupDb();
     const id = insertBank(db, 'B', '/logos/old.png', null);
-    fsMock.existsSync.mockImplementation((p: string) => !p.includes('auto-'));
+    fsMock.existsSync.mockImplementation((p: string) => !p.includes(`b-${id}-`));
     mod.replaceWithAutoLogo(db, id, Buffer.from('png'));
     const row = logoOf(db, id);
-    expect(row.logo).toMatch(new RegExp(String.raw`^/logos/auto-${id}-\d+\.png$`));
+    expect(row.logo).toMatch(new RegExp(String.raw`^/logos/b-${id}-\d+\.png$`));
     expect(row.logo_source).toBe('auto');
     expect(fsMock.writeFileSync).toHaveBeenCalledOnce();
     expect(fsMock.unlinkSync).toHaveBeenCalledOnce();
@@ -274,12 +274,12 @@ describe('downloadDefaultBankLogos', () => {
     const db = setupDb();
     const id = insertBank(db, 'Missing', '/logos/gone.png', 'https://www.example.com/login');
     fsMock.existsSync.mockImplementation(
-      (p: string) => !p.includes('gone.png') && !p.includes('auto-'),
+      (p: string) => !p.includes('gone.png') && !p.includes('missing-'),
     );
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse));
     await mod.downloadDefaultBankLogos(db);
     expect(vi.mocked(fetch)).toHaveBeenCalledOnce();
-    expect(logoOf(db, id).logo).toMatch(/^\/logos\/auto-/);
+    expect(logoOf(db, id).logo).toMatch(/^\/logos\/missing-\d+-\d+\.png$/);
   });
 
   it('ne touche pas à un logo « upload » dont le fichier est absent', async () => {
