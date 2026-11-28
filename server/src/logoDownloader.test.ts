@@ -85,16 +85,46 @@ describe('fetchFavicon', () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
-  it('retourne null sur une réponse HTTP en erreur', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+  it('retourne null si aucun domaine n’a de favicon', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    vi.stubGlobal('fetch', fetchMock);
     expect(await mod.fetchFavicon('https://www.example.com')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(logger.warn).toHaveBeenCalled();
   });
 
-  it('retourne null sur une erreur réseau', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network error')));
-    expect(await mod.fetchFavicon('https://www.example.com')).toBeNull();
+  it('remonte au domaine parent quand le sous-domaine répond 404', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce(okResponse);
+    vi.stubGlobal('fetch', fetchMock);
+    const buffer = await mod.fetchFavicon('https://app.revolut.com/start');
+    expect(buffer?.length).toBe(8);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'https://www.google.com/s2/favicons?domain=revolut.com&sz=64',
+      expect.anything(),
+    );
+  });
+
+  it('retourne null sans réessayer sur une erreur réseau', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('network error'));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await mod.fetchFavicon('https://app.example.com')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalled();
+  });
+});
+
+describe('faviconDomains', () => {
+  it("liste l'hôte puis ses parents jusqu'à deux niveaux", () => {
+    expect(mod.faviconDomains('epargnants.interepargne.natixis.fr')).toEqual([
+      'epargnants.interepargne.natixis.fr',
+      'interepargne.natixis.fr',
+      'natixis.fr',
+    ]);
+    expect(mod.faviconDomains('revolut.com')).toEqual(['revolut.com']);
+    expect(mod.faviconDomains('localhost')).toEqual(['localhost']);
   });
 });
 

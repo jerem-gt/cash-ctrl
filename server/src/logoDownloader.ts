@@ -13,7 +13,15 @@ export const LOGOS_DIR = path.join(DATA_DIR, 'logos');
 
 const LOGO_PATH = /^\/logos\/[^/\\]+$/;
 
-/** Favicon du site (PNG) via Google, ou null si l'URL est invalide, absente ou injoignable. */
+/** Hôte puis ses domaines parents (app.revolut.com → revolut.com), jusqu'à deux niveaux. */
+export function faviconDomains(hostname: string): string[] {
+  const labels = hostname.split('.');
+  const domains: string[] = [];
+  for (let i = 0; labels.length - i >= 2; i++) domains.push(labels.slice(i).join('.'));
+  return domains.length > 0 ? domains : [hostname];
+}
+
+/** Favicon du site (PNG) via Google, ou null si l'URL est invalide, sans favicon ou injoignable. */
 export async function fetchFavicon(loginUrl: string): Promise<Buffer | null> {
   let hostname: string;
   try {
@@ -23,19 +31,20 @@ export async function fetchFavicon(loginUrl: string): Promise<Buffer | null> {
     return null;
   }
 
-  try {
-    const res = await fetch(`https://www.google.com/s2/favicons?domain=${hostname}&sz=64`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) {
-      logger.warn(`logos: ${hostname} HTTP ${res.status}`);
+  // Google répond 404 pour les sous-domaines de connexion sans favicon : on remonte au domaine parent
+  for (const domain of faviconDomains(hostname)) {
+    try {
+      const res = await fetch(`https://www.google.com/s2/favicons?domain=${domain}&sz=64`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+      logger.warn(`logos: ${domain} HTTP ${res.status}`);
+    } catch (err) {
+      logger.warn(`logos: ${domain} — ${(err as Error).message}`);
       return null;
     }
-    return Buffer.from(await res.arrayBuffer());
-  } catch (err) {
-    logger.warn(`logos: ${hostname} — ${(err as Error).message}`);
-    return null;
   }
+  return null;
 }
 
 /** Supprime le fichier d'un ancien logo, s'il est dans /logos et que plus aucune banque ne l'utilise. */

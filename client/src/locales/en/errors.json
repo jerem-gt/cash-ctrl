@@ -49,7 +49,7 @@
     "in_use": "This bank is used by {{count}} account(s).",
     "no_file": "No file provided",
     "no_login_url": "This bank has no login URL",
-    "logo_fetch_failed": "Could not fetch the site logo"
+    "logo_fetch_failed": "No logo found for this site"
   },
   "category": {
     "not_found": "Category not found",
