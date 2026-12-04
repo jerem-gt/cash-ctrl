@@ -46,7 +46,7 @@ describe('/api/loans', () => {
         principal_amount: 12000,
         interest_rate: 0.12,
         duration_months: 12,
-        start_date: '2027-02-01',
+        start_date: '2099-02-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -69,7 +69,7 @@ describe('/api/loans', () => {
         principal_amount: 1200,
         interest_rate: 0,
         duration_months: 12,
-        start_date: '2027-02-01',
+        start_date: '2099-02-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -86,7 +86,7 @@ describe('/api/loans', () => {
         principal_amount: 12000,
         interest_rate: 0.06,
         duration_months: 24,
-        start_date: '2027-02-01',
+        start_date: '2099-02-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -108,7 +108,7 @@ describe('/api/loans', () => {
         principal_amount: 5000,
         interest_rate: 0.05,
         duration_months: 12,
-        start_date: '2027-04-01',
+        start_date: '2099-04-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -160,7 +160,7 @@ describe('/api/loans', () => {
         principal_amount: 200000,
         interest_rate: 0.035,
         duration_months: 240,
-        start_date: '2027-02-01',
+        start_date: '2099-02-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -194,7 +194,7 @@ describe('/api/loans', () => {
         principal_amount: 5000,
         interest_rate: 0.05,
         duration_months: 24,
-        start_date: '2027-02-01',
+        start_date: '2099-02-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -252,7 +252,7 @@ describe('/api/loans', () => {
         principal_amount: 12000,
         interest_rate: 0.06,
         duration_months: 12,
-        start_date: '2027-01-01',
+        start_date: '2099-01-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -269,9 +269,9 @@ describe('/api/loans', () => {
 
     it('les dates progressent mensuellement depuis start_date', async () => {
       const res = await ctx.agent.get(`/api/loans/${loanId}/installments`);
-      expect(res.body[0].due_date).toBe('2027-01-01');
-      expect(res.body[1].due_date).toBe('2027-02-01');
-      expect(res.body[11].due_date).toBe('2027-12-01');
+      expect(res.body[0].due_date).toBe('2099-01-01');
+      expect(res.body[1].due_date).toBe('2099-02-01');
+      expect(res.body[11].due_date).toBe('2099-12-01');
     });
 
     it('les interets de la premiere mensualite egale principal x taux mensuel', async () => {
@@ -301,7 +301,7 @@ describe('/api/loans', () => {
         principal_amount: 6000,
         interest_rate: 0,
         duration_months: 6,
-        start_date: '2027-01-01',
+        start_date: '2099-01-01',
         source_account_id: sourceAccountId,
         deposit_account_id: depositAccountId,
       });
@@ -314,24 +314,24 @@ describe('/api/loans', () => {
     it('met a jour la date et le montant de la mensualite', async () => {
       const res = await ctx.agent
         .patch(`/api/loans/${loanId}/installments/${installmentId}`)
-        .send({ due_date: '2027-03-15', total_amount: 1100 });
+        .send({ due_date: '2099-03-15', total_amount: 1100 });
 
       expect(res.status).toBe(200);
-      expect(res.body.due_date).toBe('2027-03-15');
+      expect(res.body.due_date).toBe('2099-03-15');
       expect(res.body.total_amount).toBe(1100);
     });
 
     it('retourne 400 pour un montant negatif', async () => {
       const res = await ctx.agent
         .patch(`/api/loans/${loanId}/installments/${installmentId}`)
-        .send({ due_date: '2027-03-01', total_amount: -100 });
+        .send({ due_date: '2099-03-01', total_amount: -100 });
       expect(res.status).toBe(400);
     });
 
     it('retourne 404 pour une mensualite inconnue', async () => {
       const res = await ctx.agent
         .patch(`/api/loans/${loanId}/installments/99999`)
-        .send({ due_date: '2027-03-01', total_amount: 1000 });
+        .send({ due_date: '2099-03-01', total_amount: 1000 });
       expect(res.status).toBe(404);
     });
   });

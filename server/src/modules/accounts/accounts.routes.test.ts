@@ -138,7 +138,7 @@ describe('/api/accounts', () => {
       principal_amount: 10000,
       interest_rate: 0,
       duration_months: 12,
-      start_date: '2027-02-01',
+      start_date: '2099-02-01',
       source_account_id: src.body.id,
       deposit_account_id: dep.body.id,
     });
