@@ -100,7 +100,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
   for (const el of document.body.querySelectorAll(':scope > button')) el.remove();
 });

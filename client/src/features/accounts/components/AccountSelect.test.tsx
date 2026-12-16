@@ -25,6 +25,14 @@ afterAll(() => {
 
 const logoMap: Record<string, string | null> = { BNP: null };
 
+// rAF synchrone : en CI chargée, le rAF jsdom du focus de la recherche ne se déclenchait pas toujours.
+function syncAnimationFrame() {
+  vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+    cb(0);
+    return 0;
+  });
+}
+
 describe('AccountSelect', () => {
   it('affiche le placeholder par défaut', () => {
     render(
@@ -181,6 +189,7 @@ describe('AccountSelect', () => {
   });
 
   it('gère la navigation au clavier (Flèches et Entrée)', async () => {
+    syncAnimationFrame();
     const onChange = vi.fn();
     const user = userEvent.setup();
 
@@ -269,6 +278,7 @@ describe('AccountSelect', () => {
   });
 
   it('ArrowUp depuis la première option ramène au champ de recherche', async () => {
+    syncAnimationFrame();
     const manyAccounts = Array.from({ length: 6 }, (_, i) => ({
       ...ACCOUNTS[0],
       id: i + 1,
