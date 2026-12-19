@@ -501,7 +501,7 @@ function AccountCard({
         className="absolute inset-0 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-info"
         aria-label={t('page.view_transactions', { name: acc.name })}
       />
-      <div className="relative z-10 flex justify-between items-start gap-2 mb-3">
+      <div className="relative z-10 flex justify-between items-start gap-2 mb-3 sm:min-h-8">
         <div className="flex items-center gap-2 min-w-0">
           {logo ? (
             <img
@@ -522,7 +522,10 @@ function AccountCard({
             )}
           </div>
         </div>
-        <div className="flex gap-1 shrink-0 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+        {/* Superposés dès sm : invisibles hors survol, ils ne doivent pas réserver la place du nom. */}
+        <div
+          className={`flex gap-1 shrink-0 transition-opacity sm:absolute sm:right-0 sm:top-0 sm:pl-2 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 ${isClosed ? 'bg-surface-muted' : 'bg-surface'}`}
+        >
           <IconButton
             label={t('page.edit_account')}
             onClick={(e) => {
