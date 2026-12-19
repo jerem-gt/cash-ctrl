@@ -1,6 +1,7 @@
 {
   "title": "Reports",
   "subtitle": "Analysis of your income and expenses",
+  "broker_summary_link": "Broker summary",
   "filter_year": "Year",
   "filter_account": "Account",
   "filter_all_accounts": "All accounts",

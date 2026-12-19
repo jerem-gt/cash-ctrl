@@ -5,6 +5,7 @@ import {
   ACCOUNT_TYPES,
   ACCOUNTS,
   BANKS,
+  BROKER_SUMMARY,
   CACHED_STOCK_TICKERS,
   CATEGORIES,
   FORECAST_RESPONSE,
@@ -401,6 +402,7 @@ export const handlers = [
   http.get('/api/stats/profitability', () => HttpResponse.json(PROFITABILITY_DATA)),
   http.get('/api/stats/report-years', () => HttpResponse.json(REPORT_YEARS)),
   http.get('/api/stats/report', () => HttpResponse.json(REPORT_DATA)),
+  http.get('/api/stats/broker-summary', () => HttpResponse.json(BROKER_SUMMARY)),
   http.get('/api/stats/forecast', ({ request }) => {
     const accountIdParam = new URL(request.url).searchParams.get('account_id');
     if (accountIdParam === null) return HttpResponse.json(FORECAST_RESPONSE);

@@ -2,6 +2,7 @@
 export const LAZY_NAMESPACES = [
   'accounts',
   'admin',
+  'brokerSummary',
   'dashboard',
   'game',
   'insurance',

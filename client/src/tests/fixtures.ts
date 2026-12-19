@@ -4,6 +4,7 @@ import type {
   AccountProfitability,
   AccountType,
   Bank,
+  BrokerSummary,
   CachedStockTicker,
   Category,
   ForecastResponse,
@@ -741,6 +742,55 @@ export const REPORT_DATA: ReportData = {
     { category_id: 4, category: 'Transport', amount: 500 },
   ],
   income_by_category: [{ category_id: 5, category: 'Revenus du travail', amount: 3000 }],
+};
+
+export const BROKER_SUMMARY: BrokerSummary = {
+  from: '2025-12-01',
+  to: '2026-11-30',
+  months: 12,
+  income: [
+    {
+      subcategory_id: 2,
+      subcategory: 'Salaire',
+      category_id: 5,
+      category: 'Revenus du travail',
+      total: 36000,
+    },
+    {
+      subcategory_id: 7,
+      subcategory: 'Intérêts',
+      category_id: 8,
+      category: 'Revenus financiers',
+      total: 120,
+    },
+  ],
+  expense: [
+    {
+      subcategory_id: 5,
+      subcategory: 'Loyer',
+      category_id: 1,
+      category: 'Logement',
+      total: 12000,
+    },
+    {
+      subcategory_id: 3,
+      subcategory: 'Supermarché',
+      category_id: 2,
+      category: 'Alimentation',
+      total: 6000,
+    },
+  ],
+  loans: [
+    {
+      account_id: 20,
+      name: 'Prêt auto',
+      bank: 'BNP',
+      interest_rate: 0.035,
+      monthly_payment: 250,
+      remaining_principal: 5000,
+      end_date: '2028-06-05',
+    },
+  ],
 };
 
 // Format « fil » (centimes) tel que renvoyé par GET /api/search ;

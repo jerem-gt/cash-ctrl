@@ -56,6 +56,21 @@ describe('Sidebar', () => {
     expect(screen.getByText('Comptes')).toBeInTheDocument();
   });
 
+  it('garde l’entrée Rapports active sur la synthèse courtier', async () => {
+    stubMatchMedia(true);
+    renderWithProviders(
+      <Sidebar
+        username="usertest"
+        mobileOpen={false}
+        onMobileClose={() => {}}
+        onOpenSearch={() => {}}
+      />,
+      { initialEntries: ['/reports/summary'] },
+    );
+    await userEvent.click(await screen.findByTitle(/Menu/i));
+    expect(screen.getByRole('link', { name: /Rapports/ })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('affiche le bouton paramètres', async () => {
     renderSidebar();
     expect(await screen.findByTitle(/Menu/i)).toBeInTheDocument();

@@ -10,6 +10,7 @@ import { currentUserId, requireAuth } from '../../middleware.js';
 import { createStocksRepo } from '../stocks/stocks.repo.js';
 import { fetchAndStorePriceHistory } from '../stocks/stocks.service.js';
 import { createAccountBalanceHistoryRepo } from './account-balance-history.repo.js';
+import { createBrokerSummaryRepo } from './broker-summary.repo.js';
 import { createForecastRepo } from './forecast.repo.js';
 import { createStatsRepo } from './stats.repo.js';
 
@@ -34,6 +35,7 @@ export function createStatsRouter(db: Database): Router {
   const repo = createStatsRepo(db);
   const stocksRepo = createStocksRepo(db);
   const forecastRepo = createForecastRepo(db);
+  const brokerSummaryRepo = createBrokerSummaryRepo(db);
   const accountBalanceHistoryRepo = createAccountBalanceHistoryRepo(db);
   const router = Router();
   router.use(requireAuth);
@@ -67,6 +69,11 @@ export function createStatsRouter(db: Database): Router {
     const accountId =
       rawAccountId !== undefined && !Number.isNaN(rawAccountId) ? rawAccountId : undefined;
     res.json(repo.getReport(userId, year, accountId));
+  });
+
+  router.get('/broker-summary', (_req, res) => {
+    const userId = currentUserId(res);
+    res.json(brokerSummaryRepo.getBrokerSummary(userId, new Date()));
   });
 
   router.get('/forecast', (req, res) => {

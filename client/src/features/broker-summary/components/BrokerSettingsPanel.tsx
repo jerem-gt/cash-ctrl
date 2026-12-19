@@ -1,0 +1,244 @@
+import type { Account, BrokerSummary } from '@cashctrl/types';
+import type { ReactNode } from 'react';
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { Alert, Card, DecimalInput, FormGroup, Input, Select } from '@/components/ui';
+
+import { savingsKindOf, selectableAccounts } from '../lib/calc';
+import type { BrokerSettings, SavingsKind } from '../lib/settings';
+import { LineSelector } from './LineSelector';
+
+interface Props {
+  settings: BrokerSettings;
+  update: (patch: Partial<BrokerSettings>) => void;
+  summary: BrokerSummary;
+  accounts: Account[];
+  doubleCountRisk: boolean;
+}
+
+function Section({
+  title,
+  hint,
+  children,
+}: Readonly<{ title: string; hint?: string; children: ReactNode }>) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h3 className="text-[11px] font-medium uppercase tracking-wider text-content-subtle">
+          {title}
+        </h3>
+        {hint !== undefined && <p className="text-xs text-content-muted mt-1">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function AccountsSection({
+  settings,
+  update,
+  accounts,
+}: Readonly<Pick<Props, 'settings' | 'update' | 'accounts'>>) {
+  const { t } = useTranslation('brokerSummary');
+  const options = selectableAccounts(accounts);
+
+  const toggle = (id: number) => {
+    const excluded = settings.excludedAccounts.includes(id)
+      ? settings.excludedAccounts.filter((x) => x !== id)
+      : [...settings.excludedAccounts, id];
+    update({ excludedAccounts: excluded });
+  };
+
+  const setKind = (id: number, kind: SavingsKind) =>
+    update({ savingsKinds: { ...settings.savingsKinds, [String(id)]: kind } });
+
+  if (options.length === 0) {
+    return <p className="text-sm text-content-subtle">{t('settings.accounts_none')}</p>;
+  }
+
+  return (
+    <ul className="divide-y divide-line-subtle">
+      {options.map((account) => {
+        const included = !settings.excludedAccounts.includes(account.id);
+        return (
+          <li key={account.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
+            <label className="flex items-center gap-2 min-w-0 flex-1 basis-40 text-sm text-content">
+              <input
+                type="checkbox"
+                className="h-4 w-4 shrink-0 accent-brand-600"
+                checked={included}
+                onChange={() => toggle(account.id)}
+                aria-label={t('settings.include_account', { name: account.name })}
+              />
+              <span className="min-w-0 wrap-break-word">
+                {account.name}
+                <span className="text-content-subtle"> · {account.bank}</span>
+              </span>
+            </label>
+            {included && (
+              <Select
+                className="w-36!"
+                value={savingsKindOf(account, settings)}
+                onChange={(e) => setKind(account.id, e.target.value as SavingsKind)}
+                aria-label={t('settings.kind_for', { name: account.name })}
+              >
+                <option value="available">{t('settings.kind_available')}</option>
+                <option value="locked">{t('settings.kind_locked')}</option>
+              </Select>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function BrokerSettingsPanel({
+  settings,
+  update,
+  summary,
+  accounts,
+  doubleCountRisk,
+}: Readonly<Props>) {
+  const { t } = useTranslation('brokerSummary');
+  const baseId = useId();
+
+  return (
+    <Card className="space-y-6 print:hidden">
+      <h2 className="font-display text-lg tracking-tight">{t('settings.title')}</h2>
+
+      <FormGroup label={t('settings.name')} htmlFor={`${baseId}-name`}>
+        <Input
+          id={`${baseId}-name`}
+          value={settings.name}
+          onChange={(e) => update({ name: e.target.value })}
+        />
+        <p className="text-xs text-content-muted">{t('settings.name_hint')}</p>
+      </FormGroup>
+
+      <Section title={t('settings.accounts_title')} hint={t('settings.accounts_hint')}>
+        <AccountsSection settings={settings} update={update} accounts={accounts} />
+      </Section>
+
+      <Section title={t('settings.income_title')} hint={t('settings.income_hint')}>
+        <LineSelector
+          lines={summary.income}
+          months={summary.months}
+          selected={settings.incomeLines}
+          flagged={settings.salaryLines}
+          flagLabel={t('settings.salary')}
+          flagAria={(name) => t('settings.salary_for', { name })}
+          emptyLabel={t('settings.income_none')}
+          onChange={(incomeLines, salaryLines) => update({ incomeLines, salaryLines })}
+        />
+        {doubleCountRisk && <Alert variant="warning">{t('settings.double_count')}</Alert>}
+      </Section>
+
+      <Section title={t('settings.expense_title')} hint={t('settings.expense_hint')}>
+        <LineSelector
+          lines={summary.expense}
+          months={summary.months}
+          selected={settings.expenseLines}
+          flagged={settings.endingLines}
+          flagLabel={t('settings.ends')}
+          flagAria={(name) => t('settings.ends_for', { name })}
+          emptyLabel={t('settings.expense_none')}
+          onChange={(expenseLines, endingLines) => update({ expenseLines, endingLines })}
+        />
+      </Section>
+
+      <Section title={t('settings.payslip_title')} hint={t('settings.payslip_hint')}>
+        <div className="flex flex-wrap gap-3">
+          <FormGroup label={t('settings.payslip_net')} htmlFor={`${baseId}-net`}>
+            <DecimalInput
+              id={`${baseId}-net`}
+              value={settings.payslipNet}
+              onChange={(e) => update({ payslipNet: e.target.value })}
+            />
+          </FormGroup>
+          <FormGroup label={t('settings.payslip_months')} htmlFor={`${baseId}-months`}>
+            <DecimalInput
+              id={`${baseId}-months`}
+              value={settings.payslipMonths}
+              onChange={(e) => update({ payslipMonths: e.target.value })}
+            />
+          </FormGroup>
+        </div>
+      </Section>
+
+      <Section title={t('settings.tax_title')} hint={t('settings.tax_hint')}>
+        <div className="flex flex-wrap gap-3">
+          <FormGroup label={t('settings.tax_year')} htmlFor={`${baseId}-tax-year`}>
+            <Input
+              id={`${baseId}-tax-year`}
+              inputMode="numeric"
+              maxLength={4}
+              value={settings.taxYear}
+              onChange={(e) => {
+                if (/^\d{0,4}$/.test(e.target.value)) update({ taxYear: e.target.value });
+              }}
+            />
+          </FormGroup>
+          <FormGroup label={t('settings.tax_salaries')} htmlFor={`${baseId}-tax-salaries`}>
+            <DecimalInput
+              id={`${baseId}-tax-salaries`}
+              value={settings.taxSalaries}
+              onChange={(e) => update({ taxSalaries: e.target.value })}
+            />
+          </FormGroup>
+          <FormGroup label={t('settings.tax_rfr')} htmlFor={`${baseId}-tax-rfr`}>
+            <DecimalInput
+              id={`${baseId}-tax-rfr`}
+              value={settings.taxRfr}
+              onChange={(e) => update({ taxRfr: e.target.value })}
+            />
+          </FormGroup>
+        </div>
+        <p className="text-xs text-content-muted">{t('settings.tax_rfr_hint')}</p>
+      </Section>
+
+      {summary.loans.length > 0 && (
+        <Section title={t('settings.insurance_title')} hint={t('settings.insurance_hint')}>
+          <div className="flex flex-wrap gap-3">
+            {summary.loans.map((loan) => (
+              <FormGroup
+                key={loan.account_id}
+                label={loan.name}
+                htmlFor={`${baseId}-ins-${loan.account_id}`}
+              >
+                <DecimalInput
+                  id={`${baseId}-ins-${loan.account_id}`}
+                  aria-label={t('settings.insurance_for', { name: loan.name })}
+                  value={settings.loanInsurance[String(loan.account_id)] ?? ''}
+                  onChange={(e) =>
+                    update({
+                      loanInsurance: {
+                        ...settings.loanInsurance,
+                        [String(loan.account_id)]: e.target.value,
+                      },
+                    })
+                  }
+                />
+              </FormGroup>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <Section title={t('settings.notes_title')}>
+        <label htmlFor={`${baseId}-notes`} className="sr-only">
+          {t('settings.notes')}
+        </label>
+        <textarea
+          id={`${baseId}-notes`}
+          rows={5}
+          value={settings.notes}
+          placeholder={t('settings.notes_placeholder')}
+          onChange={(e) => update({ notes: e.target.value })}
+          className="w-full px-3 py-2 text-sm bg-surface-muted border border-line rounded-lg outline-none focus:ring-1 focus:border-brand-500 focus:ring-brand-500/20 transition-all"
+        />
+      </Section>
+    </Card>
+  );
+}

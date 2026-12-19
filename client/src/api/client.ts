@@ -9,6 +9,7 @@ import type {
   BackupRunResult,
   BalanceHistoryData,
   Bank,
+  BrokerSummary,
   CachedStockTicker,
   Category,
   CreateLoanPayload,
@@ -458,6 +459,7 @@ export const statsApi = {
   dashboard: () => request<DashboardStats>('GET', '/api/stats'),
   balanceHistory: () => request<BalanceHistoryData>('GET', '/api/stats/balance-history'),
   profitability: () => request<AccountProfitability[]>('GET', '/api/stats/profitability'),
+  brokerSummary: () => request<BrokerSummary>('GET', '/api/stats/broker-summary'),
   reportYears: () => request<number[]>('GET', '/api/stats/report-years'),
   report: (params: { year: number; account_id?: number }) => {
     const qs = new URLSearchParams({ year: String(params.year) });

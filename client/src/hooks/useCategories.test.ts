@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { createHookWrapper } from '@/tests/helpers/hookWrapper';
+import { createHookWrapper, spyInvalidations } from '@/tests/helpers/hookWrapper';
 
 import {
   useCategories,
@@ -43,5 +43,27 @@ describe('useDeleteCategory', () => {
     const { result } = renderHook(() => useDeleteCategory(), { wrapper: Wrapper });
     result.current.mutate(1);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  });
+});
+
+describe('synthèse courtier', () => {
+  it('invalide la synthèse après création, modification et suppression', async () => {
+    const { Wrapper, qc } = createHookWrapper();
+    const invalidated = spyInvalidations(qc);
+    const { result } = renderHook(
+      () => ({
+        create: useCreateCategory(),
+        update: useUpdateCategory(),
+        remove: useDeleteCategory(),
+      }),
+      { wrapper: Wrapper },
+    );
+    result.current.create.mutate({ name: 'Loisirs', icon: '❓' });
+    await waitFor(() => expect(result.current.create.isSuccess).toBe(true));
+    result.current.update.mutate({ id: 1, name: 'Loisirs', icon: '🎮' });
+    await waitFor(() => expect(result.current.update.isSuccess).toBe(true));
+    result.current.remove.mutate(1);
+    await waitFor(() => expect(result.current.remove.isSuccess).toBe(true));
+    expect(invalidated().filter((k) => k?.[0] === 'broker-summary')).toHaveLength(3);
   });
 });

@@ -15,6 +15,12 @@ describe('ReportsPage', () => {
     expect(screen.getByText('Analyse de vos revenus et dépenses')).toBeInTheDocument();
   });
 
+  it('propose un lien bien visible vers la synthèse pour courtier', async () => {
+    renderWithProviders(<ReportsPage />);
+    const link = await screen.findByRole('link', { name: /Synthèse pour courtier/ });
+    expect(link).toHaveAttribute('href', '/reports/summary');
+  });
+
   it('affiche les 3 métriques avec les valeurs du rapport', async () => {
     renderWithProviders(<ReportsPage />);
     expect(await screen.findByText('Bilan')).toBeInTheDocument();

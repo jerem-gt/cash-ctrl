@@ -1,0 +1,242 @@
+import type { Account, BrokerSummary, BrokerSummaryLine, BrokerSummaryLoan } from '@cashctrl/types';
+
+import { accountDisplayBalance } from '@/lib/account';
+
+import type { BrokerSettings, SavingsKind } from './settings';
+
+const LOCKED_ENVELOPES = new Set(['per', 'investment']);
+
+/** Clé stable d'une ligne : id de sous-catégorie, 0 pour « non catégorisé ». */
+export const lineKey = (line: BrokerSummaryLine): number => line.subcategory_id ?? 0;
+
+export const lineName = (line: BrokerSummaryLine, fallback: string): string =>
+  line.subcategory === '' ? fallback : line.subcategory;
+
+/** Montant saisi → nombre strictement positif, sinon null. */
+export function parseAmount(raw: string): number | null {
+  const n = Number.parseFloat(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export function monthlyAverage(total: number, months: number): number {
+  return months > 0 ? total / months : 0;
+}
+
+export type IncomeSource =
+  { type: 'payslip' } | { type: 'tax'; year: string } | { type: 'cashed'; months: number };
+
+export interface IncomeRow {
+  id: string;
+  /** null pour le salaire issu du bulletin ou de l'avis d'imposition. */
+  line: BrokerSummaryLine | null;
+  isSalary: boolean;
+  monthly: number;
+  source: IncomeSource;
+}
+
+export interface ExpenseRow {
+  line: BrokerSummaryLine;
+  monthly: number;
+  endsWithProject: boolean;
+}
+
+export interface LoanRow {
+  loan: BrokerSummaryLoan;
+  insurance: number;
+}
+
+export interface SavingsRow {
+  account: Account;
+  amount: number;
+  kind: SavingsKind;
+}
+
+export interface BrokerComputation {
+  incomeRows: IncomeRow[];
+  incomeTotal: number;
+  expenseRows: ExpenseRow[];
+  loanRows: LoanRow[];
+  /** Mensualités + assurances + charges qui ne s'arrêtent pas avec le projet. */
+  monthlyCommitments: number;
+  /** null quand les revenus sont nuls. */
+  debtRatio: number | null;
+  savings: SavingsRow[];
+  availableTotal: number;
+  lockedTotal: number;
+  savingsTotal: number;
+  remainingPrincipalTotal: number;
+  netWorth: number;
+  doubleCountRisk: boolean;
+}
+
+function payslipMonthly(s: BrokerSettings): number | null {
+  const net = parseAmount(s.payslipNet);
+  if (net === null) return null;
+  const months = parseAmount(s.payslipMonths) ?? 12;
+  return (net * months) / 12;
+}
+
+function taxMonthly(s: BrokerSettings): number | null {
+  const salaries = parseAmount(s.taxSalaries);
+  return salaries === null ? null : salaries / 12;
+}
+
+function selectedLines(lines: BrokerSummaryLine[], keys: number[]): BrokerSummaryLine[] {
+  const set = new Set(keys);
+  return lines.filter((l) => set.has(lineKey(l)));
+}
+
+/** Bulletin, sinon avis d'imposition, sinon encaissé : le premier remplace les suivants. */
+function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[] {
+  const retained = selectedLines(summary.income, s.incomeLines);
+  const salaryKeys = new Set(s.salaryLines);
+  const rows: IncomeRow[] = [];
+
+  const payslip = payslipMonthly(s);
+  const tax = taxMonthly(s);
+  if (payslip !== null) {
+    rows.push({
+      id: 'salary-payslip',
+      line: null,
+      isSalary: true,
+      monthly: payslip,
+      source: { type: 'payslip' },
+    });
+  } else if (tax !== null) {
+    rows.push({
+      id: 'salary-tax',
+      line: null,
+      isSalary: true,
+      monthly: tax,
+      source: { type: 'tax', year: s.taxYear },
+    });
+  }
+  const salaryReplaced = rows.length > 0;
+
+  for (const line of retained) {
+    const isSalary = salaryKeys.has(lineKey(line));
+    if (isSalary && salaryReplaced) continue;
+    rows.push({
+      id: `line-${lineKey(line)}`,
+      line,
+      isSalary,
+      monthly: monthlyAverage(line.total, summary.months),
+      source: { type: 'cashed', months: summary.months },
+    });
+  }
+  return rows;
+}
+
+function isDoubleCountRisk(summary: BrokerSummary, s: BrokerSettings): boolean {
+  if (payslipMonthly(s) === null && taxMonthly(s) === null) return false;
+  const retained = selectedLines(summary.income, s.incomeLines);
+  if (retained.length === 0) return false;
+  const salaryKeys = new Set(s.salaryLines);
+  return !retained.some((l) => salaryKeys.has(lineKey(l)));
+}
+
+export function defaultSavingsKind(account: Account): SavingsKind {
+  return account.envelope_type !== null && LOCKED_ENVELOPES.has(account.envelope_type)
+    ? 'locked'
+    : 'available';
+}
+
+/** Comptes proposés dans les réglages : ouverts et hors comptes-prêt. */
+export function selectableAccounts(accounts: Account[]): Account[] {
+  return accounts.filter((a) => !a.closed_at && a.envelope_type !== 'loan');
+}
+
+export function savingsKindOf(account: Account, s: BrokerSettings): SavingsKind {
+  return s.savingsKinds[String(account.id)] ?? defaultSavingsKind(account);
+}
+
+function buildSavings(accounts: Account[], s: BrokerSettings): SavingsRow[] {
+  const excluded = new Set(s.excludedAccounts);
+  return selectableAccounts(accounts)
+    .filter((a) => !excluded.has(a.id))
+    .map((account) => ({
+      account,
+      amount: accountDisplayBalance(account),
+      kind: savingsKindOf(account, s),
+    }));
+}
+
+export interface AccountGroup {
+  type: string;
+  count: number;
+  amount: number;
+}
+
+/** Regroupe par type les comptes sans enveloppe (courants…) ; un compte seul de son type reste détaillé. */
+export function groupPlainAccounts(rows: SavingsRow[]): {
+  groups: AccountGroup[];
+  detailed: SavingsRow[];
+} {
+  const byType = new Map<string, SavingsRow[]>();
+  for (const row of rows) {
+    if (row.account.envelope_type !== null) continue;
+    byType.set(row.account.type, [...(byType.get(row.account.type) ?? []), row]);
+  }
+  const grouped = [...byType].filter(([, list]) => list.length > 1);
+  const groupedRows = new Set(grouped.flatMap(([, list]) => list));
+  return {
+    groups: grouped.map(([type, list]) => ({
+      type,
+      count: list.length,
+      amount: sum(list.map((r) => r.amount)),
+    })),
+    detailed: rows.filter((r) => !groupedRows.has(r)),
+  };
+}
+
+const sum = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
+
+export function computeBrokerSummary(
+  summary: BrokerSummary,
+  settings: BrokerSettings,
+  accounts: Account[],
+): BrokerComputation {
+  const incomeRows = buildIncomeRows(summary, settings);
+  const incomeTotal = sum(incomeRows.map((r) => r.monthly));
+
+  const endingKeys = new Set(settings.endingLines);
+  const expenseRows: ExpenseRow[] = selectedLines(summary.expense, settings.expenseLines).map(
+    (line) => ({
+      line,
+      monthly: monthlyAverage(line.total, summary.months),
+      endsWithProject: endingKeys.has(lineKey(line)),
+    }),
+  );
+
+  const loanRows: LoanRow[] = summary.loans.map((loan) => ({
+    loan,
+    insurance: parseAmount(settings.loanInsurance[String(loan.account_id)] ?? '') ?? 0,
+  }));
+
+  const monthlyCommitments =
+    sum(loanRows.map((r) => r.loan.monthly_payment + r.insurance)) +
+    sum(expenseRows.filter((r) => !r.endsWithProject).map((r) => r.monthly));
+  const debtRatio = incomeTotal > 0 ? monthlyCommitments / incomeTotal : null;
+
+  const savings = buildSavings(accounts, settings);
+  const availableTotal = sum(savings.filter((r) => r.kind === 'available').map((r) => r.amount));
+  const lockedTotal = sum(savings.filter((r) => r.kind === 'locked').map((r) => r.amount));
+  const savingsTotal = availableTotal + lockedTotal;
+  const remainingPrincipalTotal = sum(summary.loans.map((l) => l.remaining_principal));
+
+  return {
+    incomeRows,
+    incomeTotal,
+    expenseRows,
+    loanRows,
+    monthlyCommitments,
+    debtRatio,
+    savings,
+    availableTotal,
+    lockedTotal,
+    savingsTotal,
+    remainingPrincipalTotal,
+    netWorth: savingsTotal - remainingPrincipalTotal,
+    doubleCountRisk: isDoubleCountRisk(summary, settings),
+  };
+}

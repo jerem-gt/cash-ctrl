@@ -16,11 +16,21 @@ export function invalidateBalances(qc: QueryClient) {
     queryKeys.accountBalanceHistoryAll(),
     queryKeys.balanceHistory(),
     queryKeys.profitability(),
+    queryKeys.brokerSummary(),
   ]);
 }
 
 export function invalidateTransactions(qc: QueryClient) {
-  invalidateAll(qc, [queryKeys.transactions.all(), queryKeys.frequentTransactionsAll()]);
+  invalidateAll(qc, [
+    queryKeys.transactions.all(),
+    queryKeys.frequentTransactionsAll(),
+    queryKeys.brokerSummary(),
+  ]);
+}
+
+// Les libellés de catégories et sous-catégories figurent dans la synthèse courtier.
+export function invalidateBrokerSummary(qc: QueryClient) {
+  invalidateAll(qc, [queryKeys.brokerSummary()]);
 }
 
 export function invalidateFrequentTransactions(qc: QueryClient) {

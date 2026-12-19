@@ -72,7 +72,7 @@ export function Toast() {
     <div
       id="toast"
       popover="manual"
-      className="fixed top-auto left-auto bottom-6 right-6 m-0 border-0 overflow-visible bg-inverse text-inverse-fg px-4 py-2.5 rounded-lg text-sm font-medium shadow-lg opacity-0 translate-y-2 transition-all duration-200 pointer-events-none z-50"
+      className="print:hidden fixed top-auto left-auto bottom-6 right-6 m-0 border-0 overflow-visible bg-inverse text-inverse-fg px-4 py-2.5 rounded-lg text-sm font-medium shadow-lg opacity-0 translate-y-2 transition-all duration-200 pointer-events-none z-50"
     />
   );
 }

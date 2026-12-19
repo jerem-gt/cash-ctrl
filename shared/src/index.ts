@@ -780,3 +780,32 @@ export interface JsonFullImportResult {
   insuranceSupports: number;
   insuranceOperations: number;
 }
+
+// ─── Synthèse courtier ────────────────────────────────────────────────────────
+
+export interface BrokerSummaryLine {
+  subcategory_id: number | null;
+  subcategory: string;
+  category_id: number | null;
+  category: string;
+  total: number;
+}
+
+export interface BrokerSummaryLoan {
+  account_id: number;
+  name: string;
+  bank: string;
+  interest_rate: number;
+  monthly_payment: number;
+  remaining_principal: number;
+  end_date: string;
+}
+
+export interface BrokerSummary {
+  from: string;
+  to: string;
+  months: number;
+  income: BrokerSummaryLine[];
+  expense: BrokerSummaryLine[];
+  loans: BrokerSummaryLoan[];
+}

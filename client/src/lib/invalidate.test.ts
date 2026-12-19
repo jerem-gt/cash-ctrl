@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   invalidateBalances,
+  invalidateBrokerSummary,
   invalidateFrequentTransactions,
   invalidatePortfolio,
   invalidateTransactions,
@@ -24,14 +25,20 @@ describe('invalidate', () => {
       ['account-balance-history'],
       ['balance-history'],
       ['profitability'],
+      ['broker-summary'],
     ]);
   });
 
-  it('invalidateTransactions cible toutes les listes de transactions', () => {
+  it('invalidateTransactions cible toutes les listes de transactions et la synthèse courtier', () => {
     expect(keysInvalidatedBy(invalidateTransactions)).toEqual([
       ['transactions'],
       ['frequent-transactions'],
+      ['broker-summary'],
     ]);
+  });
+
+  it('invalidateBrokerSummary cible uniquement la synthèse courtier', () => {
+    expect(keysInvalidatedBy(invalidateBrokerSummary)).toEqual([['broker-summary']]);
   });
 
   it('invalidateFrequentTransactions cible uniquement les suggestions', () => {

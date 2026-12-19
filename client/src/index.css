@@ -1,12 +1,19 @@
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/dm-sans';
-@import "tailwindcss";
-@custom-variant dark (&:is(.dark *));
+@import 'tailwindcss';
+/* Le thème sombre ne s'applique qu'à l'écran : l'impression reste toujours en clair. */
+@custom-variant dark {
+  @media screen {
+    &:is(.dark *) {
+      @slot;
+    }
+  }
+}
 
 /* Tokens exposés comme utilitaires Tailwind. `inline` : les utilitaires lisent directement les variables --c-* (donc le thème .dark). */
 @theme inline {
-  --font-sans: "Inter", "DM Sans", sans-serif;
-  --font-display: "Manrope Variable", "Manrope", sans-serif;
+  --font-sans: 'Inter', 'DM Sans', sans-serif;
+  --font-display: 'Manrope Variable', 'Manrope', sans-serif;
 
   --color-canvas: var(--c-canvas);
   --color-surface: var(--c-surface);
@@ -57,7 +64,9 @@
  * `border-line`, `text-success`…) pointent vers ces variables ; le mode sombre
  * ne fait que redéfinir leur valeur sous `.dark`.
  */
-:root {
+/* .paper : aperçu de document, toujours clair comme à l'impression. */
+:root,
+.paper {
   color-scheme: light;
 
   /* Surfaces (de la plus basse à la plus élevée) */
@@ -94,37 +103,57 @@
   --c-info-surface: #eff6ff;
 }
 
-.dark {
-  color-scheme: dark;
+@media screen {
+  .dark {
+    color-scheme: dark;
 
-  /* Slate bleuté, assorti au sidebar (#102E3A) et au brand teal */
-  --c-canvas: #0c1a21;
-  --c-surface: #122832;
-  --c-surface-muted: #16303b;
-  --c-surface-emphasis: #1c3a47;
-  --c-surface-strong: #244754;
+    /* Slate bleuté, assorti au sidebar (#102E3A) et au brand teal */
+    --c-canvas: #0c1a21;
+    --c-surface: #122832;
+    --c-surface-muted: #16303b;
+    --c-surface-emphasis: #1c3a47;
+    --c-surface-strong: #244754;
 
-  --c-inverse: #f1f5f9;
-  --c-inverse-fg: #0c1a21;
+    --c-inverse: #f1f5f9;
+    --c-inverse-fg: #0c1a21;
 
-  --c-content: #f1f5f9;
-  --c-content-secondary: #cbd5e1;
-  --c-content-muted: #94a3b8;
-  --c-content-subtle: #64748b;
-  --c-content-faint: #475569;
+    --c-content: #f1f5f9;
+    --c-content-secondary: #cbd5e1;
+    --c-content-muted: #94a3b8;
+    --c-content-subtle: #64748b;
+    --c-content-faint: #475569;
 
-  --c-line: rgb(255 255 255 / 0.12);
-  --c-line-subtle: rgb(255 255 255 / 0.07);
-  --c-line-strong: rgb(255 255 255 / 0.2);
+    --c-line: rgb(255 255 255 / 0.12);
+    --c-line-subtle: rgb(255 255 255 / 0.07);
+    --c-line-strong: rgb(255 255 255 / 0.2);
 
-  --c-success: #4ade80;
-  --c-success-surface: rgb(34 197 94 / 0.15);
-  --c-danger: #f87171;
-  --c-danger-surface: rgb(239 68 68 / 0.15);
-  --c-warning: #fbbf24;
-  --c-warning-surface: rgb(245 158 11 / 0.15);
-  --c-info: #60a5fa;
-  --c-info-surface: rgb(59 130 246 / 0.15);
+    --c-success: #4ade80;
+    --c-success-surface: rgb(34 197 94 / 0.15);
+    --c-danger: #f87171;
+    --c-danger-surface: rgb(239 68 68 / 0.15);
+    --c-warning: #fbbf24;
+    --c-warning-surface: rgb(245 158 11 / 0.15);
+    --c-info: #60a5fa;
+    --c-info-surface: rgb(59 130 246 / 0.15);
+  }
+}
+
+/* Impression A4 : fond blanc, marges de page. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+
+  body {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 }
 
 /* Bulle du mini-jeu Casse-budget */

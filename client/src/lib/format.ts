@@ -76,3 +76,7 @@ export function monthLabel(offset: number): string {
   d.setMonth(d.getMonth() - offset);
   return df({ month: 'short' }).format(d);
 }
+
+/** Fraction (0.035) → pourcentage localisé (3,5 %), jusqu'à 2 décimales. */
+export const fmtPercent = (fraction: number) =>
+  nf({ style: 'percent', maximumFractionDigits: 2 }).format(fraction);

@@ -1,0 +1,121 @@
+import { safeStorage } from '@/lib/safeStorage';
+
+export type SavingsKind = 'available' | 'locked';
+
+export interface BrokerSettings {
+  name: string;
+  /** Comptes écartés : un nouveau compte est donc inclus par défaut. */
+  excludedAccounts: number[];
+  /** Surcharges du choix disponible/bloqué, par id de compte. */
+  savingsKinds: Record<string, SavingsKind>;
+  /** Clés de ligne (id de sous-catégorie, 0 = non catégorisé). */
+  incomeLines: number[];
+  salaryLines: number[];
+  expenseLines: number[];
+  endingLines: number[];
+  /** Montants conservés en texte, tels que saisis. */
+  payslipNet: string;
+  payslipMonths: string;
+  taxYear: string;
+  taxSalaries: string;
+  taxRfr: string;
+  /** Assurance emprunteur mensuelle par id de compte-prêt. */
+  loanInsurance: Record<string, string>;
+  notes: string;
+}
+
+export const DEFAULT_SETTINGS: BrokerSettings = {
+  name: '',
+  excludedAccounts: [],
+  savingsKinds: {},
+  incomeLines: [],
+  salaryLines: [],
+  expenseLines: [],
+  endingLines: [],
+  payslipNet: '',
+  payslipMonths: '12',
+  taxYear: '',
+  taxSalaries: '',
+  taxRfr: '',
+  loanInsurance: {},
+  notes: '',
+};
+
+export const storageKey = (userId: number) => `cashctrl.brokerSummary.${userId}`;
+
+const AMOUNT_RE = /^\d*(?:\.\d*)?$/;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function str(v: unknown, fallback: string): string {
+  return typeof v === 'string' ? v : fallback;
+}
+
+function amountStr(v: unknown, fallback: string): string {
+  return typeof v === 'string' && AMOUNT_RE.test(v) ? v : fallback;
+}
+
+function intList(v: unknown): number[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 0))];
+}
+
+function kinds(v: unknown): Record<string, SavingsKind> {
+  const out: Record<string, SavingsKind> = {};
+  if (!isRecord(v)) return out;
+  for (const [id, kind] of Object.entries(v)) {
+    if (kind === 'available' || kind === 'locked') out[id] = kind;
+  }
+  return out;
+}
+
+function amountMap(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isRecord(v)) return out;
+  for (const [id, amount] of Object.entries(v)) {
+    if (typeof amount === 'string' && AMOUNT_RE.test(amount)) out[id] = amount;
+  }
+  return out;
+}
+
+/** Valide champ par champ une valeur inconnue : tout champ invalide retombe sur son défaut. */
+export function sanitizeSettings(raw: unknown): BrokerSettings {
+  if (!isRecord(raw)) return { ...DEFAULT_SETTINGS };
+  const d = DEFAULT_SETTINGS;
+  return {
+    name: str(raw.name, d.name),
+    excludedAccounts: intList(raw.excludedAccounts),
+    savingsKinds: kinds(raw.savingsKinds),
+    incomeLines: intList(raw.incomeLines),
+    salaryLines: intList(raw.salaryLines),
+    expenseLines: intList(raw.expenseLines),
+    endingLines: intList(raw.endingLines),
+    payslipNet: amountStr(raw.payslipNet, d.payslipNet),
+    payslipMonths: amountStr(raw.payslipMonths, d.payslipMonths),
+    taxYear: amountStr(raw.taxYear, d.taxYear),
+    taxSalaries: amountStr(raw.taxSalaries, d.taxSalaries),
+    taxRfr: amountStr(raw.taxRfr, d.taxRfr),
+    loanInsurance: amountMap(raw.loanInsurance),
+    notes: str(raw.notes, d.notes),
+  };
+}
+
+export function loadSettings(userId: number): BrokerSettings {
+  const raw = safeStorage.getItem(storageKey(userId));
+  if (raw === null) return { ...DEFAULT_SETTINGS };
+  try {
+    return sanitizeSettings(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function saveSettings(userId: number, settings: BrokerSettings): void {
+  safeStorage.setItem(storageKey(userId), JSON.stringify(settings));
+}
+
+export function clearSettings(userId: number): void {
+  safeStorage.removeItem(storageKey(userId));
+}

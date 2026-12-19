@@ -1,6 +1,7 @@
 {
   "title": "Rapports",
   "subtitle": "Analyse de vos revenus et dépenses",
+  "broker_summary_link": "Synthèse pour courtier",
   "filter_year": "Année",
   "filter_account": "Compte",
   "filter_all_accounts": "Tous les comptes",

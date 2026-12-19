@@ -1,0 +1,372 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { today } from '@/lib/dateUtils';
+import { fmtCurrency, fmtDate, fmtPercent } from '@/lib/format';
+
+import {
+  type BrokerComputation,
+  groupPlainAccounts,
+  type IncomeRow,
+  lineName,
+  type SavingsRow,
+} from '../lib/calc';
+import type { BrokerSettings } from '../lib/settings';
+import { PAPER, PaperHeader } from './Paper';
+
+interface Props {
+  name: string;
+  settings: BrokerSettings;
+  computation: BrokerComputation;
+}
+
+// L'espace fine des milliers est presque invisible en Manrope : espace insécable normale.
+const fmtAmount = (n: number) => fmtCurrency(n).replaceAll('\u202F', '\u00A0');
+
+const TH = 'text-left font-medium text-content-muted pb-2 pr-3 align-bottom';
+const THR = 'text-right font-medium text-content-muted pb-2 pl-3 align-bottom';
+const TD = 'py-2 pr-3 align-top';
+const TDR = 'py-2 pl-3 text-right tabular-nums align-top whitespace-nowrap';
+const ROW = 'border-t border-line-subtle print:break-inside-avoid';
+// Tableaux sans en-tête : le filet du titre de section suffit au-dessus de la première ligne.
+const PLAIN_ROW = `${ROW} first:border-t-0`;
+const TOTAL_ROW =
+  'bg-brand-50 font-semibold text-brand-800 print:break-inside-avoid [&>td:first-child]:rounded-l-md [&>td:first-child]:pl-3 [&>td:last-child]:rounded-r-md [&>td:last-child]:pr-3';
+// Selon la largeur du document (et non de l'écran) : colonnes secondaires, ou détail sous le nom.
+const WIDE = 'hidden @xl:table-cell';
+const NARROW_DETAIL = 'block text-xs text-content-muted @xl:hidden';
+
+function DocSection({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+  return (
+    <section className="space-y-2.5 print:break-inside-avoid">
+      <h3 className="border-b-2 border-brand-600 pb-1.5 text-base font-semibold tracking-tight text-brand-800">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Scroll({ children }: Readonly<{ children: ReactNode }>) {
+  return <div className="overflow-x-auto print:overflow-visible">{children}</div>;
+}
+
+function Muted({ children }: Readonly<{ children: ReactNode }>) {
+  return <p className="text-content-muted">{children}</p>;
+}
+
+function SavingsGroup({
+  title,
+  rows,
+  total,
+}: Readonly<{ title: string; rows: SavingsRow[]; total: number }>) {
+  const { t } = useTranslation('brokerSummary');
+  if (rows.length === 0) return null;
+  const { groups, detailed } = groupPlainAccounts(rows);
+  return (
+    <div className="space-y-1 print:break-inside-avoid">
+      <h4 className="pt-1 font-semibold text-content">{title}</h4>
+      <Scroll>
+        <table className="w-full">
+          <thead>
+            <tr>
+              <th className={TH}>{t('doc.col_account')}</th>
+              <th className={`${TH} ${WIDE}`}>{t('doc.col_bank')}</th>
+              <th className={`${TH} ${WIDE}`}>{t('doc.col_type')}</th>
+              <th className={THR}>{t('doc.col_amount')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.type} className={ROW}>
+                <td className={TD}>
+                  {t('doc.grouped_accounts', { number: g.count })}
+                  <span className={NARROW_DETAIL}>{g.type}</span>
+                </td>
+                <td className={`${TD} ${WIDE}`} />
+                <td className={`${TD} ${WIDE}`}>{g.type}</td>
+                <td className={TDR}>{fmtAmount(g.amount)}</td>
+              </tr>
+            ))}
+            {detailed.map((r) => (
+              <tr key={r.account.id} className={ROW}>
+                <td className={TD}>
+                  {r.account.name}
+                  <span className={NARROW_DETAIL}>
+                    {[r.account.bank, r.account.type].filter(Boolean).join(' · ')}
+                  </span>
+                </td>
+                <td className={`${TD} ${WIDE}`}>{r.account.bank}</td>
+                <td className={`${TD} ${WIDE}`}>{r.account.type}</td>
+                <td className={TDR}>{fmtAmount(r.amount)}</td>
+              </tr>
+            ))}
+            <tr className={TOTAL_ROW}>
+              <td className={TD}>{t('doc.subtotal')}</td>
+              <td className={WIDE} />
+              <td className={WIDE} />
+              <td className={TDR}>{fmtAmount(total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </Scroll>
+    </div>
+  );
+}
+
+function KeyFigure({
+  label,
+  value,
+  highlight = false,
+}: Readonly<{ label: string; value: string; highlight?: boolean }>) {
+  return (
+    <div
+      className={`flex flex-col justify-between gap-2 rounded-xl px-4 py-3.5 print:break-inside-avoid ${highlight ? 'bg-brand-700 text-white' : 'bg-brand-50'}`}
+    >
+      <dt className={highlight ? 'text-brand-100' : 'text-content-secondary'}>{label}</dt>
+      <dd className="text-2xl font-semibold tabular-nums whitespace-nowrap">{value}</dd>
+    </div>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  swatch,
+}: Readonly<{ label: string; value: string; swatch?: string }>) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-t border-line-subtle py-2 first:border-t-0 print:break-inside-avoid">
+      <dt>
+        {swatch !== undefined && (
+          <span aria-hidden="true" className={`mr-2 inline-block size-2.5 rounded-xs ${swatch}`} />
+        )}
+        {label}
+      </dt>
+      <dd className="shrink-0 text-right tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/** Part disponible de l'épargne ; omise quand un des deux montants est nul ou négatif. */
+function SavingsBar({ available, locked }: Readonly<{ available: number; locked: number }>) {
+  if (available <= 0 || locked <= 0) return null;
+  return (
+    <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
+      <div
+        className="bg-brand-600"
+        style={{ width: `${(available / (available + locked)) * 100}%` }}
+      />
+      <div className="flex-1 bg-brand-200" />
+    </div>
+  );
+}
+
+export function BrokerDocument({ name, settings, computation: c }: Readonly<Props>) {
+  const { t } = useTranslation('brokerSummary');
+  const uncategorized = t('settings.uncategorized');
+  const taxYear = settings.taxYear.trim();
+  const rfr = Number.parseFloat(settings.taxRfr);
+  const showRfr = Number.isFinite(rfr) && rfr > 0;
+  const notes = settings.notes.trim();
+  const available = c.savings.filter((r) => r.kind === 'available');
+  const locked = c.savings.filter((r) => r.kind === 'locked');
+
+  const incomeName = (row: IncomeRow): string => {
+    if (row.line !== null) return lineName(row.line, uncategorized);
+    if (row.source.type === 'payslip') return t('doc.salary_payslip');
+    return t('doc.salary_tax');
+  };
+
+  const sourceLabel = (row: IncomeRow): string => {
+    if (row.source.type === 'payslip') return t('doc.source_payslip');
+    if (row.source.type === 'tax') {
+      return taxYear === ''
+        ? t('doc.source_tax_no_year')
+        : t('doc.source_tax', { year: row.source.year });
+    }
+    return t('doc.source_cashed', { count: row.source.months });
+  };
+
+  return (
+    <article aria-label={t('doc.title')} className={PAPER}>
+      <PaperHeader
+        eyebrow={t('doc.title')}
+        title={name}
+        aside={t('doc.as_of', { date: fmtDate(today()) })}
+      />
+
+      <DocSection title={t('doc.summary_title')}>
+        <dl className="grid gap-2.5 pt-1 @xl:grid-cols-3">
+          <KeyFigure label={t('doc.sum_income')} value={fmtAmount(c.incomeTotal)} />
+          <KeyFigure label={t('doc.sum_commitments')} value={fmtAmount(c.monthlyCommitments)} />
+          <KeyFigure
+            label={t('doc.sum_debt_ratio')}
+            value={c.debtRatio === null ? t('doc.no_value') : fmtPercent(c.debtRatio)}
+            highlight
+          />
+        </dl>
+      </DocSection>
+
+      <DocSection title={t('doc.wealth_title')}>
+        <div className="space-y-2 pt-1">
+          <SavingsBar available={c.availableTotal} locked={c.lockedTotal} />
+          <dl>
+            <SummaryRow
+              label={t('doc.sum_available')}
+              value={fmtAmount(c.availableTotal)}
+              swatch="bg-brand-600"
+            />
+            <SummaryRow
+              label={t('doc.sum_locked')}
+              value={fmtAmount(c.lockedTotal)}
+              swatch="bg-brand-200"
+            />
+            <SummaryRow label={t('doc.sum_savings')} value={fmtAmount(c.savingsTotal)} />
+            <SummaryRow
+              label={t('doc.sum_remaining')}
+              value={fmtAmount(c.remainingPrincipalTotal)}
+            />
+            <div className="mt-1 flex items-baseline justify-between gap-4 rounded-md bg-brand-50 px-3 py-2.5 font-semibold text-brand-800 print:break-inside-avoid">
+              <dt>{t('doc.sum_net_worth')}</dt>
+              <dd className="shrink-0 text-lg tabular-nums">{fmtAmount(c.netWorth)}</dd>
+            </div>
+          </dl>
+        </div>
+      </DocSection>
+
+      {notes !== '' && (
+        <DocSection title={t('doc.notes_title')}>
+          <p className="max-w-prose leading-relaxed whitespace-pre-wrap wrap-break-word">
+            {settings.notes}
+          </p>
+        </DocSection>
+      )}
+
+      <footer className="border-t border-line pt-3 text-xs text-content-muted">
+        {t('doc.footer')}
+      </footer>
+
+      {/* Page 2 : le détail des chiffres de la synthèse. */}
+      <div className="space-y-6 print:break-before-page print:space-y-5">
+        <p aria-hidden="true" className="hidden justify-between text-content-muted print:flex">
+          <span>{name}</span>
+          <span>{t('doc.detail')}</span>
+        </p>
+        <DocSection title={t('doc.income_title')}>
+          {c.incomeRows.length === 0 ? (
+            <Muted>{t('doc.income_none')}</Muted>
+          ) : (
+            <Scroll>
+              <table className="w-full">
+                <tbody>
+                  {c.incomeRows.map((row) => (
+                    <tr key={row.id} className={PLAIN_ROW}>
+                      <td className={TD}>{incomeName(row)}</td>
+                      <td className={`${TD} text-content-muted`}>{sourceLabel(row)}</td>
+                      <td className={TDR}>{fmtAmount(row.monthly)}</td>
+                    </tr>
+                  ))}
+                  <tr className={TOTAL_ROW}>
+                    <td className={TD} colSpan={2}>
+                      {t('doc.income_total')}
+                    </td>
+                    <td className={TDR}>{fmtAmount(c.incomeTotal)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </Scroll>
+          )}
+          {showRfr && (
+            <p className="text-content-muted">{t('doc.rfr', { amount: fmtAmount(rfr) })}</p>
+          )}
+        </DocSection>
+
+        <DocSection title={t('doc.expense_title')}>
+          {c.expenseRows.length === 0 ? (
+            <Muted>{t('doc.expense_none')}</Muted>
+          ) : (
+            <Scroll>
+              <table className="w-full">
+                <tbody>
+                  {c.expenseRows.map((row) => (
+                    <tr key={row.line.subcategory_id ?? 0} className={PLAIN_ROW}>
+                      <td className={TD}>
+                        {lineName(row.line, uncategorized)}
+                        {row.endsWithProject && (
+                          <span className="text-content-muted"> ({t('doc.ends')})</span>
+                        )}
+                      </td>
+                      <td className={TDR}>{fmtAmount(row.monthly)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Scroll>
+          )}
+        </DocSection>
+
+        <DocSection title={t('doc.loans_title')}>
+          {c.loanRows.length === 0 ? (
+            <Muted>{t('doc.loans_none')}</Muted>
+          ) : (
+            <Scroll>
+              <table className="w-full">
+                <thead>
+                  <tr>
+                    <th className={TH}>{t('doc.col_loan')}</th>
+                    <th className={THR}>{t('doc.col_remaining')}</th>
+                    <th className={THR}>{t('doc.col_payment')}</th>
+                    <th className={`${THR} ${WIDE}`}>{t('doc.col_insurance')}</th>
+                    <th className={`${THR} ${WIDE}`}>{t('doc.col_rate')}</th>
+                    <th className={`${THR} ${WIDE}`}>{t('doc.col_end')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.loanRows.map(({ loan, insurance }) => (
+                    <tr key={loan.account_id} className={ROW}>
+                      <td className={TD}>
+                        {loan.name}
+                        {loan.bank !== '' && (
+                          <span className="text-content-muted"> · {loan.bank}</span>
+                        )}
+                        <span className={NARROW_DETAIL}>
+                          {t('doc.col_rate')} {fmtPercent(loan.interest_rate)}
+                        </span>
+                        <span className={NARROW_DETAIL}>
+                          {t('doc.col_end')} {fmtDate(loan.end_date)}
+                        </span>
+                        {insurance > 0 && (
+                          <span className={NARROW_DETAIL}>
+                            {t('doc.col_insurance')} {fmtAmount(insurance)}
+                          </span>
+                        )}
+                      </td>
+                      <td className={TDR}>{fmtAmount(loan.remaining_principal)}</td>
+                      <td className={TDR}>{fmtAmount(loan.monthly_payment)}</td>
+                      <td className={`${TDR} ${WIDE}`}>
+                        {insurance > 0 ? fmtAmount(insurance) : t('doc.no_value')}
+                      </td>
+                      <td className={`${TDR} ${WIDE}`}>{fmtPercent(loan.interest_rate)}</td>
+                      <td className={`${TDR} ${WIDE}`}>{fmtDate(loan.end_date)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Scroll>
+          )}
+        </DocSection>
+
+        <DocSection title={t('doc.savings_title')}>
+          {c.savings.length === 0 ? (
+            <Muted>{t('doc.savings_none')}</Muted>
+          ) : (
+            <div className="space-y-3">
+              <SavingsGroup title={t('doc.available')} rows={available} total={c.availableTotal} />
+              <SavingsGroup title={t('doc.locked')} rows={locked} total={c.lockedTotal} />
+            </div>
+          )}
+        </DocSection>
+      </div>
+    </article>
+  );
+}

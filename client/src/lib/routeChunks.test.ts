@@ -10,6 +10,7 @@ describe('routeChunk', () => {
       '/accounts',
       '/accounts/:id',
       '/reports',
+      '/reports/summary',
       '/scheduled',
       '/settings',
       '/admin',

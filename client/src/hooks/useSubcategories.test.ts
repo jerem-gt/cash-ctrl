@@ -50,3 +50,25 @@ describe('useDeleteSubcategory', () => {
     expect(invalidated()).toContainEqual(['frequent-transactions']);
   });
 });
+
+describe('synthèse courtier', () => {
+  it('invalide la synthèse après création, modification et suppression', async () => {
+    const { Wrapper, qc } = createHookWrapper();
+    const invalidated = spyInvalidations(qc);
+    const { result } = renderHook(
+      () => ({
+        create: useCreateSubcategory(),
+        update: useUpdateSubcategory(),
+        remove: useDeleteSubcategory(),
+      }),
+      { wrapper: Wrapper },
+    );
+    result.current.create.mutate({ name: 'Restaurant', category_id: 1 });
+    await waitFor(() => expect(result.current.create.isSuccess).toBe(true));
+    result.current.update.mutate({ id: 10, name: 'Resto' });
+    await waitFor(() => expect(result.current.update.isSuccess).toBe(true));
+    result.current.remove.mutate(10);
+    await waitFor(() => expect(result.current.remove.isSuccess).toBe(true));
+    expect(invalidated().filter((k) => k?.[0] === 'broker-summary')).toHaveLength(3);
+  });
+});

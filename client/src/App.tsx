@@ -41,6 +41,7 @@ const AccountDetailPage = lazyLoad(routeChunk['/accounts/:id']);
 const SettingsPage = lazyLoad(routeChunk['/settings']);
 const ScheduledPage = lazyLoad(routeChunk['/scheduled']);
 const ReportsPage = lazyLoad(routeChunk['/reports']);
+const BrokerSummaryPage = lazyLoad(routeChunk['/reports/summary']);
 const AdminPage = lazyLoad(routeChunk['/admin']);
 const LoginPage = lazyLoad(() =>
   import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
@@ -172,7 +173,7 @@ function AppShell() {
   if (!me) return <SignedOutScreen />;
 
   return (
-    <div className="flex min-h-screen bg-canvas overflow-x-hidden">
+    <div className="flex min-h-screen bg-canvas overflow-x-hidden print:min-h-0 print:overflow-visible print:bg-white">
       <ScrollToTop />
       <OfflineBanner />
       <Sidebar
@@ -183,8 +184,8 @@ function AppShell() {
         onOpenSearch={() => setPaletteOpen(true)}
       />
       {paletteOpen && <CommandPalette onClose={closePalette} />}
-      <main className="md:ml-72 flex-1 min-w-0 p-4 md:p-9 md:max-w-[calc(100vw-18rem)]">
-        <div className="flex items-center gap-3 mb-4 md:hidden">
+      <main className="md:ml-72 flex-1 min-w-0 p-4 md:p-9 md:max-w-[calc(100vw-18rem)] print:ml-0! print:p-0! print:max-w-none!">
+        <div className="flex items-center gap-3 mb-4 md:hidden print:hidden">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -237,6 +238,7 @@ function AppShell() {
               <Route path="/accounts/:id" element={<AccountDetailPage />} />
               <Route path="/scheduled" element={<ScheduledPage />} />
               <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/reports/summary" element={<BrokerSummaryPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route
                 path="/admin"

@@ -2,6 +2,7 @@ import 'i18next';
 
 import type accountsFr from './locales/fr/accounts.json';
 import type adminFr from './locales/fr/admin.json';
+import type brokerSummaryFr from './locales/fr/brokerSummary.json';
 import type commonFr from './locales/fr/common.json';
 import type dashboardFr from './locales/fr/dashboard.json';
 import type errorsFr from './locales/fr/errors.json';
@@ -35,6 +36,7 @@ declare module 'i18next' {
       errors: typeof errorsFr;
       search: typeof searchFr;
       game: typeof gameFr;
+      brokerSummary: typeof brokerSummaryFr;
     };
   }
 }

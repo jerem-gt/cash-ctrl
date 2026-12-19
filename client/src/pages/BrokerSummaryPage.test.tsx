@@ -1,0 +1,280 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { fmtCurrency as formatCurrency } from '@/lib/format';
+import { ACCOUNTS, BROKER_SUMMARY, INVESTMENT_ACCOUNT, ME } from '@/tests/fixtures';
+import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
+import { server } from '@/tests/msw/server';
+
+import BrokerSummaryPage from './BrokerSummaryPage';
+
+// Testing Library normalise les espaces insécables du DOM.
+const fmtCurrency = (n: number) => formatCurrency(n).replaceAll(/\s/g, ' ');
+
+const STORAGE_KEY = `cashctrl.brokerSummary.${ME.id}`;
+
+async function renderPage() {
+  const view = renderWithProviders(
+    <Routes>
+      <Route path="/reports/summary" element={<BrokerSummaryPage />} />
+      <Route path="/reports" element={<p>Page des rapports</p>} />
+    </Routes>,
+    { initialEntries: ['/reports/summary'] },
+  );
+  const doc = await screen.findByRole('article', { name: 'Synthèse financière' });
+  await screen.findByRole('checkbox', { name: 'Retenir Salaire' });
+  return { ...view, doc: within(doc) };
+}
+
+describe('BrokerSummaryPage', () => {
+  it("affiche le nom d'utilisateur par défaut, les prêts en cours et les sections vides", async () => {
+    const { doc } = await renderPage();
+    expect(doc.getByRole('heading', { name: 'test' })).toBeInTheDocument();
+    expect(doc.getByText(/Arrêté au/)).toBeInTheDocument();
+    expect(doc.getByText('Aucun revenu retenu.')).toBeInTheDocument();
+    expect(doc.getByText('Aucune charge retenue.')).toBeInTheDocument();
+    expect(doc.getByText(/Prêt auto/)).toBeInTheDocument();
+    expect(doc.getAllByText(fmtCurrency(5000)).length).toBeGreaterThan(0);
+    expect(doc.getByText(/Ne remplace pas|ne remplace pas les justificatifs/)).toBeInTheDocument();
+    expect(screen.getByText(/rien n'est envoyé au serveur/)).toBeInTheDocument();
+  });
+
+  it("affiche le nom saisi à la place du nom d'utilisateur", async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.type(screen.getByLabelText('Nom affiché'), 'Alex Martin');
+    expect(doc.getByRole('heading', { name: 'Alex Martin' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').name).toBe('Alex Martin');
+  });
+
+  it('retient un revenu avec sa source « encaissé, moyenne sur N mois »', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    expect(doc.getByText('encaissé, moyenne sur 12 mois')).toBeInTheDocument();
+    expect(doc.getAllByText(fmtCurrency(3000)).length).toBeGreaterThan(0);
+  });
+
+  it('le bulletin de paie remplace les sous-catégories marquées salaire', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Salaire est un salaire' }));
+    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
+
+    expect(doc.getByText('bulletin de paie')).toBeInTheDocument();
+    expect(doc.queryByText('encaissé, moyenne sur 12 mois')).not.toBeInTheDocument();
+    expect(doc.getAllByText(fmtCurrency(2500)).length).toBeGreaterThan(0);
+    expect(doc.queryByText(fmtCurrency(3000))).not.toBeInTheDocument();
+  });
+
+  it("avertit d'un double compte possible", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Intérêts' }));
+    expect(screen.getByText(/Votre salaire risque d'être compté deux fois/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Salaire est un salaire' }));
+    expect(screen.queryByText(/compté deux fois/)).not.toBeInTheDocument();
+  });
+
+  it("n'inclut pas dans le taux une charge marquée « s'arrête avec le projet »", async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Loyer' }));
+    // (250 + 1000) / 3000
+    expect(doc.getByText('41,67 %')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: "Loyer s'arrête avec le projet" }));
+    expect(doc.getByText(/s'arrête avec le projet/)).toBeInTheDocument();
+    // 250 / 3000
+    expect(doc.getByText('8,33 %')).toBeInTheDocument();
+  });
+
+  it('affiche « — » pour le taux quand les revenus sont nuls', async () => {
+    const { doc } = await renderPage();
+    const row = doc.getByText("Taux d'endettement").closest('div');
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText('—')).toBeInTheDocument();
+  });
+
+  it("exclut un compte d'épargne du document et mémorise l'exclusion", async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    expect(doc.getByText('Livret A')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Inclure Livret A' }));
+    expect(doc.queryByText('Livret A')).not.toBeInTheDocument();
+    expect(doc.getByText('Compte test')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').excludedAccounts).toEqual([2]);
+  });
+
+  it("range l'épargne en disponible puis bloquée, la bourse étant bloquée par défaut", async () => {
+    server.use(
+      http.get('/api/accounts', () => HttpResponse.json([...ACCOUNTS, INVESTMENT_ACCOUNT])),
+    );
+    const { doc } = await renderPage();
+    await screen.findByRole('checkbox', { name: 'Inclure PEA' });
+    const available = doc.getByRole('heading', { name: 'Disponible' });
+    const locked = doc.getByRole('heading', { name: 'Bloquée' });
+    expect(
+      available.compareDocumentPosition(locked) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Disponibilité de PEA')).toHaveValue('locked');
+    expect(screen.getByLabelText('Disponibilité de Livret A')).toHaveValue('available');
+  });
+
+  it('calcule le patrimoine net : épargne moins capital restant dû', async () => {
+    const { doc } = await renderPage();
+    // 1500 + 500 + 6073,55 − 5000
+    expect(doc.getByText(fmtCurrency(3073.55))).toBeInTheDocument();
+  });
+
+  it('rend le texte libre comme du texte, sans HTML', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.type(screen.getByLabelText('Texte libre'), '<b>gras</b>');
+    expect(doc.getByText('<b>gras</b>')).toBeInTheDocument();
+    expect(doc.queryByText('gras', { selector: 'b' })).not.toBeInTheDocument();
+  });
+
+  it('restaure les réglages enregistrés au rechargement', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ name: 'Sauvé', payslipNet: '1800' }));
+    const { doc } = await renderPage();
+    expect(doc.getByRole('heading', { name: 'Sauvé' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Net mensuel avant impôt')).toHaveValue('1800');
+  });
+
+  it('ignore un stockage corrompu sans planter', async () => {
+    localStorage.setItem(STORAGE_KEY, '{corrompu');
+    const { doc } = await renderPage();
+    expect(doc.getByRole('heading', { name: 'test' })).toBeInTheDocument();
+  });
+
+  it('efface les réglages après confirmation', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.type(screen.getByLabelText('Nom affiché'), 'Alex');
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Effacer' }));
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+
+    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBeNull());
+    expect(screen.getByLabelText('Nom affiché')).toHaveValue('');
+    expect(doc.getByRole('heading', { name: 'test' })).toBeInTheDocument();
+  });
+
+  it("n'efface rien si la confirmation est annulée", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.type(screen.getByLabelText('Nom affiché'), 'Alex');
+    await user.click(screen.getByRole('button', { name: 'Effacer' }));
+    await user.click(await screen.findByRole('button', { name: 'Annuler' }));
+    expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
+    expect(screen.getByLabelText('Nom affiché')).toHaveValue('Alex');
+  });
+
+  it('appelle window.print depuis le bouton Imprimer / PDF', async () => {
+    const print = vi.spyOn(globalThis, 'print').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole('button', { name: /Imprimer \/ PDF/ }));
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('place la synthèse avant le détail, sans justificatifs ni nom de l’application', async () => {
+    const { doc } = await renderPage();
+    expect(doc.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Budget mensuel',
+      'Patrimoine',
+      'Revenus mensuels',
+      'Charges fixes mensuelles',
+      'Crédits en cours',
+      'Comptes et épargne',
+    ]);
+    expect(doc.queryByText(/CashCtrl/i)).not.toBeInTheDocument();
+  });
+
+  it('liste les justificatifs dans un encadré séparé, adapté au contenu', async () => {
+    await renderPage();
+    const list = within(screen.getByRole('region', { name: 'Justificatifs à réunir' }));
+    expect(list.getByText("2 derniers avis d'imposition")).toBeInTheDocument();
+    expect(list.getByText(/Tableaux d'amortissement/)).toBeInTheDocument();
+  });
+
+  it("omet les justificatifs de crédit quand il n'y a aucun prêt", async () => {
+    server.use(
+      http.get('/api/stats/broker-summary', () =>
+        HttpResponse.json({ ...BROKER_SUMMARY, loans: [] }),
+      ),
+    );
+    await renderPage();
+    const list = within(screen.getByRole('region', { name: 'Justificatifs à réunir' }));
+    expect(list.getByText("2 derniers avis d'imposition")).toBeInTheDocument();
+    expect(list.queryByText(/Tableaux d'amortissement/)).not.toBeInTheDocument();
+  });
+
+  it('imprime soit le document, soit la liste, et revient au document ensuite', async () => {
+    const hidden: [boolean, boolean][] = [];
+    const isHidden = (el: HTMLElement) => el.closest(String.raw`.print\:hidden`) !== null;
+    const record = () =>
+      hidden.push([
+        isHidden(screen.getByRole('article')),
+        isHidden(screen.getByRole('region', { name: 'Justificatifs à réunir' })),
+      ]);
+    vi.spyOn(globalThis, 'print').mockImplementation(record);
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole('button', { name: 'Imprimer la liste' }));
+    expect(document.title).toBe('Justificatifs à réunir');
+    act(() => {
+      globalThis.dispatchEvent(new Event('afterprint'));
+    });
+    record();
+    await user.click(screen.getByRole('button', { name: 'Imprimer / PDF' }));
+    expect(hidden).toEqual([
+      [true, false],
+      [false, true],
+      [false, true],
+    ]);
+  });
+
+  it("donne à l'onglet le titre du document puis rétablit le précédent", async () => {
+    document.title = 'CashCtrl';
+    const { unmount } = await renderPage();
+    expect(document.title).toBe('Synthèse financière - test');
+    unmount();
+    expect(document.title).toBe('CashCtrl');
+  });
+
+  it('propose un lien de retour vers les rapports', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole('link', { name: /Retour aux rapports/ }));
+    expect(await screen.findByText('Page des rapports')).toBeInTheDocument();
+  });
+
+  it("affiche l'assurance emprunteur saisie pour un prêt", async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.type(screen.getByLabelText('Assurance mensuelle de Prêt auto'), '20');
+    expect(doc.getByText(fmtCurrency(20))).toBeInTheDocument();
+  });
+
+  it("affiche un message d'erreur quand le chargement échoue", async () => {
+    server.use(
+      http.get('/api/stats/broker-summary', () =>
+        HttpResponse.json({ error: { code: 'common.internal', message: 'x' } }, { status: 500 }),
+      ),
+    );
+    renderWithProviders(<BrokerSummaryPage />);
+    expect(await screen.findByText('Impossible de charger la synthèse.')).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+
+import { safeStorage } from '@/lib/safeStorage';
+
+import {
+  clearSettings,
+  DEFAULT_SETTINGS,
+  loadSettings,
+  sanitizeSettings,
+  saveSettings,
+  storageKey,
+} from './settings';
+
+describe('storageKey', () => {
+  it("inclut l'id de l'utilisateur", () => {
+    expect(storageKey(7)).toBe('cashctrl.brokerSummary.7');
+  });
+});
+
+describe('loadSettings', () => {
+  it('renvoie les valeurs par défaut sans donnée', () => {
+    expect(loadSettings(1)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('relit ce qui a été enregistré, montants compris', () => {
+    const saved = {
+      ...DEFAULT_SETTINGS,
+      name: 'Alex Martin',
+      excludedAccounts: [2],
+      incomeLines: [2, 7],
+      salaryLines: [2],
+      payslipNet: '2500.50',
+      taxRfr: '31000',
+      loanInsurance: { '20': '18.4' },
+      notes: 'Achat résidence principale',
+    };
+    saveSettings(1, saved);
+    expect(loadSettings(1)).toEqual(saved);
+  });
+
+  it('sépare les réglages par utilisateur', () => {
+    saveSettings(1, { ...DEFAULT_SETTINGS, name: 'Un' });
+    saveSettings(2, { ...DEFAULT_SETTINGS, name: 'Deux' });
+    expect(loadSettings(1).name).toBe('Un');
+    expect(loadSettings(2).name).toBe('Deux');
+    expect(loadSettings(3).name).toBe('');
+  });
+
+  it('retombe sur les défauts avec un JSON corrompu', () => {
+    safeStorage.setItem(storageKey(1), '{pas du json');
+    expect(loadSettings(1)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('retombe sur les défauts avec un JSON qui n’est pas un objet', () => {
+    safeStorage.setItem(storageKey(1), '[1,2]');
+    expect(loadSettings(1)).toEqual(DEFAULT_SETTINGS);
+    safeStorage.setItem(storageKey(1), 'null');
+    expect(loadSettings(1)).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('sanitizeSettings', () => {
+  it('remplace champ par champ les valeurs invalides', () => {
+    const result = sanitizeSettings({
+      name: 42,
+      excludedAccounts: [1, 'x', -3, 1.5, 1],
+      savingsKinds: { '1': 'locked', '2': 'autre', '3': 5 },
+      incomeLines: 'oups',
+      payslipNet: '12abc',
+      payslipMonths: 13,
+      taxYear: '2025',
+      loanInsurance: { '20': '15', '21': 'nope' },
+      notes: { a: 1 },
+    });
+    expect(result.name).toBe('');
+    expect(result.excludedAccounts).toEqual([1]);
+    expect(result.savingsKinds).toEqual({ '1': 'locked' });
+    expect(result.incomeLines).toEqual([]);
+    expect(result.payslipNet).toBe('');
+    expect(result.payslipMonths).toBe('12');
+    expect(result.taxYear).toBe('2025');
+    expect(result.loanInsurance).toEqual({ '20': '15' });
+    expect(result.notes).toBe('');
+  });
+});
+
+describe('clearSettings', () => {
+  it("supprime uniquement les réglages de l'utilisateur", () => {
+    saveSettings(1, { ...DEFAULT_SETTINGS, name: 'Un' });
+    saveSettings(2, { ...DEFAULT_SETTINGS, name: 'Deux' });
+    clearSettings(1);
+    expect(safeStorage.getItem(storageKey(1))).toBeNull();
+    expect(loadSettings(2).name).toBe('Deux');
+  });
+});

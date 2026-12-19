@@ -16,6 +16,7 @@ export const queryKeys = {
   dashboardStats: () => ['dashboard-stats'] as const,
   balanceHistory: () => ['balance-history'] as const,
   profitability: () => ['profitability'] as const,
+  brokerSummary: () => ['broker-summary'] as const,
   reportYears: () => ['report-years'] as const,
   report: (year: number, accountId?: number) => ['report', year, accountId] as const,
   forecast: (horizon: number, accountId?: number) => ['forecast', horizon, accountId] as const,
