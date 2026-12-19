@@ -113,6 +113,30 @@ describe('BrokerSummaryPage', () => {
     expect(doc.getAllByText(fmtCurrency(3000)).length).toBeGreaterThan(0);
   });
 
+  it('nomme la case selon la saisie et signale un variable sans net mensuel', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    await user.type(screen.getByLabelText('Salaires déclarés'), '30000');
+    expect(screen.getByText("Remplacé par l'avis")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Variable annuel brut'), '7500');
+    expect(screen.getByText(/Variable non compté/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
+    expect(screen.queryByText(/Variable non compté/)).not.toBeInTheDocument();
+  });
+
+  it("montre à part un revenu versé sur l'épargne salariale", async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Intérêts' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: "Intérêts est versé sur l'épargne salariale" }),
+    );
+    expect(doc.getByText(/Non compté dans les revenus : Intérêts, 120,00 € par an/)).toBeVisible();
+    expect(doc.getByText('Aucun revenu retenu.')).toBeInTheDocument();
+  });
+
   it("avertit d'un double compte possible", async () => {
     const user = userEvent.setup();
     await renderPage();

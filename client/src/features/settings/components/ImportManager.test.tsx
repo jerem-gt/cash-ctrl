@@ -592,6 +592,16 @@ describe('ImportManager — AccountMappingRow', () => {
     vi.clearAllMocks();
   });
 
+  it.each([
+    ['QIF', uploadQif],
+    ['XHB', uploadXhb],
+  ])('%s : propose le type le plus ancien malgré le tri alphabétique', async (_format, upload) => {
+    const user = userEvent.setup();
+    renderImportManager();
+    await upload(user);
+    expect(await screen.findByDisplayValue('Courant')).toBeInTheDocument();
+  });
+
   it("sélectionner 'Ignorer' masque le formulaire de création", async () => {
     const user = userEvent.setup();
     renderImportManager();

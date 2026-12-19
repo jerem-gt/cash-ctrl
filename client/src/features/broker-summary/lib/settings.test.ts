@@ -28,7 +28,8 @@ describe('loadSettings', () => {
       name: 'Alex Martin',
       excludedAccounts: [2],
       incomeLines: [2, 7],
-      salaryLines: [2],
+      replacedLines: { '2': false },
+      savingsPlanLines: { '7': true },
       payslipNet: '2500.50',
       payslipVariableGross: '6000',
       taxRfr: '31000',
@@ -82,6 +83,15 @@ describe('sanitizeSettings', () => {
     expect(result.taxYear).toBe('2025');
     expect(result.loanInsurance).toEqual({ '20': '15' });
     expect(result.notes).toBe('');
+  });
+});
+
+describe('choix par revenu', () => {
+  it("reprend l'ancienne liste des lignes marquées salaire et ignore les valeurs invalides", () => {
+    expect(sanitizeSettings({ salaryLines: [2] }).replacedLines).toEqual({ '2': true });
+    const mixed = { replacedLines: { '2': false, '3': 'oui' }, savingsPlanLines: ['x'] };
+    expect(sanitizeSettings(mixed).replacedLines).toEqual({ '2': false });
+    expect(sanitizeSettings(mixed).savingsPlanLines).toEqual({});
   });
 });
 

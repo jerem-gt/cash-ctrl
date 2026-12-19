@@ -24,6 +24,12 @@ describe('AccountModal — mode création', () => {
     expect(screen.getByRole('button', { name: 'Créer' })).toBeInTheDocument();
   });
 
+  it("propose le type le plus ancien, même s'il n'est pas premier dans la liste", () => {
+    const accountTypes = ACCOUNT_TYPES.toReversed();
+    renderWithProviders(<AccountModal mode="create" {...baseProps} accountTypes={accountTypes} />);
+    expect(screen.getByDisplayValue('Courant')).toBeInTheDocument();
+  });
+
   it('toast si soumis sans nom', async () => {
     const user = userEvent.setup();
     renderWithProviders(<AccountModal mode="create" {...baseProps} />);

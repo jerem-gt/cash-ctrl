@@ -5,54 +5,35 @@ import { fmtCurrency } from '@/lib/format';
 
 import { lineKey, lineName, monthlyAverage } from '../lib/calc';
 
+export interface LineFlag {
+  label: string;
+  aria: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
 interface Props {
   lines: BrokerSummaryLine[];
   months: number;
   selected: number[];
-  flagged: number[];
-  /** Absent : l'indicateur ne s'affiche pas. */
-  flagLabel?: string;
-  flagAria: (name: string) => string;
-  /** Lignes dont l'indicateur se coche d'office à la sélection. */
-  autoFlag: (line: BrokerSummaryLine) => boolean;
+  /** Indicateurs proposés pour une ligne retenue (remplacé, s'arrête…). */
+  flagsOf: (line: BrokerSummaryLine, name: string) => LineFlag[];
   emptyLabel: string;
-  onChange: (selected: number[], flagged: number[]) => void;
+  onToggle: (line: BrokerSummaryLine, checked: boolean) => void;
 }
 
-/** Liste de sous-catégories à cocher, chacune pouvant porter un indicateur (salaire, s'arrête…). */
+/** Liste de sous-catégories à cocher, chacune pouvant porter des indicateurs. */
 export function LineSelector({
   lines,
   months,
   selected,
-  flagged,
-  flagLabel,
-  flagAria,
-  autoFlag,
+  flagsOf,
   emptyLabel,
-  onChange,
+  onToggle,
 }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
 
   if (lines.length === 0) return <p className="text-sm text-content-subtle">{emptyLabel}</p>;
-
-  const toggleSelected = (line: BrokerSummaryLine) => {
-    const key = lineKey(line);
-    if (selected.includes(key)) {
-      onChange(
-        selected.filter((k) => k !== key),
-        flagged.filter((k) => k !== key),
-      );
-    } else {
-      onChange([...selected, key], autoFlag(line) ? [...flagged, key] : flagged);
-    }
-  };
-
-  const toggleFlag = (key: number) => {
-    onChange(
-      selected,
-      flagged.includes(key) ? flagged.filter((k) => k !== key) : [...flagged, key],
-    );
-  };
 
   return (
     <ul className="divide-y divide-line-subtle">
@@ -60,6 +41,7 @@ export function LineSelector({
         const key = lineKey(line);
         const name = lineName(line, t('settings.uncategorized'));
         const isSelected = selected.includes(key);
+        const flags = isSelected ? flagsOf(line, name) : [];
         return (
           <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             <label className="flex items-center gap-2 min-w-0 flex-1 basis-40 text-sm text-content">
@@ -67,7 +49,7 @@ export function LineSelector({
                 type="checkbox"
                 className="h-4 w-4 shrink-0 accent-brand-600"
                 checked={isSelected}
-                onChange={() => toggleSelected(line)}
+                onChange={(e) => onToggle(line, e.target.checked)}
                 aria-label={t('settings.retain', { name })}
               />
               <span className="min-w-0 wrap-break-word">
@@ -80,18 +62,21 @@ export function LineSelector({
             <span className="text-xs text-content-muted tabular-nums">
               {t('settings.average', { amount: fmtCurrency(monthlyAverage(line.total, months)) })}
             </span>
-            {isSelected && flagLabel !== undefined && (
-              <label className="flex items-center gap-1.5 text-xs text-content-secondary">
+            {flags.map((flag) => (
+              <label
+                key={flag.label}
+                className="flex items-center gap-1.5 text-xs text-content-secondary"
+              >
                 <input
                   type="checkbox"
                   className="h-4 w-4 accent-brand-600"
-                  checked={flagged.includes(key)}
-                  onChange={() => toggleFlag(key)}
-                  aria-label={flagAria(name)}
+                  checked={flag.checked}
+                  onChange={(e) => flag.onChange(e.target.checked)}
+                  aria-label={flag.aria}
                 />
-                {flagLabel}
+                {flag.label}
               </label>
-            )}
+            ))}
           </li>
         );
       })}

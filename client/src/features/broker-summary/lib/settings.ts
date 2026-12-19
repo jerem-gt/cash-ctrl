@@ -11,7 +11,9 @@ export interface BrokerSettings {
   savingsKinds: Record<string, Availability>;
   /** Clés de ligne (id de sous-catégorie, 0 = non catégorisé). */
   incomeLines: number[];
-  salaryLines: number[];
+  /** Choix explicites par clé de ligne ; sinon la règle par défaut selon le nom (voir calc.ts). */
+  replacedLines: Record<string, boolean>;
+  savingsPlanLines: Record<string, boolean>;
   expenseLines: number[];
   /** Faux tant que les charges n'ont pas été choisies : le loyer est alors retenu d'office. */
   expenseChosen: boolean;
@@ -34,7 +36,8 @@ export const DEFAULT_SETTINGS: BrokerSettings = {
   excludedAccounts: [],
   savingsKinds: {},
   incomeLines: [],
-  salaryLines: [],
+  replacedLines: {},
+  savingsPlanLines: {},
   expenseLines: [],
   expenseChosen: false,
   endingLines: [],
@@ -80,6 +83,13 @@ function kinds(v: unknown): Record<string, Availability> {
   return out;
 }
 
+function flagMap(v: unknown): Record<string, boolean> {
+  if (!isRecord(v)) return {};
+  return Object.fromEntries(
+    Object.entries(v).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'),
+  );
+}
+
 function amountMap(v: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!isRecord(v)) return out;
@@ -94,12 +104,15 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS };
   const d = DEFAULT_SETTINGS;
   const expenseLines = intList(raw.expenseLines);
+  // Anciens réglages : liste des lignes marquées « Salaire ».
+  const legacyReplaced = Object.fromEntries(intList(raw.salaryLines).map((id) => [id, true]));
   return {
     name: str(raw.name, d.name),
     excludedAccounts: intList(raw.excludedAccounts),
     savingsKinds: kinds(raw.savingsKinds),
     incomeLines: intList(raw.incomeLines),
-    salaryLines: intList(raw.salaryLines),
+    replacedLines: { ...legacyReplaced, ...flagMap(raw.replacedLines) },
+    savingsPlanLines: flagMap(raw.savingsPlanLines),
     expenseLines,
     expenseChosen: raw.expenseChosen === true || expenseLines.length > 0,
     endingLines: intList(raw.endingLines),

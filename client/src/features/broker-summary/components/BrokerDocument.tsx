@@ -294,6 +294,14 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
               </table>
             </Scroll>
           )}
+          {c.savingsPlanRows.map(({ line, annual }) => (
+            <p key={line.subcategory_id ?? 0} className="text-content-muted">
+              {t('doc.income_excluded', {
+                name: lineName(line, uncategorized),
+                amount: fmtCurrency(annual),
+              })}
+            </p>
+          ))}
           {rfr !== null && (
             <p className="text-content-muted">
               {taxYear === ''

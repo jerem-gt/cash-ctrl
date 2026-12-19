@@ -36,12 +36,12 @@ describe('requiredDocuments', () => {
   });
 
   it('distingue salaire et autres revenus', () => {
-    const key = lineKey(BROKER_SUMMARY.income[0]);
-    const salary = documents(EMPTY, { incomeLines: [key], salaryLines: [key] });
+    const [salaryKey, interestKey] = BROKER_SUMMARY.income.map(lineKey);
+    const salary = documents(EMPTY, { incomeLines: [salaryKey] });
     expect(salary).toEqual(expect.arrayContaining(['payslips', 'employment']));
     expect(salary).not.toContain('other_income');
 
-    const other = documents(EMPTY, { incomeLines: [key] });
+    const other = documents(EMPTY, { incomeLines: [interestKey] });
     expect(other).toContain('other_income');
     expect(other).not.toContain('payslips');
     expect(other).not.toContain('employment');

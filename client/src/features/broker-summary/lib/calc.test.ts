@@ -55,7 +55,7 @@ describe('revenus', () => {
   });
 
   it('retient les moyennes mensuelles des sous-catégories cochées', () => {
-    const c = compute({ incomeLines: [SALARY_KEY, INTEREST_KEY], salaryLines: [SALARY_KEY] });
+    const c = compute({ incomeLines: [SALARY_KEY, INTEREST_KEY] });
     expect(c.incomeRows.map((r) => r.monthly)).toEqual([3000, 10]);
     expect(c.incomeRows[0].source).toEqual({ type: 'cashed', months: 12 });
     expect(c.incomeTotal).toBe(3010);
@@ -64,7 +64,6 @@ describe('revenus', () => {
   it('le bulletin de paie remplace les sous-catégories salaire', () => {
     const c = compute({
       incomeLines: [SALARY_KEY, INTEREST_KEY],
-      salaryLines: [SALARY_KEY],
       payslipNet: '2500',
       payslipMonths: '13',
     });
@@ -83,7 +82,6 @@ describe('revenus', () => {
   it("l'avis d'imposition remplace le salaire encaissé, le bulletin passe avant", () => {
     const tax = compute({
       incomeLines: [SALARY_KEY],
-      salaryLines: [SALARY_KEY],
       taxYear: '2025',
       taxSalaries: '30000',
     });
@@ -111,7 +109,6 @@ describe('revenus', () => {
       compute({
         payslipNet: '2000',
         incomeLines: [INTEREST_KEY, SALARY_KEY],
-        salaryLines: [SALARY_KEY],
       }).doubleCountRisk,
     ).toBe(false);
     expect(compute({ payslipNet: '2000' }).doubleCountRisk).toBe(false);
@@ -123,7 +120,6 @@ describe('taux d’endettement', () => {
   it('somme mensualités, assurances et charges non arrêtées', () => {
     const c = compute({
       incomeLines: [SALARY_KEY],
-      salaryLines: [SALARY_KEY],
       expenseLines: [RENT_KEY, FOOD_KEY],
       endingLines: [RENT_KEY],
       loanInsurance: { '20': '20' },
@@ -281,6 +277,63 @@ describe('groupPlainAccounts', () => {
   it('laisse un compte seul de son type sous son nom', () => {
     const rows = [row(1, 'Courant', 100), row(3, 'Livret', 500)];
     expect(groupPlainAccounts(rows)).toEqual({ groups: [], detailed: rows });
+  });
+});
+
+describe('primes et épargne salariale', () => {
+  const BONUS_KEY = 30;
+  const SHARE_KEY = 31;
+  const [salary] = BROKER_SUMMARY.income;
+  const named = (subcategory: string, subcategory_id: number, total: number) => ({
+    ...salary,
+    subcategory,
+    subcategory_id,
+    total,
+  });
+  const summary = {
+    ...BROKER_SUMMARY,
+    income: [salary, named('Prime', BONUS_KEY, 1200), named('Participation', SHARE_KEY, 9600)],
+  };
+  const total = (patch: Partial<BrokerSettings>) =>
+    compute({ incomeLines: [SALARY_KEY, BONUS_KEY], ...patch }, summary).incomeTotal;
+
+  it('une prime encaissée est remplacée quand le variable ou l’avis la couvre déjà', () => {
+    expect(total({})).toBe(3100);
+    expect(total({ payslipNet: '2500' })).toBe(2600);
+    expect(total({ payslipNet: '2500', payslipVariableGross: '7500' })).toBe(3000);
+    expect(total({ taxSalaries: '30000' })).toBe(2500);
+  });
+
+  it('avertit quand un revenu déjà compris dans la saisie est gardé en plus', () => {
+    const patch = {
+      incomeLines: [SALARY_KEY, BONUS_KEY],
+      payslipNet: '2500',
+      payslipVariableGross: '7500',
+    };
+    expect(compute(patch, summary).doubleCountRisk).toBe(false);
+    const kept = { ...patch, replacedLines: { [BONUS_KEY]: false } };
+    expect(compute(kept, summary).doubleCountRisk).toBe(true);
+  });
+
+  it('montre la participation à part, hors du total et sans alerte', () => {
+    const patch = { incomeLines: [SALARY_KEY, SHARE_KEY], payslipNet: '2500' };
+    const c = compute(patch, summary);
+    expect(c.incomeTotal).toBe(2500);
+    expect(c.savingsPlanRows.map((r) => r.annual)).toEqual([9600]);
+    expect(c.doubleCountRisk).toBe(false);
+
+    const counted = compute({ ...patch, savingsPlanLines: { [SHARE_KEY]: false } }, summary);
+    expect(counted.incomeTotal).toBe(3300);
+    expect(counted.savingsPlanRows).toEqual([]);
+  });
+
+  it.each([
+    ['Salaire net', 2500],
+    ['Traitement', 2500],
+    ["Prime d'activité", 2600],
+  ])('« %s » avec un bulletin et un variable nul', (name, expected) => {
+    const one = { ...BROKER_SUMMARY, income: [named(name, 40, 1200)] };
+    expect(compute({ incomeLines: [40], payslipNet: '2500' }, one).incomeTotal).toBe(expected);
   });
 });
 

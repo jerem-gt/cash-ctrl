@@ -1,20 +1,31 @@
-import type { Account, BrokerSummary } from '@cashctrl/types';
+import type { Account, BrokerSummary, BrokerSummaryLine } from '@cashctrl/types';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Alert, Card, DecimalInput, FormGroup, Input, Select } from '@/components/ui';
 import { AVAILABILITIES, isAvailability } from '@/lib/availability';
+import { fmtPercent } from '@/lib/format';
 
 import {
   enteredSalarySource,
   isRentLine,
+  isReplacedLine,
   isSalaryLine,
+  isSavingsPlanLine,
+  lineKey,
+  parseAmount,
   savingsKindOf,
   selectableAccounts,
+  VARIABLE_NET_RATE,
 } from '../lib/calc';
 import { type BrokerSettings, isYearInput } from '../lib/settings';
-import { LineSelector } from './LineSelector';
+import { type LineFlag, LineSelector } from './LineSelector';
+
+const withKey = (keys: number[], key: number, present: boolean): number[] => {
+  const others = keys.filter((k) => k !== key);
+  return present ? [...others, key] : others;
+};
 
 interface Props {
   settings: BrokerSettings;
@@ -128,6 +139,43 @@ export function BrokerSettingsPanel({
   const { t } = useTranslation('brokerSummary');
   const baseId = useId();
   const salarySource = enteredSalarySource(settings);
+  const variableIgnored =
+    parseAmount(settings.payslipVariableGross) !== null && salarySource !== 'payslip';
+
+  const incomeFlags = (line: BrokerSummaryLine, name: string): LineFlag[] => {
+    const key = String(lineKey(line));
+    const replaced = isReplacedLine(line, settings);
+    const savingsPlan = isSavingsPlanLine(line, settings);
+    const flags: LineFlag[] = [];
+    if (salarySource !== null && !savingsPlan) {
+      flags.push({
+        label: t(`settings.replaced_by_${salarySource}`),
+        aria: t('settings.replaced_for', { name }),
+        checked: replaced,
+        onChange: (checked) =>
+          update({ replacedLines: { ...settings.replacedLines, [key]: checked } }),
+      });
+    }
+    if (!replaced && (savingsPlan || !isSalaryLine(line))) {
+      flags.push({
+        label: t('settings.savings_plan'),
+        aria: t('settings.savings_plan_for', { name }),
+        checked: savingsPlan,
+        onChange: (checked) =>
+          update({ savingsPlanLines: { ...settings.savingsPlanLines, [key]: checked } }),
+      });
+    }
+    return flags;
+  };
+
+  const updateExpense = (line: BrokerSummaryLine, retained: boolean, ending: boolean) => {
+    const key = lineKey(line);
+    update({
+      expenseLines: withKey(settings.expenseLines, key, retained),
+      endingLines: withKey(settings.endingLines, key, ending),
+      expenseChosen: true,
+    });
+  };
 
   return (
     <Card className="space-y-6 print:hidden">
@@ -159,12 +207,11 @@ export function BrokerSettingsPanel({
           lines={summary.income}
           months={summary.months}
           selected={settings.incomeLines}
-          flagged={settings.salaryLines}
-          flagLabel={salarySource === null ? undefined : t(`settings.replaced_by_${salarySource}`)}
-          flagAria={(name) => t('settings.replaced_for', { name })}
-          autoFlag={isSalaryLine}
+          flagsOf={incomeFlags}
           emptyLabel={t('settings.income_none')}
-          onChange={(incomeLines, salaryLines) => update({ incomeLines, salaryLines })}
+          onToggle={(line, checked) =>
+            update({ incomeLines: withKey(settings.incomeLines, lineKey(line), checked) })
+          }
         />
         {doubleCountRisk && <Alert variant="warning">{t('settings.double_count')}</Alert>}
       </Section>
@@ -174,14 +221,16 @@ export function BrokerSettingsPanel({
           lines={summary.expense}
           months={summary.months}
           selected={settings.expenseLines}
-          flagged={settings.endingLines}
-          flagLabel={t('settings.ends')}
-          flagAria={(name) => t('settings.ends_for', { name })}
-          autoFlag={isRentLine}
+          flagsOf={(line, name) => [
+            {
+              label: t('settings.ends'),
+              aria: t('settings.ends_for', { name }),
+              checked: settings.endingLines.includes(lineKey(line)),
+              onChange: (checked) => updateExpense(line, true, checked),
+            },
+          ]}
           emptyLabel={t('settings.expense_none')}
-          onChange={(expenseLines, endingLines) =>
-            update({ expenseLines, endingLines, expenseChosen: true })
-          }
+          onToggle={(line, checked) => updateExpense(line, checked, checked && isRentLine(line))}
         />
       </Section>
 
@@ -211,8 +260,9 @@ export function BrokerSettingsPanel({
           </FormGroup>
         </div>
         <p id={`${baseId}-variable-hint`} className="text-xs text-content-muted">
-          {t('settings.payslip_variable_hint')}
+          {t('settings.payslip_variable_hint', { rate: fmtPercent(VARIABLE_NET_RATE) })}
         </p>
+        {variableIgnored && <Alert variant="warning">{t('settings.variable_ignored')}</Alert>}
       </Section>
 
       <Section title={t('settings.tax_title')} hint={t('settings.tax_hint')}>

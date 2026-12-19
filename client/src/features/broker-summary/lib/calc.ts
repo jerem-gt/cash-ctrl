@@ -17,13 +17,18 @@ export const lineName = (line: BrokerSummaryLine, fallback: string): string =>
   line.subcategory === '' ? fallback : line.subcategory;
 
 const RENT_RE = /^(?:loyers?|rent)$/i;
-const SALARY_RE = /^(?:salaires?|salary|wages?|paie)$/i;
+const SALARY_RE = /^(?:salaires?|salary|wages?|paies?|traitements?)\b/i;
+// « Prime d'activité » est une aide sociale, pas une part du salaire.
+const BONUS_RE = /^(?:primes?(?!\s+d['’ ]?activit)|bonus|variables?|part variable)\b/i;
+const SAVINGS_PLAN_RE = /^(?:participation|int[ée]ressement|profit sharing)\b/i;
 
 export const isRentLine = (line: BrokerSummaryLine): boolean =>
   RENT_RE.test(line.subcategory.trim());
 
 export const isSalaryLine = (line: BrokerSummaryLine): boolean =>
   SALARY_RE.test(line.subcategory.trim());
+
+const isBonusLine = (line: BrokerSummaryLine): boolean => BONUS_RE.test(line.subcategory.trim());
 
 /** Charges jamais choisies : retient le loyer, marqué « S'arrête » car l'achat y met fin. */
 export function withDefaultExpenses(s: BrokerSettings, summary: BrokerSummary): BrokerSettings {
@@ -57,6 +62,12 @@ export interface IncomeRow {
   source: IncomeSource;
 }
 
+export interface SavingsPlanRow {
+  line: BrokerSummaryLine;
+  /** Versement annuel unique : total de la période, sans moyenne. */
+  annual: number;
+}
+
 export interface ExpenseRow {
   line: BrokerSummaryLine;
   monthly: number;
@@ -79,6 +90,8 @@ export interface SavingsRow {
 export interface BrokerComputation {
   incomeRows: IncomeRow[];
   incomeTotal: number;
+  /** Revenus versés sur l'épargne salariale, hors de incomeTotal. */
+  savingsPlanRows: SavingsPlanRow[];
   expenseRows: ExpenseRow[];
   loanRows: LoanRow[];
   /** Mensualités + assurances + charges qui ne s'arrêtent pas avec le projet. */
@@ -123,6 +136,25 @@ export function enteredSalarySource(s: BrokerSettings): 'payslip' | 'tax' | null
   return taxMonthly(s) === null ? null : 'tax';
 }
 
+/** Versé sur l'épargne salariale : montré à part, hors du total des revenus. */
+export function isSavingsPlanLine(line: BrokerSummaryLine, s: BrokerSettings): boolean {
+  return s.savingsPlanLines[String(lineKey(line))] ?? SAVINGS_PLAN_RE.test(line.subcategory.trim());
+}
+
+/** Le salaire est toujours compris dans la saisie ; une prime, si le variable ou l'avis la couvre. */
+function isCoveredByEntry(line: BrokerSummaryLine, s: BrokerSettings): boolean {
+  const source = enteredSalarySource(s);
+  if (source === null) return false;
+  if (isSalaryLine(line)) return true;
+  return isBonusLine(line) && (source === 'tax' || parseAmount(s.payslipVariableGross) !== null);
+}
+
+/** Revenu encaissé écarté au profit du bulletin ou de l'avis ; sans saisie, aucun ne l'est. */
+export function isReplacedLine(line: BrokerSummaryLine, s: BrokerSettings): boolean {
+  if (enteredSalarySource(s) === null || isSavingsPlanLine(line, s)) return false;
+  return s.replacedLines[String(lineKey(line))] ?? isCoveredByEntry(line, s);
+}
+
 function selectedLines(lines: BrokerSummaryLine[], keys: number[]): BrokerSummaryLine[] {
   const set = new Set(keys);
   return lines.filter((l) => set.has(lineKey(l)));
@@ -130,8 +162,6 @@ function selectedLines(lines: BrokerSummaryLine[], keys: number[]): BrokerSummar
 
 /** Bulletin, sinon avis d'imposition, sinon encaissé : le premier remplace les suivants. */
 function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[] {
-  const retained = selectedLines(summary.income, s.incomeLines);
-  const salaryKeys = new Set(s.salaryLines);
   const rows: IncomeRow[] = [];
 
   const payslip = payslipMonthly(s);
@@ -164,15 +194,13 @@ function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[]
       source: { type: 'tax', year: s.taxYear },
     });
   }
-  const salaryReplaced = rows.length > 0;
 
-  for (const line of retained) {
-    const isSalary = salaryKeys.has(lineKey(line));
-    if (isSalary && salaryReplaced) continue;
+  for (const line of selectedLines(summary.income, s.incomeLines)) {
+    if (isSavingsPlanLine(line, s) || isReplacedLine(line, s)) continue;
     rows.push({
       id: `line-${lineKey(line)}`,
       line,
-      isSalary,
+      isSalary: isSalaryLine(line) || isBonusLine(line),
       monthly: monthlyAverage(line.total, summary.months),
       source: { type: 'cashed', months: summary.months },
     });
@@ -182,10 +210,12 @@ function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[]
 
 function isDoubleCountRisk(summary: BrokerSummary, s: BrokerSettings): boolean {
   if (enteredSalarySource(s) === null) return false;
-  const retained = selectedLines(summary.income, s.incomeLines);
+  const retained = selectedLines(summary.income, s.incomeLines).filter(
+    (l) => !isSavingsPlanLine(l, s),
+  );
   if (retained.length === 0) return false;
-  const salaryKeys = new Set(s.salaryLines);
-  return !retained.some((l) => salaryKeys.has(lineKey(l)));
+  const counted = retained.filter((l) => !isReplacedLine(l, s));
+  return counted.length === retained.length || counted.some((l) => isCoveredByEntry(l, s));
 }
 
 /** Comptes proposés dans les réglages : ouverts et hors comptes-prêt. */
@@ -264,6 +294,10 @@ export function computeBrokerSummary(
   const incomeRows = buildIncomeRows(summary, settings);
   const incomeTotal = sum(incomeRows.map((r) => r.monthly));
 
+  const savingsPlanRows = selectedLines(summary.income, settings.incomeLines)
+    .filter((line) => isSavingsPlanLine(line, settings))
+    .map((line) => ({ line, annual: line.total }));
+
   const endingKeys = new Set(settings.endingLines);
   const expenseRows: ExpenseRow[] = selectedLines(summary.expense, settings.expenseLines).map(
     (line) => ({
@@ -297,6 +331,7 @@ export function computeBrokerSummary(
   return {
     incomeRows,
     incomeTotal,
+    savingsPlanRows,
     expenseRows,
     loanRows,
     monthlyCommitments,

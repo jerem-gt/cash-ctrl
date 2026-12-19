@@ -17,9 +17,9 @@
  * Les captures sont enregistrées dans docs/screenshots/.
  */
 
-import {chromium} from 'playwright';
+import { chromium } from 'playwright';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const BASE = process.env.SCREENSHOT_BASE ?? 'http://localhost:5173';
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screenshots');
@@ -90,7 +90,6 @@ async function captureAll(suffix) {
       JSON.stringify({
         name: 'Alex Martin',
         incomeLines: income ? [income] : [],
-        salaryLines: income ? [income] : [],
         expenseLines: rent ? [rent] : [],
         endingLines: rent ? [rent] : [],
         payslipNet: '2800',
