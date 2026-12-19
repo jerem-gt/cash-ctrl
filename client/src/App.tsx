@@ -184,7 +184,7 @@ function AppShell() {
         onOpenSearch={() => setPaletteOpen(true)}
       />
       {paletteOpen && <CommandPalette onClose={closePalette} />}
-      <main className="md:ml-72 flex-1 min-w-0 p-4 md:p-9 md:max-w-[calc(100vw-18rem)] print:ml-0! print:p-0! print:max-w-none!">
+      <main className="md:ml-72 flex-1 min-w-0 p-4 md:p-9 md:max-w-[calc(100vw-18rem)] print:ml-0! print:p-[12mm]! print:box-decoration-clone print:max-w-none!">
         <div className="flex items-center gap-3 mb-4 md:hidden print:hidden">
           <button
             type="button"

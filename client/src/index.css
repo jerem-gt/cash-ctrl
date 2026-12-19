@@ -138,10 +138,10 @@
   }
 }
 
-/* Impression A4 : fond blanc, marges de page. */
+/* Impression A4 sans marge : le navigateur n'a pas la place d'ajouter titre, adresse et date ; <main> porte la marge. */
 @page {
   size: A4;
-  margin: 12mm;
+  margin: 0;
 }
 
 @media print {

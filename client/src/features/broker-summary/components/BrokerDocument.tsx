@@ -22,23 +22,27 @@ interface Props {
   computation: BrokerComputation;
 }
 
-const TH = 'text-left font-medium text-content-muted pb-2 pr-3 align-bottom';
-const THR = 'text-right font-medium text-content-muted pb-2 pl-3 align-bottom';
-const TD = 'py-2 pr-3 align-top';
-const TDR = 'py-2 pl-3 text-right tabular-nums align-top whitespace-nowrap';
+const TH = 'text-left font-medium text-content-muted pb-2 pr-3 align-bottom print:pb-1';
+const THR = 'text-right font-medium text-content-muted pb-2 pl-3 align-bottom print:pb-1';
+const TD = 'py-2 pr-3 align-top print:py-1';
+const TDR = 'py-2 print:py-1 pl-3 text-right tabular-nums align-top whitespace-nowrap';
 const ROW = 'border-t border-line-subtle print:break-inside-avoid';
 // Tableaux sans en-tête : le filet du titre de section suffit au-dessus de la première ligne.
 const PLAIN_ROW = `${ROW} first:border-t-0`;
 const TOTAL_ROW =
   'bg-brand-50 font-semibold text-brand-800 print:break-inside-avoid [&>td:first-child]:rounded-l-md [&>td:first-child]:pl-3 [&>td:last-child]:rounded-r-md [&>td:last-child]:pr-3';
 // Selon la largeur du document (et non de l'écran) : colonnes secondaires, ou détail sous le nom.
-const WIDE = 'hidden @xl:table-cell';
-const NARROW_DETAIL = 'block text-xs text-content-muted @xl:hidden';
+const WIDE = 'hidden @xl:table-cell print:table-cell';
+const NARROW_DETAIL = 'block text-xs text-content-muted @xl:hidden print:hidden';
 
-function DocSection({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
+function DocSection({
+  title,
+  splittable = false,
+  children,
+}: Readonly<{ title: string; splittable?: boolean; children: ReactNode }>) {
   return (
-    <section className="space-y-2.5 print:break-inside-avoid">
-      <h3 className="border-b-2 border-brand-600 pb-1.5 text-base font-semibold tracking-tight text-brand-800">
+    <section className={`space-y-2.5 ${splittable ? '' : 'print:break-inside-avoid'}`}>
+      <h3 className="print:break-after-avoid border-b-2 border-brand-600 pb-1.5 text-base font-semibold tracking-tight text-brand-800">
         {title}
       </h3>
       {children}
@@ -66,12 +70,12 @@ function SavingsGroup({
     <div className="space-y-1 print:break-inside-avoid">
       <h4 className="pt-1 font-semibold text-content">{title}</h4>
       <Scroll>
-        <table className="w-full">
+        <table className="w-full @xl:table-fixed print:table-fixed">
           <thead>
             <tr>
-              <th className={TH}>{t('doc.col_account')}</th>
-              <th className={`${TH} ${WIDE}`}>{t('doc.col_bank')}</th>
-              <th className={`${TH} ${WIDE}`}>{t('doc.col_type')}</th>
+              <th className={`${TH} @xl:w-[34%] print:w-[34%]`}>{t('doc.col_account')}</th>
+              <th className={`${TH} ${WIDE} w-[22%]`}>{t('doc.col_bank')}</th>
+              <th className={`${TH} ${WIDE} w-[24%]`}>{t('doc.col_type')}</th>
               <th className={THR}>{t('doc.col_amount')}</th>
             </tr>
           </thead>
@@ -197,7 +201,7 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
       />
 
       <DocSection title={t('doc.summary_title')}>
-        <dl className="grid gap-2.5 pt-1 @xl:grid-cols-3">
+        <dl className="grid gap-2.5 pt-1 @xl:grid-cols-3 print:grid-cols-3">
           <KeyFigure label={t('doc.sum_income')} value={fmtCurrency(c.incomeTotal)} />
           <KeyFigure label={t('doc.sum_commitments')} value={fmtCurrency(c.monthlyCommitments)} />
           <KeyFigure
@@ -261,7 +265,7 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
       </footer>
 
       {/* Page 2 : le détail des chiffres de la synthèse. */}
-      <div className="space-y-6 print:break-before-page print:space-y-5">
+      <div className="space-y-6 print:break-before-page print:space-y-4">
         <p aria-hidden="true" className="hidden justify-between text-content-muted print:flex">
           <span>{name}</span>
           <span>{t('doc.detail')}</span>
@@ -377,7 +381,7 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
           )}
         </DocSection>
 
-        <DocSection title={t('doc.savings_title')}>
+        <DocSection title={t('doc.savings_title')} splittable>
           {c.savings.length === 0 ? (
             <Muted>{t('doc.savings_none')}</Muted>
           ) : (

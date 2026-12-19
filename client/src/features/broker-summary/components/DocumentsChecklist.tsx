@@ -56,7 +56,7 @@ export function DocumentsChecklist({
       </div>
       <section aria-labelledby={titleId} className={PAPER}>
         <PaperHeader title={t('documents.title')} titleId={titleId} aside={t('documents.note')} />
-        <div className="grid items-start gap-4 @xl:grid-cols-2">
+        <div className="grid items-start gap-4 @xl:grid-cols-2 print:grid-cols-2">
           <Group title={t('documents.first_meeting')} items={firstMeeting} highlight />
           <Group title={t('documents.full_file')} items={fullFile} />
         </div>
