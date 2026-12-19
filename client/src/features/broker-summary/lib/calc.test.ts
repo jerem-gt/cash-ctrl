@@ -11,6 +11,7 @@ import {
   savingsKindOf,
   type SavingsRow,
   selectableAccounts,
+  withDefaultExpenses,
 } from './calc';
 import { type BrokerSettings, DEFAULT_SETTINGS } from './settings';
 
@@ -280,5 +281,29 @@ describe('groupPlainAccounts', () => {
   it('laisse un compte seul de son type sous son nom', () => {
     const rows = [row(1, 'Courant', 100), row(3, 'Livret', 500)];
     expect(groupPlainAccounts(rows)).toEqual({ groups: [], detailed: rows });
+  });
+});
+
+describe('variable annuel', () => {
+  it("s'ajoute au bulletin, pas à l'avis d'imposition qui le comprend déjà", () => {
+    const payslip = compute({ payslipNet: '2500', payslipVariable: '6000' });
+    expect(payslip.incomeRows.map((r) => r.monthly)).toEqual([2500, 500]);
+    expect(payslip.incomeTotal).toBe(3000);
+    expect(compute({ taxSalaries: '30000', payslipVariable: '6000' }).incomeTotal).toBe(2500);
+  });
+});
+
+describe('withDefaultExpenses', () => {
+  it("retient le loyer tant que rien n'a été choisi, en français comme en anglais", () => {
+    const expected = { expenseLines: [RENT_KEY], endingLines: [RENT_KEY] };
+    expect(withDefaultExpenses(settings(), BROKER_SUMMARY)).toMatchObject(expected);
+    const [rent] = BROKER_SUMMARY.expense;
+    const english = { ...BROKER_SUMMARY, expense: [{ ...rent, subcategory: 'Rent' }] };
+    expect(withDefaultExpenses(settings(), english)).toMatchObject(expected);
+  });
+
+  it('laisse un choix existant intact, même vide', () => {
+    const chosen = settings({ expenseChosen: true });
+    expect(withDefaultExpenses(chosen, BROKER_SUMMARY)).toBe(chosen);
   });
 });

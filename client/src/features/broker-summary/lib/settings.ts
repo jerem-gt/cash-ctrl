@@ -13,10 +13,14 @@ export interface BrokerSettings {
   incomeLines: number[];
   salaryLines: number[];
   expenseLines: number[];
+  /** Faux tant que les charges n'ont pas été choisies : le loyer est alors retenu d'office. */
+  expenseChosen: boolean;
   endingLines: number[];
   /** Montants conservés en texte, tels que saisis. */
   payslipNet: string;
   payslipMonths: string;
+  /** Primes et part variable sur un an, en plus du net mensuel. */
+  payslipVariable: string;
   taxYear: string;
   taxSalaries: string;
   taxRfr: string;
@@ -32,9 +36,11 @@ export const DEFAULT_SETTINGS: BrokerSettings = {
   incomeLines: [],
   salaryLines: [],
   expenseLines: [],
+  expenseChosen: false,
   endingLines: [],
   payslipNet: '',
   payslipMonths: '12',
+  payslipVariable: '',
   taxYear: '',
   taxSalaries: '',
   taxRfr: '',
@@ -87,16 +93,19 @@ function amountMap(v: unknown): Record<string, string> {
 export function sanitizeSettings(raw: unknown): BrokerSettings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS };
   const d = DEFAULT_SETTINGS;
+  const expenseLines = intList(raw.expenseLines);
   return {
     name: str(raw.name, d.name),
     excludedAccounts: intList(raw.excludedAccounts),
     savingsKinds: kinds(raw.savingsKinds),
     incomeLines: intList(raw.incomeLines),
     salaryLines: intList(raw.salaryLines),
-    expenseLines: intList(raw.expenseLines),
+    expenseLines,
+    expenseChosen: raw.expenseChosen === true || expenseLines.length > 0,
     endingLines: intList(raw.endingLines),
     payslipNet: amountStr(raw.payslipNet, d.payslipNet),
     payslipMonths: amountStr(raw.payslipMonths, d.payslipMonths),
+    payslipVariable: amountStr(raw.payslipVariable, d.payslipVariable),
     taxYear: typeof raw.taxYear === 'string' && isYearInput(raw.taxYear) ? raw.taxYear : d.taxYear,
     taxSalaries: amountStr(raw.taxSalaries, d.taxSalaries),
     taxRfr: amountStr(raw.taxRfr, d.taxRfr),

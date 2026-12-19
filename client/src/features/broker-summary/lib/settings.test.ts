@@ -30,6 +30,7 @@ describe('loadSettings', () => {
       incomeLines: [2, 7],
       salaryLines: [2],
       payslipNet: '2500.50',
+      payslipVariable: '6000',
       taxRfr: '31000',
       loanInsurance: { '20': '18.4' },
       notes: 'Achat résidence principale',
@@ -99,5 +100,13 @@ describe('clearSettings', () => {
     clearSettings(1);
     expect(safeStorage.getItem(storageKey(1))).toBeNull();
     expect(loadSettings(2).name).toBe('Deux');
+  });
+});
+
+describe('expenseChosen', () => {
+  it('des charges enregistrées avant ce champ comptent comme un choix', () => {
+    expect(sanitizeSettings({ expenseLines: [3] }).expenseChosen).toBe(true);
+    expect(sanitizeSettings({ expenseLines: [] }).expenseChosen).toBe(false);
+    expect(sanitizeSettings({ expenseLines: [], expenseChosen: true }).expenseChosen).toBe(true);
   });
 });

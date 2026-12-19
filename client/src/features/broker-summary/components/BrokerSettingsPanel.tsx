@@ -6,7 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Card, DecimalInput, FormGroup, Input, Select } from '@/components/ui';
 import { AVAILABILITIES, isAvailability } from '@/lib/availability';
 
-import { savingsKindOf, selectableAccounts } from '../lib/calc';
+import {
+  enteredSalarySource,
+  isRentLine,
+  isSalaryLine,
+  savingsKindOf,
+  selectableAccounts,
+} from '../lib/calc';
 import { type BrokerSettings, isYearInput } from '../lib/settings';
 import { LineSelector } from './LineSelector';
 
@@ -121,6 +127,7 @@ export function BrokerSettingsPanel({
 }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const baseId = useId();
+  const salarySource = enteredSalarySource(settings);
 
   return (
     <Card className="space-y-6 print:hidden">
@@ -153,8 +160,9 @@ export function BrokerSettingsPanel({
           months={summary.months}
           selected={settings.incomeLines}
           flagged={settings.salaryLines}
-          flagLabel={t('settings.salary')}
-          flagAria={(name) => t('settings.salary_for', { name })}
+          flagLabel={salarySource === null ? undefined : t(`settings.replaced_by_${salarySource}`)}
+          flagAria={(name) => t('settings.replaced_for', { name })}
+          autoFlag={isSalaryLine}
           emptyLabel={t('settings.income_none')}
           onChange={(incomeLines, salaryLines) => update({ incomeLines, salaryLines })}
         />
@@ -169,13 +177,16 @@ export function BrokerSettingsPanel({
           flagged={settings.endingLines}
           flagLabel={t('settings.ends')}
           flagAria={(name) => t('settings.ends_for', { name })}
+          autoFlag={isRentLine}
           emptyLabel={t('settings.expense_none')}
-          onChange={(expenseLines, endingLines) => update({ expenseLines, endingLines })}
+          onChange={(expenseLines, endingLines) =>
+            update({ expenseLines, endingLines, expenseChosen: true })
+          }
         />
       </Section>
 
       <Section title={t('settings.payslip_title')} hint={t('settings.payslip_hint')}>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <FormGroup label={t('settings.payslip_net')} htmlFor={`${baseId}-net`}>
             <DecimalInput
               id={`${baseId}-net`}
@@ -190,11 +201,22 @@ export function BrokerSettingsPanel({
               onChange={(e) => update({ payslipMonths: e.target.value })}
             />
           </FormGroup>
+          <FormGroup label={t('settings.payslip_variable')} htmlFor={`${baseId}-variable`}>
+            <DecimalInput
+              id={`${baseId}-variable`}
+              aria-describedby={`${baseId}-variable-hint`}
+              value={settings.payslipVariable}
+              onChange={(e) => update({ payslipVariable: e.target.value })}
+            />
+          </FormGroup>
         </div>
+        <p id={`${baseId}-variable-hint`} className="text-xs text-content-muted">
+          {t('settings.payslip_variable_hint')}
+        </p>
       </Section>
 
       <Section title={t('settings.tax_title')} hint={t('settings.tax_hint')}>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <FormGroup label={t('settings.tax_year')} htmlFor={`${baseId}-tax-year`}>
             <Input
               id={`${baseId}-tax-year`}
@@ -226,7 +248,7 @@ export function BrokerSettingsPanel({
 
       {summary.loans.length > 0 && (
         <Section title={t('settings.insurance_title')} hint={t('settings.insurance_hint')}>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-end gap-3">
             {summary.loans.map((loan) => (
               <FormGroup
                 key={loan.account_id}

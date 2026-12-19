@@ -16,6 +16,22 @@ export const lineKey = (line: BrokerSummaryLine): number => line.subcategory_id 
 export const lineName = (line: BrokerSummaryLine, fallback: string): string =>
   line.subcategory === '' ? fallback : line.subcategory;
 
+const RENT_RE = /^(?:loyers?|rent)$/i;
+const SALARY_RE = /^(?:salaires?|salary|wages?|paie)$/i;
+
+export const isRentLine = (line: BrokerSummaryLine): boolean =>
+  RENT_RE.test(line.subcategory.trim());
+
+export const isSalaryLine = (line: BrokerSummaryLine): boolean =>
+  SALARY_RE.test(line.subcategory.trim());
+
+/** Charges jamais choisies : retient le loyer, marqué « S'arrête » car l'achat y met fin. */
+export function withDefaultExpenses(s: BrokerSettings, summary: BrokerSummary): BrokerSettings {
+  if (s.expenseChosen) return s;
+  const rent = summary.expense.filter(isRentLine).map(lineKey);
+  return { ...s, expenseLines: rent, endingLines: rent };
+}
+
 /** Montant saisi → nombre strictement positif, sinon null. */
 export function parseAmount(raw: string): number | null {
   const n = Number.parseFloat(raw);
@@ -27,7 +43,10 @@ export function monthlyAverage(total: number, months: number): number {
 }
 
 export type IncomeSource =
-  { type: 'payslip' } | { type: 'tax'; year: string } | { type: 'cashed'; months: number };
+  | { type: 'payslip' }
+  | { type: 'variable' }
+  | { type: 'tax'; year: string }
+  | { type: 'cashed'; months: number };
 
 export interface IncomeRow {
   id: string;
@@ -95,6 +114,12 @@ function taxMonthly(s: BrokerSettings): number | null {
   return salaries === null ? null : salaries / 12;
 }
 
+/** Saisie qui remplace le salaire encaissé : le bulletin prime sur l'avis d'imposition. */
+export function enteredSalarySource(s: BrokerSettings): 'payslip' | 'tax' | null {
+  if (payslipMonthly(s) !== null) return 'payslip';
+  return taxMonthly(s) === null ? null : 'tax';
+}
+
 function selectedLines(lines: BrokerSummaryLine[], keys: number[]): BrokerSummaryLine[] {
   const set = new Set(keys);
   return lines.filter((l) => set.has(lineKey(l)));
@@ -116,6 +141,17 @@ function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[]
       monthly: payslip,
       source: { type: 'payslip' },
     });
+    // L'avis d'imposition comprend déjà le variable : il ne s'ajoute qu'au bulletin.
+    const variable = parseAmount(s.payslipVariable);
+    if (variable !== null) {
+      rows.push({
+        id: 'salary-variable',
+        line: null,
+        isSalary: true,
+        monthly: variable / 12,
+        source: { type: 'variable' },
+      });
+    }
   } else if (tax !== null) {
     rows.push({
       id: 'salary-tax',
@@ -142,7 +178,7 @@ function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[]
 }
 
 function isDoubleCountRisk(summary: BrokerSummary, s: BrokerSettings): boolean {
-  if (payslipMonthly(s) === null && taxMonthly(s) === null) return false;
+  if (enteredSalarySource(s) === null) return false;
   const retained = selectedLines(summary.income, s.incomeLines);
   if (retained.length === 0) return false;
   const salaryKeys = new Set(s.salaryLines);

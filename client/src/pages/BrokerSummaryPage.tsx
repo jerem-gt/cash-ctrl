@@ -10,7 +10,7 @@ import { BrokerSettingsPanel } from '@/features/broker-summary/components/Broker
 import { DocumentsChecklist } from '@/features/broker-summary/components/DocumentsChecklist';
 import { useBrokerSettings } from '@/features/broker-summary/hooks/useBrokerSettings';
 import { useBrokerSummary } from '@/features/broker-summary/hooks/useBrokerSummary';
-import { computeBrokerSummary } from '@/features/broker-summary/lib/calc';
+import { computeBrokerSummary, withDefaultExpenses } from '@/features/broker-summary/lib/calc';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useMe } from '@/hooks/useAuth';
 
@@ -19,11 +19,15 @@ function BrokerSummaryContent({
   username,
 }: Readonly<{ userId: number; username: string }>) {
   const { t } = useTranslation('brokerSummary');
-  const { settings, update, reset } = useBrokerSettings(userId);
+  const { settings: stored, update, reset } = useBrokerSettings(userId);
   const [confirmClear, setConfirmClear] = useState(false);
   const summaryQuery = useBrokerSummary();
   const accountsQuery = useAccounts();
   const summary = summaryQuery.data;
+  const settings = useMemo(
+    () => (summary ? withDefaultExpenses(stored, summary) : stored),
+    [stored, summary],
+  );
   const accounts = accountsQuery.data;
   const isLoading = summaryQuery.isLoading || accountsQuery.isLoading;
   const isError = summaryQuery.isError || accountsQuery.isError;

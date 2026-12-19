@@ -10,8 +10,11 @@ interface Props {
   months: number;
   selected: number[];
   flagged: number[];
-  flagLabel: string;
+  /** Absent : l'indicateur ne s'affiche pas. */
+  flagLabel?: string;
   flagAria: (name: string) => string;
+  /** Lignes dont l'indicateur se coche d'office à la sélection. */
+  autoFlag: (line: BrokerSummaryLine) => boolean;
   emptyLabel: string;
   onChange: (selected: number[], flagged: number[]) => void;
 }
@@ -24,6 +27,7 @@ export function LineSelector({
   flagged,
   flagLabel,
   flagAria,
+  autoFlag,
   emptyLabel,
   onChange,
 }: Readonly<Props>) {
@@ -31,14 +35,15 @@ export function LineSelector({
 
   if (lines.length === 0) return <p className="text-sm text-content-subtle">{emptyLabel}</p>;
 
-  const toggleSelected = (key: number) => {
+  const toggleSelected = (line: BrokerSummaryLine) => {
+    const key = lineKey(line);
     if (selected.includes(key)) {
       onChange(
         selected.filter((k) => k !== key),
         flagged.filter((k) => k !== key),
       );
     } else {
-      onChange([...selected, key], flagged);
+      onChange([...selected, key], autoFlag(line) ? [...flagged, key] : flagged);
     }
   };
 
@@ -62,7 +67,7 @@ export function LineSelector({
                 type="checkbox"
                 className="h-4 w-4 shrink-0 accent-brand-600"
                 checked={isSelected}
-                onChange={() => toggleSelected(key)}
+                onChange={() => toggleSelected(line)}
                 aria-label={t('settings.retain', { name })}
               />
               <span className="min-w-0 wrap-break-word">
@@ -75,7 +80,7 @@ export function LineSelector({
             <span className="text-xs text-content-muted tabular-nums">
               {t('settings.average', { amount: fmtCurrency(monthlyAverage(line.total, months)) })}
             </span>
-            {isSelected && (
+            {isSelected && flagLabel !== undefined && (
               <label className="flex items-center gap-1.5 text-xs text-content-secondary">
                 <input
                   type="checkbox"
