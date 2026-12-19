@@ -25,13 +25,21 @@ const BASE = process.env.SCREENSHOT_BASE ?? 'http://localhost:5173';
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screenshots');
 
 const browser = await chromium.launch({ headless: true });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
 const page = await ctx.newPage();
 
 async function shot(name) {
   await page.waitForTimeout(2000);
   await page.screenshot({ path: `${OUT}/${name}.png` });
   console.log(`  ${name}.png`);
+}
+
+// Passe par les cartes de /accounts : la sidebar masque les comptes non favoris.
+async function shotAccount(accountName, name) {
+  await page.goto(`${BASE}/accounts`);
+  const card = page.locator('main').getByRole('link', { name: accountName }).first();
+  await page.goto(`${BASE}${await card.getAttribute('href')}`);
+  await shot(name);
 }
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -54,28 +62,9 @@ async function captureAll(suffix) {
   await page.goto(`${BASE}/accounts`);
   await shot(`accounts${suffix}`);
 
-  // Détail compte courant (premier lien /accounts/*)
-  await page.goto(`${BASE}/accounts`);
-  await page.waitForTimeout(1000);
-  const firstAccount = page.locator('a[href^="/accounts/"]').first();
-  if (await firstAccount.count()) {
-    await firstAccount.click();
-    await shot(`account-detail${suffix}`);
-  }
-
-  // Détail PEA (portefeuille boursier)
-  const peaLink = page.locator('a').filter({ hasText: 'PEA' }).first();
-  if (await peaLink.count()) {
-    await peaLink.click();
-    await shot(`account-pea${suffix}`);
-  }
-
-  // Détail assurance-vie
-  const avLink = page.locator('a').filter({ hasText: 'AV' }).first();
-  if (await avLink.count()) {
-    await avLink.click();
-    await shot(`account-av${suffix}`);
-  }
+  await shotAccount('Compte BNP', `account-detail${suffix}`);
+  await shotAccount('PEA BoursoBank', `account-pea${suffix}`);
+  await shotAccount('AV Linxea Spirit 2', `account-av${suffix}`);
 
   await page.goto(`${BASE}/reports`);
   await page.waitForTimeout(1000);
