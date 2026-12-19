@@ -125,9 +125,9 @@ function PortfolioPositionsList({
   const totalPnlEUR = fmtCurrency(totals.totalPnl);
 
   return (
-    <div className="bg-surface rounded-2xl border border-line-subtle shadow-sm overflow-hidden">
+    <div className="@container bg-surface rounded-2xl border border-line-subtle shadow-sm overflow-hidden">
       {/* Mobile : cards empilées */}
-      <div className="sm:hidden">
+      <div className="@3xl:hidden">
         {positions.map((pos) => (
           <PositionRowMobile
             key={pos.ticker}
@@ -155,7 +155,7 @@ function PortfolioPositionsList({
       </div>
 
       {/* Desktop : tableau horizontal */}
-      <div className="hidden sm:block overflow-x-auto">
+      <div className="hidden @3xl:block overflow-x-auto">
         <div className="min-w-[560px]">
           {positions.map((pos) => (
             <PositionRow
