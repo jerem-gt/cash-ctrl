@@ -107,6 +107,7 @@ describe('BrokerSummaryPage', () => {
     await user.type(screen.getByLabelText('Variable annuel'), '6000');
     const row = within(doc.getByRole('row', { name: /^Variable/ }));
     expect(row.getByText(fmtCurrency(500))).toBeInTheDocument();
+    expect(row.getByText(`${fmtCurrency(6000)} par an, soit par mois`)).toBeInTheDocument();
     expect(doc.getAllByText(fmtCurrency(3000)).length).toBeGreaterThan(0);
   });
 

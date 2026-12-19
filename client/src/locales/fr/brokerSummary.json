@@ -70,7 +70,7 @@
     "salary_variable": "Variable",
     "salary_tax": "Salaires déclarés",
     "source_payslip": "bulletin de paie",
-    "source_variable": "montant annuel ÷ 12",
+    "source_variable": "{{amount}} par an, soit par mois",
     "source_tax": "avis d'imposition {{year}}",
     "source_tax_no_year": "avis d'imposition",
     "source_cashed_one": "encaissé, moyenne sur {{count}} mois",

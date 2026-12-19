@@ -174,7 +174,8 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
 
   const sourceLabel = (row: IncomeRow): string => {
     if (row.source.type === 'payslip') return t('doc.source_payslip');
-    if (row.source.type === 'variable') return t('doc.source_variable');
+    if (row.source.type === 'variable')
+      return t('doc.source_variable', { amount: fmtCurrency(row.source.annual) });
     if (row.source.type === 'tax') {
       return taxYear === ''
         ? t('doc.source_tax_no_year')

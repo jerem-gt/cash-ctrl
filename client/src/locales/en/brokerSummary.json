@@ -70,7 +70,7 @@
     "salary_variable": "Variable pay",
     "salary_tax": "Declared salaries",
     "source_payslip": "payslip",
-    "source_variable": "annual amount ÷ 12",
+    "source_variable": "{{amount}} a year, i.e. per month",
     "source_tax": "tax notice {{year}}",
     "source_tax_no_year": "tax notice",
     "source_cashed_one": "received, average over {{count}} month",

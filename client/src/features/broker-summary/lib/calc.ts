@@ -44,7 +44,7 @@ export function monthlyAverage(total: number, months: number): number {
 
 export type IncomeSource =
   | { type: 'payslip' }
-  | { type: 'variable' }
+  | { type: 'variable'; annual: number }
   | { type: 'tax'; year: string }
   | { type: 'cashed'; months: number };
 
@@ -149,7 +149,7 @@ function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[]
         line: null,
         isSalary: true,
         monthly: variable / 12,
-        source: { type: 'variable' },
+        source: { type: 'variable', annual: variable },
       });
     }
   } else if (tax !== null) {
