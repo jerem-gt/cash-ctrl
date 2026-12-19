@@ -13,6 +13,7 @@ import {
 } from '@/components/ui';
 import { BankSelect } from '@/features/accounts/components/BankSelect';
 import { useCreateAccount } from '@/hooks/useAccounts';
+import { defaultAccountTypeId } from '@/lib/account';
 
 export type AccountFormState = {
   name: string;
@@ -58,7 +59,8 @@ export function AccountModal(props: Readonly<Props>) {
     return { name: '', bank_id: '', account_type_id: '', initial_balance: '', opening_date: '' };
   });
 
-  const effectiveAccountTypeId = form.account_type_id || String(accountTypes[0]?.id ?? '');
+  const effectiveAccountTypeId =
+    form.account_type_id || String(defaultAccountTypeId(accountTypes) ?? '');
   const createAccount = useCreateAccount();
   const [errors, setErrors] = useState<Set<string>>(() => new Set());
 

@@ -10,6 +10,7 @@ import { useCategories } from '@/hooks/useCategories.ts';
 import { useCategorizationRules } from '@/hooks/useCategorizationRules';
 import { useLogoMap } from '@/hooks/useLogoMap.ts';
 import { usePaymentMethods } from '@/hooks/usePaymentMethods.ts';
+import { defaultAccountTypeId } from '@/lib/account';
 import { buildLedgerFromCsv, type CsvMapping } from '@/lib/csv-import.helpers';
 import { type CsvParseResult, detectDecimalSeparator, parseCsvRaw } from '@/lib/csv-parser.ts';
 import {
@@ -118,7 +119,7 @@ export default function ImportManager() {
       name: name || t('import.new_account_default'),
       bank_id: banks[0]?.id ?? null,
       bank_name: banks[0]?.name ?? null,
-      account_type_id: accountTypes[0]?.id ?? null,
+      account_type_id: defaultAccountTypeId(accountTypes),
       initial_balance: initialBalance,
       opening_date: null,
     }),
@@ -199,7 +200,7 @@ export default function ImportManager() {
             name: accName,
             bank_id: bankId,
             bank_name: bankName,
-            account_type_id: accountTypes[0]?.id ?? null,
+            account_type_id: defaultAccountTypeId(accountTypes),
             initial_balance: details?.initial ?? 0,
             opening_date: null,
           });

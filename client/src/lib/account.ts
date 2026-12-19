@@ -1,9 +1,14 @@
-import type { Account, Bank } from '@cashctrl/types';
+import type { Account, AccountType, Bank } from '@cashctrl/types';
 import { type TFunction } from 'i18next';
 
 import { parseLocalDate } from '@/lib/dateUtils';
 
 type TAccounts = TFunction<'accounts'>;
+
+/** Type proposé par défaut : le plus ancien (« Courant »), quel que soit l'ordre d'affichage. */
+export function defaultAccountTypeId(types: Pick<AccountType, 'id'>[]): number | null {
+  return types.length === 0 ? null : Math.min(...types.map((at) => at.id));
+}
 
 /**
  * Index { nom de banque → sort_order }, prêt à passer à groupAccountsByBank.

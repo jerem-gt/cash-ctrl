@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, Card, DecimalInput, Select } from '@/components/ui';
 import { AccountSelect } from '@/features/accounts/components/AccountSelect';
+import { defaultAccountTypeId } from '@/lib/account';
 import type { AccountChoice } from '@/lib/import.helpers';
 
 import { type ParsedFile, ParsedFileStats } from './Shared';
@@ -43,7 +44,7 @@ function AccountMappingRow({
         name: qifName || t('import.new_account_default'),
         bank_id: banks[0]?.id ?? null,
         bank_name: banks[0]?.name ?? null,
-        account_type_id: accountTypes[0]?.id ?? null,
+        account_type_id: defaultAccountTypeId(accountTypes),
         initial_balance: choice?.action === 'create' ? choice.initial_balance : 0,
         opening_date: null,
       });

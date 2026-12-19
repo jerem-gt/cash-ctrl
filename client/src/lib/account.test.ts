@@ -6,6 +6,7 @@ import i18n from '@/i18n';
 import {
   accountSeniority,
   bankSortOrderMap,
+  defaultAccountTypeId,
   favoriteAccounts,
   groupAccountsByBank,
 } from './account';
@@ -153,5 +154,12 @@ describe('favoriteAccounts', () => {
 
   it('retourne un tableau vide sans favori', () => {
     expect(favoriteAccounts([makeAccount(1, 'A', 'BNP')])).toEqual([]);
+  });
+});
+
+describe('defaultAccountTypeId', () => {
+  it("propose le type le plus ancien, quel que soit l'ordre", () => {
+    expect(defaultAccountTypeId([{ id: 6 }, { id: 1 }, { id: 2 }])).toBe(1);
+    expect(defaultAccountTypeId([])).toBeNull();
   });
 });

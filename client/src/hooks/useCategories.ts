@@ -2,11 +2,9 @@ import type { Category } from '@cashctrl/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { categoriesApi } from '@/api/client';
+import { byName } from '@/lib/byName';
 import { invalidateCategories } from '@/lib/invalidate';
 import { queryKeys } from '@/lib/queryKeys';
-
-const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 const sortCategories = (cats: Category[]) =>
   [...cats].sort(byName).map((c) => ({ ...c, subcategories: [...c.subcategories].sort(byName) }));

@@ -1,11 +1,19 @@
+import type { AccountType } from '@cashctrl/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type AccountTypePayload, accountTypesApi } from '@/api/client';
 import { fireAndForget } from '@/lib/async';
+import { byName } from '@/lib/byName';
 import { queryKeys } from '@/lib/queryKeys';
 
+const sortAccountTypes = (types: AccountType[]) => [...types].sort(byName);
+
 export function useAccountTypes() {
-  return useQuery({ queryKey: queryKeys.accountTypes(), queryFn: accountTypesApi.list });
+  return useQuery({
+    queryKey: queryKeys.accountTypes(),
+    queryFn: accountTypesApi.list,
+    select: sortAccountTypes,
+  });
 }
 
 export function useCreateAccountType() {

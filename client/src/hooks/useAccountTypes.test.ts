@@ -1,7 +1,10 @@
 import { renderHook, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import { ACCOUNT_TYPES } from '@/tests/fixtures';
 import { createHookWrapper } from '@/tests/helpers/hookWrapper';
+import { server } from '@/tests/msw/server';
 
 import {
   useAccountTypes,
@@ -16,7 +19,25 @@ describe('useAccountTypes', () => {
     const { result } = renderHook(() => useAccountTypes(), { wrapper: Wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toHaveLength(3);
-    expect(result.current.data![0].name).toBe('Courant');
+  });
+
+  it('trie les types par nom, accents compris', async () => {
+    const [base] = ACCOUNT_TYPES;
+    const names = ['Prêt', 'Épargne', 'Courant', 'autre'];
+    server.use(
+      http.get('/api/account-types', () =>
+        HttpResponse.json(names.map((name, i) => ({ ...base, id: i + 1, name }))),
+      ),
+    );
+    const { Wrapper } = createHookWrapper();
+    const { result } = renderHook(() => useAccountTypes(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.map((at) => at.name)).toEqual([
+      'autre',
+      'Courant',
+      'Épargne',
+      'Prêt',
+    ]);
   });
 });
 
