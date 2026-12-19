@@ -19,5 +19,8 @@
   "no_type": "No type",
   "group_bank": "Bank",
   "group_type": "Type",
-  "favorites_section": "Favorites"
+  "more_accounts_one": "+ {{count}} account",
+  "more_accounts_other": "+ {{count}} accounts",
+  "more_others_one": "+ {{count}} other",
+  "more_others_other": "+ {{count}} others"
 }
