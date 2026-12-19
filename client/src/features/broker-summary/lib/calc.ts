@@ -44,7 +44,7 @@ export function monthlyAverage(total: number, months: number): number {
 
 export type IncomeSource =
   | { type: 'payslip' }
-  | { type: 'variable'; annual: number }
+  | { type: 'variable'; annualGross: number }
   | { type: 'tax'; year: string }
   | { type: 'cashed'; months: number };
 
@@ -114,6 +114,9 @@ function taxMonthly(s: BrokerSettings): number | null {
   return salaries === null ? null : salaries / 12;
 }
 
+/** Part nette avant impôt estimée d'une prime brute, après cotisations salariales. */
+export const VARIABLE_NET_RATE = 0.8;
+
 /** Saisie qui remplace le salaire encaissé : le bulletin prime sur l'avis d'imposition. */
 export function enteredSalarySource(s: BrokerSettings): 'payslip' | 'tax' | null {
   if (payslipMonthly(s) !== null) return 'payslip';
@@ -142,14 +145,14 @@ function buildIncomeRows(summary: BrokerSummary, s: BrokerSettings): IncomeRow[]
       source: { type: 'payslip' },
     });
     // L'avis d'imposition comprend déjà le variable : il ne s'ajoute qu'au bulletin.
-    const variable = parseAmount(s.payslipVariable);
+    const variable = parseAmount(s.payslipVariableGross);
     if (variable !== null) {
       rows.push({
         id: 'salary-variable',
         line: null,
         isSalary: true,
-        monthly: variable / 12,
-        source: { type: 'variable', annual: variable },
+        monthly: (variable * VARIABLE_NET_RATE) / 12,
+        source: { type: 'variable', annualGross: variable },
       });
     }
   } else if (tax !== null) {

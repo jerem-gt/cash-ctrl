@@ -286,10 +286,10 @@ describe('groupPlainAccounts', () => {
 
 describe('variable annuel', () => {
   it("s'ajoute au bulletin, pas à l'avis d'imposition qui le comprend déjà", () => {
-    const payslip = compute({ payslipNet: '2500', payslipVariable: '6000' });
+    const payslip = compute({ payslipNet: '2500', payslipVariableGross: '7500' });
     expect(payslip.incomeRows.map((r) => r.monthly)).toEqual([2500, 500]);
     expect(payslip.incomeTotal).toBe(3000);
-    expect(compute({ taxSalaries: '30000', payslipVariable: '6000' }).incomeTotal).toBe(2500);
+    expect(compute({ taxSalaries: '30000', payslipVariableGross: '7500' }).incomeTotal).toBe(2500);
   });
 });
 

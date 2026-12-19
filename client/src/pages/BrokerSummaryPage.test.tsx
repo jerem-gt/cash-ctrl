@@ -104,10 +104,12 @@ describe('BrokerSummaryPage', () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
     await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
-    await user.type(screen.getByLabelText('Variable annuel'), '6000');
+    await user.type(screen.getByLabelText('Variable annuel brut'), '7500');
     const row = within(doc.getByRole('row', { name: /^Variable/ }));
     expect(row.getByText(fmtCurrency(500))).toBeInTheDocument();
-    expect(row.getByText(`${fmtCurrency(6000)} par an, soit par mois`)).toBeInTheDocument();
+    expect(
+      row.getByText(`${fmtCurrency(7500)} brut par an, net estimé à 80 %`),
+    ).toBeInTheDocument();
     expect(doc.getAllByText(fmtCurrency(3000)).length).toBeGreaterThan(0);
   });
 

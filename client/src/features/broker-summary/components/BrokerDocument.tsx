@@ -11,6 +11,7 @@ import {
   lineName,
   parseAmount,
   type SavingsRow,
+  VARIABLE_NET_RATE,
 } from '../lib/calc';
 import type { BrokerSettings } from '../lib/settings';
 import { PAPER, PaperHeader } from './Paper';
@@ -175,7 +176,10 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
   const sourceLabel = (row: IncomeRow): string => {
     if (row.source.type === 'payslip') return t('doc.source_payslip');
     if (row.source.type === 'variable')
-      return t('doc.source_variable', { amount: fmtCurrency(row.source.annual) });
+      return t('doc.source_variable', {
+        amount: fmtCurrency(row.source.annualGross),
+        rate: fmtPercent(VARIABLE_NET_RATE),
+      });
     if (row.source.type === 'tax') {
       return taxYear === ''
         ? t('doc.source_tax_no_year')

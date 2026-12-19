@@ -205,8 +205,8 @@ export function BrokerSettingsPanel({
             <DecimalInput
               id={`${baseId}-variable`}
               aria-describedby={`${baseId}-variable-hint`}
-              value={settings.payslipVariable}
-              onChange={(e) => update({ payslipVariable: e.target.value })}
+              value={settings.payslipVariableGross}
+              onChange={(e) => update({ payslipVariableGross: e.target.value })}
             />
           </FormGroup>
         </div>

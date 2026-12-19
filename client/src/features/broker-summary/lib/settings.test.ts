@@ -30,7 +30,7 @@ describe('loadSettings', () => {
       incomeLines: [2, 7],
       salaryLines: [2],
       payslipNet: '2500.50',
-      payslipVariable: '6000',
+      payslipVariableGross: '6000',
       taxRfr: '31000',
       loanInsurance: { '20': '18.4' },
       notes: 'Achat résidence principale',

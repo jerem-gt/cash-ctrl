@@ -19,8 +19,8 @@ export interface BrokerSettings {
   /** Montants conservés en texte, tels que saisis. */
   payslipNet: string;
   payslipMonths: string;
-  /** Primes et part variable sur un an, en plus du net mensuel. */
-  payslipVariable: string;
+  /** Primes et part variable brutes sur un an, en plus du net mensuel. */
+  payslipVariableGross: string;
   taxYear: string;
   taxSalaries: string;
   taxRfr: string;
@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS: BrokerSettings = {
   endingLines: [],
   payslipNet: '',
   payslipMonths: '12',
-  payslipVariable: '',
+  payslipVariableGross: '',
   taxYear: '',
   taxSalaries: '',
   taxRfr: '',
@@ -105,7 +105,7 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
     endingLines: intList(raw.endingLines),
     payslipNet: amountStr(raw.payslipNet, d.payslipNet),
     payslipMonths: amountStr(raw.payslipMonths, d.payslipMonths),
-    payslipVariable: amountStr(raw.payslipVariable, d.payslipVariable),
+    payslipVariableGross: amountStr(raw.payslipVariableGross, d.payslipVariableGross),
     taxYear: typeof raw.taxYear === 'string' && isYearInput(raw.taxYear) ? raw.taxYear : d.taxYear,
     taxSalaries: amountStr(raw.taxSalaries, d.taxSalaries),
     taxRfr: amountStr(raw.taxRfr, d.taxRfr),
