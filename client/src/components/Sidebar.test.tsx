@@ -17,6 +17,8 @@ import { server } from '@/tests/msw/server';
 
 import { Sidebar } from './Sidebar';
 
+const normalize = (s: string) => s.replaceAll(/\s/g, ' ');
+
 function stubMatchMedia(matches: boolean) {
   vi.stubGlobal(
     'matchMedia',
@@ -155,8 +157,6 @@ describe('Sidebar - Casse-budget', () => {
     act(() => stopBudgetBreaker());
   });
 
-  const normalize = (s: string) => s.replaceAll(/\s/g, ' ');
-
   function patrimonyText() {
     return screen.getByText('Patrimoine Net').parentElement!.textContent ?? '';
   }
@@ -211,6 +211,8 @@ describe('Sidebar - favoris', () => {
     account(4, 'Alpha', null),
     account(5, 'Beta', null),
     account(6, 'Gamma', 2),
+    account(7, 'Beta', null),
+    account(8, 'Delta', null),
   ];
 
   function renderAccounts(accounts: typeof WITH_FAVORITES, route = '/') {
@@ -240,9 +242,9 @@ describe('Sidebar - favoris', () => {
   it("n'affiche que les favoris de chaque groupe, dans leur ordre", async () => {
     renderAccounts(WITH_FAVORITES);
     await screen.findByText('Compte 3');
-    expect(accountHrefs()).toEqual(['/accounts/3', '/accounts/2', '/accounts/6']);
+    expect(accountHrefs()).toEqual(['/accounts/3', '/accounts/2', '/accounts/6', '/accounts/8']);
     expect(screen.getByRole('button', { name: '+ 2 autres (Alpha)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '+ 1 compte (Beta)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ 2 comptes (Beta)' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Gamma/ })).not.toBeInTheDocument();
   });
 
@@ -256,22 +258,29 @@ describe('Sidebar - favoris', () => {
       '/accounts/1',
       '/accounts/4',
       '/accounts/6',
+      '/accounts/8',
     ]);
     await user.click(screen.getByRole('button', { name: 'Réduire (Alpha)' }));
     expect(screen.queryByText('Compte 1')).not.toBeInTheDocument();
   });
 
   it('garde visible le compte affiché même non favori', async () => {
-    renderAccounts(WITH_FAVORITES, '/accounts/4');
+    renderAccounts([...WITH_FAVORITES, account(9, 'Alpha', null)], '/accounts/4');
     expect(await screen.findByText('Compte 4')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '+ 1 autre (Alpha)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ 2 autres (Alpha)' })).toBeInTheDocument();
+  });
+
+  it('affiche directement un compte seul à être masqué', async () => {
+    renderAccounts(WITH_FAVORITES, '/accounts/4');
+    expect(await screen.findByText('Compte 1')).toBeInTheDocument();
+    expect(screen.getByText('Compte 8')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Alpha|Delta/ })).not.toBeInTheDocument();
   });
 
   it('garde le total complet du groupe', async () => {
     renderAccounts(WITH_FAVORITES);
     const header = (await screen.findByText('Alpha')).parentElement!;
     const total = WITH_FAVORITES.slice(0, 4).reduce((s, a) => s + accountDisplayBalance(a), 0);
-    const normalize = (s: string) => s.replaceAll(/\s/g, ' ');
     expect(normalize(header.textContent)).toContain(normalize(fmt(total)));
   });
 });

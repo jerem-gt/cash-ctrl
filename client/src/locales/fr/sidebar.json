@@ -19,8 +19,6 @@
   "no_type": "Sans type",
   "group_bank": "Banque",
   "group_type": "Type",
-  "more_accounts_one": "+ {{count}} compte",
-  "more_accounts_other": "+ {{count}} comptes",
-  "more_others_one": "+ {{count}} autre",
-  "more_others_other": "+ {{count}} autres"
+  "more_accounts": "+ {{count}} comptes",
+  "more_others": "+ {{count}} autres"
 }

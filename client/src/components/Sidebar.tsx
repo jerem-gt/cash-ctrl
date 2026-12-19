@@ -1,22 +1,11 @@
 import type { Account } from '@cashctrl/types';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  BarChart2,
-  Calendar,
-  ChevronDown,
-  ChevronRight,
-  LayoutGrid,
-  Power,
-  Search,
-  Settings,
-  Star,
-  Users,
-  X,
-} from 'lucide-react';
+import { BarChart2, Calendar, LayoutGrid, Power, Search, Settings, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation, useMatch } from 'react-router';
 
+import { SidebarAccountGroup } from '@/components/SidebarAccountGroup';
 import { Tabs } from '@/components/ui';
 import { nextEscapeOrder, pushEscape } from '@/components/ui/escapeStack';
 import { getFocusReturnTarget } from '@/components/ui/focusTracker';
@@ -28,12 +17,11 @@ import { setGroupBy, useAccountsGroupBy } from '@/hooks/useAccountsGroupBy';
 import { useAppVersion } from '@/hooks/useAppVersion.ts';
 import { useLogout } from '@/hooks/useAuth';
 import { useBanks } from '@/hooks/useBanks';
-import { useLogoMap } from '@/hooks/useLogoMap';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { accountDisplayBalance, favoriteAccounts } from '@/lib/account';
+import { accountDisplayBalance, isFavorite } from '@/lib/account';
 import { fmt } from '@/lib/format';
 import { isMacPlatform } from '@/lib/platform';
-import { prefetchAccountDetail, prefetchForRoute } from '@/lib/prefetch';
+import { prefetchForRoute } from '@/lib/prefetch';
 
 const NAV_BOTTOM_ITEMS = [
   { to: '/transactions', key: 'all_transactions' as const, icon: LayoutGrid, end: true },
@@ -59,12 +47,6 @@ interface Props {
   onOpenSearch: () => void;
 }
 
-function toggled(set: Set<string>, label: string): Set<string> {
-  const next = new Set(set);
-  if (!next.delete(label)) next.add(label);
-  return next;
-}
-
 export function Sidebar({
   username,
   isAdmin = false,
@@ -80,8 +62,7 @@ export function Sidebar({
   const { data: banks = [] } = useBanks();
   const { isDev } = useAppVersion();
 
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const groupBy = useAccountsGroupBy();
 
@@ -118,7 +99,6 @@ export function Sidebar({
   const accountMatch = useMatch({ path: '/accounts/:id', end: true });
   const accountsActive = accountMatch !== null;
   const activeAccountId = accountMatch?.params.id;
-  const logoMap = useLogoMap();
   const bankSortOrder = useMemo(
     () => Object.fromEntries(banks.map((b) => [b.name, b.sort_order])),
     [banks],
@@ -144,85 +124,10 @@ export function Sidebar({
       .map(([key, accs]) => ({
         label: key === '' ? t(emptyKey) : key,
         accounts: accs,
-        favorites: favoriteAccounts(accs),
         balance: accs.reduce((sum, a) => sum + accountDisplayBalance(a), 0),
       }));
   }, [accounts, groupBy, bankSortOrder, t]);
-  const hasFavorites = groups.some((g) => g.favorites.length > 0);
-
-  const renderAccountLink = (acc: Account) => {
-    const isFavorite = acc.favorite_order !== null;
-    const idleClass = isFavorite
-      ? 'text-white/70 hover:text-white/90 hover:bg-white/4'
-      : 'text-white/40 hover:text-white/70 hover:bg-white/4';
-    const logo = acc.bank ? (logoMap[acc.bank] ?? null) : null;
-    return (
-      <NavLink
-        key={acc.id}
-        to={`/accounts/${acc.id}`}
-        onMouseEnter={() => prefetchAccountDetail(qc, acc.id)}
-        className={({ isActive }: { isActive: boolean }) =>
-          `flex items-center justify-between pl-6 pr-3 py-1.5 gap-2 text-xs transition-all duration-100 ${
-            isActive ? 'bg-white/8 text-white/90' : idleClass
-          }`
-        }
-      >
-        <span className="flex items-center gap-1.5 min-w-0">
-          {logo ? (
-            <img
-              src={logo}
-              alt=""
-              className="w-4 h-4 object-contain rounded shrink-0 opacity-60"
-              onError={(e) => (e.currentTarget.style.display = 'none')}
-            />
-          ) : (
-            acc.bank && <span className="w-4 h-4 rounded bg-white/10 shrink-0 inline-block" />
-          )}
-          <span className="truncate">{acc.name}</span>
-          {isFavorite && <Star className="h-3 w-3 shrink-0 fill-current opacity-60" />}
-        </span>
-        <span
-          className={`tabular-nums shrink-0 ${accountDisplayBalance(acc) < 0 ? 'text-red-400/70' : ''}`}
-        >
-          {fmt(accountDisplayBalance(acc))}
-        </span>
-      </NavLink>
-    );
-  };
-
-  const renderGroupAccounts = (group: (typeof groups)[number]) => {
-    if (!hasFavorites) {
-      return <>{!collapsedGroups.has(group.label) && group.accounts.map(renderAccountLink)}</>;
-    }
-    // Le compte affiché reste visible même quand il n'est pas favori.
-    const others = group.accounts.filter((a) => a.favorite_order === null);
-    const foldable = others.filter((a) => String(a.id) !== activeAccountId);
-    const isExpanded = expandedGroups.has(group.label);
-    const visible = [
-      ...group.favorites,
-      ...(isExpanded ? others : others.filter((a) => !foldable.includes(a))),
-    ];
-    const moreLabel =
-      visible.length === 0
-        ? t('more_accounts', { count: foldable.length })
-        : t('more_others', { count: foldable.length });
-    return (
-      <>
-        {visible.map(renderAccountLink)}
-        {foldable.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpandedGroups((prev) => toggled(prev, group.label))}
-            aria-expanded={isExpanded}
-            className="w-full pl-6 pr-3 py-1.5 text-left text-xs text-white/40 hover:text-white/70 hover:bg-white/4 transition-colors"
-          >
-            {isExpanded ? t('collapse') : moreLabel}{' '}
-            <span className="sr-only">({group.label})</span>
-          </button>
-        )}
-      </>
-    );
-  };
+  const hasFavorites = groups.some((g) => g.accounts.some(isFavorite));
 
   const soldeTotal = useMemo(() => groups.reduce((sum, g) => sum + g.balance, 0), [groups]);
 
@@ -325,37 +230,16 @@ export function Sidebar({
               {accounts.length > 0 && (
                 <div className="flex-1 overflow-y-auto overflow-x-hidden pb-1">
                   {groups.map((group) => {
-                    const isCollapsed = collapsedGroups.has(group.label);
+                    const open = groupOpen[group.label] ?? !hasFavorites;
                     return (
-                      <div key={group.label}>
-                        <div className="flex items-center justify-between pl-6 pr-3 pt-2 pb-0.5 select-none">
-                          <span className="text-sm font-semibold text-white/50">{group.label}</span>
-                          <span className="flex items-center gap-1">
-                            <span
-                              className={`text-sm font-bold tabular-nums ${group.balance < 0 ? 'text-red-400/60' : 'text-white/45'}`}
-                            >
-                              {fmt(group.balance)}
-                            </span>
-                            {!hasFavorites && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCollapsedGroups((prev) => toggled(prev, group.label))
-                                }
-                                aria-label={isCollapsed ? t('expand') : t('collapse')}
-                                className="px-1.5 py-2.5 text-white/25 hover:text-white/60 transition-colors"
-                              >
-                                {isCollapsed ? (
-                                  <ChevronRight className="h-3.5 w-3.5" />
-                                ) : (
-                                  <ChevronDown className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                            )}
-                          </span>
-                        </div>
-                        {renderGroupAccounts(group)}
-                      </div>
+                      <SidebarAccountGroup
+                        key={group.label}
+                        {...group}
+                        favoritesFirst={hasFavorites}
+                        open={open}
+                        onToggle={() => setGroupOpen((prev) => ({ ...prev, [group.label]: !open }))}
+                        activeAccountId={activeAccountId}
+                      />
                     );
                   })}
                 </div>
