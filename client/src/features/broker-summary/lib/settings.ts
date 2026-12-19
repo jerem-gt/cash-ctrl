@@ -45,6 +45,8 @@ export const storageKey = (userId: number) => `cashctrl.brokerSummary.${userId}`
 
 const AMOUNT_RE = /^\d*(?:\.\d*)?$/;
 
+export const isYearInput = (v: string): boolean => /^\d{0,4}$/.test(v);
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -94,7 +96,7 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
     endingLines: intList(raw.endingLines),
     payslipNet: amountStr(raw.payslipNet, d.payslipNet),
     payslipMonths: amountStr(raw.payslipMonths, d.payslipMonths),
-    taxYear: amountStr(raw.taxYear, d.taxYear),
+    taxYear: typeof raw.taxYear === 'string' && isYearInput(raw.taxYear) ? raw.taxYear : d.taxYear,
     taxSalaries: amountStr(raw.taxSalaries, d.taxSalaries),
     taxRfr: amountStr(raw.taxRfr, d.taxRfr),
     loanInsurance: amountMap(raw.loanInsurance),

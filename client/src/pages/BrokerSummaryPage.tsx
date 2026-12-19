@@ -21,11 +21,15 @@ function BrokerSummaryContent({
   const { t } = useTranslation('brokerSummary');
   const { settings, update, reset } = useBrokerSettings(userId);
   const [confirmClear, setConfirmClear] = useState(false);
-  const { data: summary, isLoading, isError } = useBrokerSummary();
-  const { data: accounts = [] } = useAccounts();
+  const summaryQuery = useBrokerSummary();
+  const accountsQuery = useAccounts();
+  const summary = summaryQuery.data;
+  const accounts = accountsQuery.data;
+  const isLoading = summaryQuery.isLoading || accountsQuery.isLoading;
+  const isError = summaryQuery.isError || accountsQuery.isError;
 
   const computation = useMemo(
-    () => (summary ? computeBrokerSummary(summary, settings, accounts) : null),
+    () => (summary && accounts ? computeBrokerSummary(summary, settings, accounts) : null),
     [summary, settings, accounts],
   );
   const name = settings.name.trim() === '' ? username : settings.name.trim();
@@ -95,7 +99,7 @@ function BrokerSummaryContent({
         </div>
       )}
 
-      {isLoading && (
+      {isLoading && !isError && (
         <div className="space-y-5 animate-pulse print:hidden">
           <Card>
             <Skeleton className="h-3 w-40 mb-4" />
@@ -104,7 +108,7 @@ function BrokerSummaryContent({
         </div>
       )}
 
-      {summary && computation && (
+      {summary && accounts && computation && (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:items-start print:block">
           <BrokerSettingsPanel
             settings={settings}
@@ -112,6 +116,7 @@ function BrokerSummaryContent({
             summary={summary}
             accounts={accounts}
             doubleCountRisk={computation.doubleCountRisk}
+            loansWithoutSchedule={computation.loansWithoutSchedule}
           />
           <div className="space-y-5 print:space-y-0">
             <div className={isChecklistPrint ? 'print:hidden' : undefined}>

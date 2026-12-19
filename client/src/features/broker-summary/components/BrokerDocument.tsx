@@ -9,6 +9,7 @@ import {
   groupPlainAccounts,
   type IncomeRow,
   lineName,
+  parseAmount,
   type SavingsRow,
 } from '../lib/calc';
 import type { BrokerSettings } from '../lib/settings';
@@ -162,11 +163,8 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
   const { t } = useTranslation('brokerSummary');
   const uncategorized = t('settings.uncategorized');
   const taxYear = settings.taxYear.trim();
-  const rfr = Number.parseFloat(settings.taxRfr);
-  const showRfr = Number.isFinite(rfr) && rfr > 0;
+  const rfr = parseAmount(settings.taxRfr);
   const notes = settings.notes.trim();
-  const available = c.savings.filter((r) => r.kind === 'available');
-  const locked = c.savings.filter((r) => r.kind === 'locked');
 
   const incomeName = (row: IncomeRow): string => {
     if (row.line !== null) return lineName(row.line, uncategorized);
@@ -273,8 +271,12 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
               </table>
             </Scroll>
           )}
-          {showRfr && (
-            <p className="text-content-muted">{t('doc.rfr', { amount: fmtCurrency(rfr) })}</p>
+          {rfr !== null && (
+            <p className="text-content-muted">
+              {taxYear === ''
+                ? t('doc.rfr', { amount: fmtCurrency(rfr) })
+                : t('doc.rfr_year', { amount: fmtCurrency(rfr), year: taxYear })}
+            </p>
           )}
         </DocSection>
 
@@ -292,6 +294,9 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
                         {row.endsWithProject && (
                           <span className="text-content-muted"> ({t('doc.ends')})</span>
                         )}
+                      </td>
+                      <td className={`${TD} text-content-muted`}>
+                        {t('doc.source_average', { count: row.months })}
                       </td>
                       <td className={TDR}>{fmtCurrency(row.monthly)}</td>
                     </tr>
@@ -358,8 +363,12 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
             <Muted>{t('doc.savings_none')}</Muted>
           ) : (
             <div className="space-y-3">
-              <SavingsGroup title={t('doc.available')} rows={available} total={c.availableTotal} />
-              <SavingsGroup title={t('doc.locked')} rows={locked} total={c.lockedTotal} />
+              <SavingsGroup
+                title={t('doc.available')}
+                rows={c.available}
+                total={c.availableTotal}
+              />
+              <SavingsGroup title={t('doc.locked')} rows={c.locked} total={c.lockedTotal} />
             </div>
           )}
         </DocSection>

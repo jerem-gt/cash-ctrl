@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Card, DecimalInput, FormGroup, Input, Select } from '@/components/ui';
 
 import { savingsKindOf, selectableAccounts } from '../lib/calc';
-import type { BrokerSettings, SavingsKind } from '../lib/settings';
+import { type BrokerSettings, isYearInput, type SavingsKind } from '../lib/settings';
 import { LineSelector } from './LineSelector';
 
 interface Props {
@@ -15,6 +15,7 @@ interface Props {
   summary: BrokerSummary;
   accounts: Account[];
   doubleCountRisk: boolean;
+  loansWithoutSchedule: Account[];
 }
 
 function Section({
@@ -100,6 +101,7 @@ export function BrokerSettingsPanel({
   summary,
   accounts,
   doubleCountRisk,
+  loansWithoutSchedule,
 }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const baseId = useId();
@@ -107,6 +109,14 @@ export function BrokerSettingsPanel({
   return (
     <Card className="space-y-6 print:hidden">
       <h2 className="font-display text-lg tracking-tight">{t('settings.title')}</h2>
+
+      {loansWithoutSchedule.length > 0 && (
+        <Alert variant="warning">
+          {t('settings.loans_without_schedule', {
+            names: loansWithoutSchedule.map((a) => a.name).join(', '),
+          })}
+        </Alert>
+      )}
 
       <FormGroup label={t('settings.name')} htmlFor={`${baseId}-name`}>
         <Input
@@ -176,7 +186,7 @@ export function BrokerSettingsPanel({
               maxLength={4}
               value={settings.taxYear}
               onChange={(e) => {
-                if (/^\d{0,4}$/.test(e.target.value)) update({ taxYear: e.target.value });
+                if (isYearInput(e.target.value)) update({ taxYear: e.target.value });
               }}
             />
           </FormGroup>

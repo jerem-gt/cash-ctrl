@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   invalidateBalances,
-  invalidateBrokerSummary,
+  invalidateCategories,
   invalidateFrequentTransactions,
   invalidatePortfolio,
   invalidateTransactions,
 } from './invalidate';
 
-function keysInvalidatedBy(fn: (qc: QueryClient) => void) {
+function keysInvalidatedBy(fn: (qc: QueryClient) => unknown) {
   const qc = new QueryClient();
   const spy = vi.spyOn(qc, 'invalidateQueries');
   fn(qc);
@@ -37,8 +37,8 @@ describe('invalidate', () => {
     ]);
   });
 
-  it('invalidateBrokerSummary cible uniquement la synthèse courtier', () => {
-    expect(keysInvalidatedBy(invalidateBrokerSummary)).toEqual([['broker-summary']]);
+  it('invalidateCategories cible les catégories et la synthèse courtier', () => {
+    expect(keysInvalidatedBy(invalidateCategories)).toEqual([['broker-summary'], ['categories']]);
   });
 
   it('invalidateFrequentTransactions cible uniquement les suggestions', () => {

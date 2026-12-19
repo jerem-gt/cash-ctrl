@@ -268,6 +268,44 @@ describe('BrokerSummaryPage', () => {
     expect(doc.getByText(fmtCurrency(20))).toBeInTheDocument();
   });
 
+  it("n'affiche ni n'imprime rien si les comptes ne se chargent pas", async () => {
+    server.use(
+      http.get('/api/accounts', () =>
+        HttpResponse.json({ error: { code: 'common.internal', message: 'x' } }, { status: 500 }),
+      ),
+    );
+    renderWithProviders(<BrokerSummaryPage />);
+    expect(await screen.findByText('Impossible de charger la synthèse.')).toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Imprimer / PDF' })).toBeDisabled();
+  });
+
+  it('signale un compte-prêt sans échéancier, hors du document', async () => {
+    server.use(
+      http.get('/api/accounts', () =>
+        HttpResponse.json([
+          ...ACCOUNTS,
+          { ...ACCOUNTS[0], id: 99, name: 'Prêt travaux', envelope_type: 'loan' },
+        ]),
+      ),
+    );
+    const { doc } = await renderPage();
+    expect(screen.getByText(/Échéancier manquant : Prêt travaux/)).toBeInTheDocument();
+    expect(doc.queryByText(/Prêt travaux/)).not.toBeInTheDocument();
+  });
+
+  it('indique la source des charges et l’année du revenu fiscal de référence', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Loyer' }));
+    expect(doc.getByText('moyenne sur 12 mois')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Revenu fiscal de référence'), '31000');
+    expect(doc.getByText(/^Revenu fiscal de référence :/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Année des revenus'), '2025');
+    expect(doc.getByText(/^Revenu fiscal de référence \(revenus 2025\) :/)).toBeInTheDocument();
+  });
+
   it("affiche un message d'erreur quand le chargement échoue", async () => {
     server.use(
       http.get('/api/stats/broker-summary', () =>

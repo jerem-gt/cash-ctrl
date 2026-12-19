@@ -75,6 +75,31 @@ async function captureAll(suffix) {
   await selects[1].selectOption('2025');
   await shot(`reports${suffix}`);
 
+  // Synthèse courtier : réglages de démonstration posés dans le navigateur
+  await page.evaluate(async () => {
+    const get = async (url) => (await fetch(url)).json();
+    const [me, summary] = await Promise.all([
+      get('/api/auth/me'),
+      get('/api/stats/broker-summary'),
+    ]);
+    const income = summary.income[0]?.subcategory_id;
+    const rent = summary.expense.find((l) => l.subcategory === 'Loyer')?.subcategory_id;
+    const user = me.user ?? me;
+    localStorage.setItem(
+      `cashctrl.brokerSummary.${user.id}`,
+      JSON.stringify({
+        name: 'Alex Martin',
+        incomeLines: income ? [income] : [],
+        salaryLines: income ? [income] : [],
+        expenseLines: rent ? [rent] : [],
+        endingLines: rent ? [rent] : [],
+        payslipNet: '2800',
+      }),
+    );
+  });
+  await page.goto(`${BASE}/reports/summary`);
+  await shot(`broker-summary${suffix}`);
+
   await page.goto(`${BASE}/scheduled`);
   await shot(`scheduled${suffix}`);
 

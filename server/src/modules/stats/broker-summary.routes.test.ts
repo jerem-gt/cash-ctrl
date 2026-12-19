@@ -8,7 +8,7 @@ import { SEED } from '../../tests/helpers/testDb.js';
 import { computeWindow } from './broker-summary.repo.js';
 
 // Date du jour `day` du mois situé `offset` mois avant le mois courant.
-function monthDate(offset: number, day = 10): string {
+function monthDate(offset: number, day = 1): string {
   const now = new Date();
   return dateStr(new Date(now.getFullYear(), now.getMonth() - offset, day));
 }
@@ -123,11 +123,11 @@ describe('GET /api/stats/broker-summary', () => {
     ]);
   });
 
-  it('réduit la fenêtre à un historique court', async () => {
+  it('réduit la fenêtre à un historique court, sans le premier mois entamé', async () => {
     insertTx({
       type: 'income',
       amount: 1000,
-      date: monthDate(3, 5),
+      date: monthDate(4, 20),
       subcategoryId: SEED.SUBCAT_SALAIRE,
     });
     insertTx({
@@ -140,7 +140,7 @@ describe('GET /api/stats/broker-summary', () => {
     const body = await get();
     expect(body.months).toBe(3);
     expect(body.from).toBe(monthDate(3, 1));
-    expect(body.income[0].total).toBe(2000);
+    expect(body.income[0].total).toBe(1000);
   });
 
   it('exclut le mois en cours et les transactions plus anciennes que la fenêtre', async () => {
@@ -385,7 +385,16 @@ describe('computeWindow', () => {
   });
 
   it("gère le passage d'année avec un historique court", () => {
-    const w = computeWindow(new Date(2026, 1, 5), '2025-11-20');
+    const w = computeWindow(new Date(2026, 1, 5), '2025-11-01');
     expect(w).toEqual({ from: '2025-11-01', to: '2026-01-31', months: 3 });
+  });
+
+  it('ignore un premier mois entamé après le 1er', () => {
+    const w = computeWindow(new Date(2026, 1, 5), '2025-11-20');
+    expect(w).toEqual({ from: '2025-12-01', to: '2026-01-31', months: 2 });
+  });
+
+  it('ne compte aucun mois si le seul mois passé est incomplet', () => {
+    expect(computeWindow(new Date(2026, 1, 5), '2026-01-20').months).toBe(0);
   });
 });

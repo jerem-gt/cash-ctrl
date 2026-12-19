@@ -201,6 +201,29 @@ describe('épargne et patrimoine', () => {
   });
 });
 
+describe('prêts sans échéancier', () => {
+  const loanAccount = (patch: Partial<Account>): Account => ({
+    ...ACCOUNTS[0],
+    id: 99,
+    envelope_type: 'loan',
+    capital_restant_du: null,
+    ...patch,
+  });
+  const missing = (patch: Partial<Account>) =>
+    compute({}, BROKER_SUMMARY, [loanAccount(patch)]).loansWithoutSchedule.map((a) => a.id);
+
+  it('signale un compte-prêt sans prêt rattaché ou encore dû sans échéance', () => {
+    expect(missing({})).toEqual([99]);
+    expect(missing({ capital_restant_du: 1200 })).toEqual([99]);
+  });
+
+  it('ignore un prêt connu, remboursé ou clôturé', () => {
+    expect(missing({ id: BROKER_SUMMARY.loans[0].account_id })).toEqual([]);
+    expect(missing({ capital_restant_du: 0 })).toEqual([]);
+    expect(missing({ closed_at: '2025-01-01' })).toEqual([]);
+  });
+});
+
 describe('historique vide', () => {
   it('ne produit aucune moyenne quand months vaut 0', () => {
     const empty: BrokerSummary = {

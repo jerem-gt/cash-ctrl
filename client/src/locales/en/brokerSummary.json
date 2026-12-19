@@ -50,6 +50,7 @@
     "notes": "Free text",
     "notes_placeholder": "Your situation, the project, the planned down payment…",
     "double_count": "Warning: a payslip or a tax notice is entered, some income is included and none is marked “Salary”. Your salary may be counted twice.",
+    "loans_without_schedule": "Missing repayment schedule: {{names}}. This loan does not appear in the document and is not counted in the debt ratio or the net worth.",
     "uncategorized": "Uncategorised"
   },
   "doc": {
@@ -64,8 +65,11 @@
     "source_tax_no_year": "tax notice",
     "source_cashed_one": "received, average over {{count}} month",
     "source_cashed_other": "received, average over {{count}} months",
+    "source_average_one": "average over {{count}} month",
+    "source_average_other": "average over {{count}} months",
     "income_total": "Total income",
     "rfr": "Reference tax income: {{amount}}",
+    "rfr_year": "Reference tax income ({{year}} income): {{amount}}",
     "expense_title": "Monthly fixed expenses",
     "expense_none": "No expense included.",
     "ends": "ends with the project",

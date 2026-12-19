@@ -28,9 +28,10 @@ export function invalidateTransactions(qc: QueryClient) {
   ]);
 }
 
-// Les libellés de catégories et sous-catégories figurent dans la synthèse courtier.
-export function invalidateBrokerSummary(qc: QueryClient) {
+// La synthèse courtier affiche les libellés ; seule la liste des catégories est attendue par l'appelant.
+export function invalidateCategories(qc: QueryClient): Promise<void> {
   invalidateAll(qc, [queryKeys.brokerSummary()]);
+  return qc.invalidateQueries({ queryKey: queryKeys.categories() });
 }
 
 export function invalidateFrequentTransactions(qc: QueryClient) {

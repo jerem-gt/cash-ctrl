@@ -48,15 +48,15 @@ export interface BrokerWindow {
   months: number;
 }
 
-/** 12 derniers mois civils complets, raccourcis au mois de la première transaction. */
+/** 12 derniers mois civils complets ; un premier mois d'historique entamé après le 1er ne compte pas. */
 export function computeWindow(today: Date, firstTxDate: string | null): BrokerWindow {
   const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
   const lastDay = new Date(today.getFullYear(), today.getMonth(), 0);
   const empty = { from: dateStr(currentMonthStart), to: dateStr(lastDay), months: 0 };
   if (firstTxDate === null) return empty;
 
-  const [fy, fm] = firstTxDate.split('-').map(Number);
-  const firstIndex = fy * 12 + (fm - 1);
+  const [fy, fm, fd] = firstTxDate.split('-').map(Number);
+  const firstIndex = fy * 12 + (fm - 1) + (fd > 1 ? 1 : 0);
   const currentIndex = today.getFullYear() * 12 + today.getMonth();
   const startIndex = Math.max(firstIndex, currentIndex - MAX_MONTHS);
   const months = currentIndex - startIndex;

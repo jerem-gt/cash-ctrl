@@ -84,6 +84,14 @@ describe('sanitizeSettings', () => {
   });
 });
 
+describe('année des revenus', () => {
+  it("n'accepte que des chiffres, quatre au plus", () => {
+    expect(sanitizeSettings({ taxYear: '2025' }).taxYear).toBe('2025');
+    expect(sanitizeSettings({ taxYear: '20.5' }).taxYear).toBe('');
+    expect(sanitizeSettings({ taxYear: '20255' }).taxYear).toBe('');
+  });
+});
+
 describe('clearSettings', () => {
   it("supprime uniquement les réglages de l'utilisateur", () => {
     saveSettings(1, { ...DEFAULT_SETTINGS, name: 'Un' });

@@ -22,6 +22,10 @@ Application de gestion de finances personnelles — multi-comptes, transactions 
 | ------------------------------------------- | -------------------------------------------------------- |
 | ![Rapports](./docs/screenshots/reports.png) | ![Compte courant](./docs/screenshots/account-detail.png) |
 
+| Synthèse pour un courtier                          |
+| -------------------------------------------------- |
+| ![Synthèse](./docs/screenshots/broker-summary.png) |
+
 ### 🌗 Thème clair / sombre
 
 L'interface suit la préférence système et se bascule manuellement (Clair / Sombre / Système) depuis les Réglages.

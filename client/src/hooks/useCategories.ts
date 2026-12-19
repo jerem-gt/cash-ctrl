@@ -2,7 +2,7 @@ import type { Category } from '@cashctrl/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { categoriesApi } from '@/api/client';
-import { invalidateBrokerSummary } from '@/lib/invalidate';
+import { invalidateCategories } from '@/lib/invalidate';
 import { queryKeys } from '@/lib/queryKeys';
 
 const byName = (a: { name: string }, b: { name: string }) =>
@@ -23,10 +23,7 @@ export function useCreateCategory() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: categoriesApi.create,
-    onSuccess: () => {
-      invalidateBrokerSummary(qc);
-      return qc.invalidateQueries({ queryKey: queryKeys.categories() });
-    },
+    onSuccess: () => invalidateCategories(qc),
   });
 }
 
@@ -35,10 +32,7 @@ export function useUpdateCategory() {
   return useMutation({
     mutationFn: ({ id, ...payload }: { id: number; name: string; icon: string }) =>
       categoriesApi.update(id, payload),
-    onSuccess: () => {
-      invalidateBrokerSummary(qc);
-      return qc.invalidateQueries({ queryKey: queryKeys.categories() });
-    },
+    onSuccess: () => invalidateCategories(qc),
   });
 }
 
@@ -46,9 +40,6 @@ export function useDeleteCategory() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: categoriesApi.remove,
-    onSuccess: () => {
-      invalidateBrokerSummary(qc);
-      return qc.invalidateQueries({ queryKey: queryKeys.categories() });
-    },
+    onSuccess: () => invalidateCategories(qc),
   });
 }

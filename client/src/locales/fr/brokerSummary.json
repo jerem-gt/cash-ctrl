@@ -50,6 +50,7 @@
     "notes": "Texte libre",
     "notes_placeholder": "Votre situation, le projet, l'apport envisagé…",
     "double_count": "Attention : un bulletin de paie ou un avis d'imposition est saisi, des revenus sont retenus et aucun n'est marqué « Salaire ». Votre salaire risque d'être compté deux fois.",
+    "loans_without_schedule": "Échéancier manquant : {{names}}. Ce crédit n'apparaît pas dans le document et n'est compté ni dans le taux d'endettement ni dans le patrimoine.",
     "uncategorized": "Non catégorisé"
   },
   "doc": {
@@ -64,8 +65,11 @@
     "source_tax_no_year": "avis d'imposition",
     "source_cashed_one": "encaissé, moyenne sur {{count}} mois",
     "source_cashed_other": "encaissé, moyenne sur {{count}} mois",
+    "source_average_one": "moyenne sur {{count}} mois",
+    "source_average_other": "moyenne sur {{count}} mois",
     "income_total": "Total des revenus",
     "rfr": "Revenu fiscal de référence : {{amount}}",
+    "rfr_year": "Revenu fiscal de référence (revenus {{year}}) : {{amount}}",
     "expense_title": "Charges fixes mensuelles",
     "expense_none": "Aucune charge retenue.",
     "ends": "s'arrête avec le projet",
