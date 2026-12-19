@@ -137,6 +137,8 @@ export function DecimalInput({
   ...props
 }: Readonly<DecimalInputProps>) {
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    // Virgule décimale française : sans conversion elle serait avalée (3200,50 → 320050).
+    if (e.target.value.includes(',')) e.target.value = e.target.value.replace(',', '.');
     if (isDecimalInProgress(e.target.value, allowNegative)) onChange?.(e);
   };
   return <Input type="text" inputMode="decimal" onChange={handleChange} {...props} />;

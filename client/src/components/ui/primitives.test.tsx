@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Badge, Button, DateInput, IconButton } from './primitives';
+import { Badge, Button, DateInput, DecimalInput, IconButton } from './primitives';
 
 describe('DateInput', () => {
   afterEach(() => {
@@ -85,6 +86,27 @@ describe('DateInput', () => {
     const { rerender } = render(<DateInput value="2026-11-15" onChange={vi.fn()} />);
     rerender(<DateInput value="2026-11-16" onChange={vi.fn()} />);
     expect(screen.getByText('lun.')).toBeInTheDocument();
+  });
+});
+
+describe('DecimalInput', () => {
+  function Controlled() {
+    const [value, setValue] = useState('');
+    return (
+      <DecimalInput aria-label="Montant" value={value} onChange={(e) => setValue(e.target.value)} />
+    );
+  }
+
+  it.each([
+    ['3200,50', '3200.50'],
+    ['3200.50', '3200.50'],
+    ['1,2,3', '1.23'],
+    ['12a', '12'],
+  ])('saisie « %s » → « %s »', async (typed, expected) => {
+    const user = userEvent.setup();
+    render(<Controlled />);
+    await user.type(screen.getByLabelText('Montant'), typed);
+    expect(screen.getByLabelText('Montant')).toHaveValue(expected);
   });
 });
 
