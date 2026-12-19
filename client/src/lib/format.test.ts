@@ -10,6 +10,7 @@ import {
   fmtDate,
   fmtDateShort,
   fmtWeekday,
+  formatNumber,
   monthLabel,
 } from './format';
 
@@ -28,6 +29,14 @@ describe('currentLang', () => {
     expect(currentLang()).toBe('fr');
     await i18n.changeLanguage('de');
     expect(currentLang()).toBe('fr');
+  });
+});
+
+describe('séparateur de milliers', () => {
+  it("utilise l'espace insécable normale, jamais l'espace fine", () => {
+    expect(fmt(1234567)).toBe('1\u00A0234\u00A0567\u00A0€');
+    expect(fmtCurrency(5176.3)).toBe('5\u00A0176,30\u00A0€');
+    expect(formatNumber(12345, {})).toBe('12\u00A0345');
   });
 });
 

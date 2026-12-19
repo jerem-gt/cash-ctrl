@@ -12,7 +12,7 @@
 
 /* Tokens exposés comme utilitaires Tailwind. `inline` : les utilitaires lisent directement les variables --c-* (donc le thème .dark). */
 @theme inline {
-  --font-sans: 'Inter', 'DM Sans', sans-serif;
+  --font-sans: 'DM Sans Variable', 'DM Sans', sans-serif;
   --font-display: 'Manrope Variable', 'Manrope', sans-serif;
 
   --color-canvas: var(--c-canvas);

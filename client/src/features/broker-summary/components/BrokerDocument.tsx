@@ -20,9 +20,6 @@ interface Props {
   computation: BrokerComputation;
 }
 
-// L'espace fine des milliers est presque invisible en Manrope : espace insécable normale.
-const fmtAmount = (n: number) => fmtCurrency(n).replaceAll('\u202F', '\u00A0');
-
 const TH = 'text-left font-medium text-content-muted pb-2 pr-3 align-bottom';
 const THR = 'text-right font-medium text-content-muted pb-2 pl-3 align-bottom';
 const TD = 'py-2 pr-3 align-top';
@@ -85,7 +82,7 @@ function SavingsGroup({
                 </td>
                 <td className={`${TD} ${WIDE}`} />
                 <td className={`${TD} ${WIDE}`}>{g.type}</td>
-                <td className={TDR}>{fmtAmount(g.amount)}</td>
+                <td className={TDR}>{fmtCurrency(g.amount)}</td>
               </tr>
             ))}
             {detailed.map((r) => (
@@ -98,14 +95,14 @@ function SavingsGroup({
                 </td>
                 <td className={`${TD} ${WIDE}`}>{r.account.bank}</td>
                 <td className={`${TD} ${WIDE}`}>{r.account.type}</td>
-                <td className={TDR}>{fmtAmount(r.amount)}</td>
+                <td className={TDR}>{fmtCurrency(r.amount)}</td>
               </tr>
             ))}
             <tr className={TOTAL_ROW}>
               <td className={TD}>{t('doc.subtotal')}</td>
               <td className={WIDE} />
               <td className={WIDE} />
-              <td className={TDR}>{fmtAmount(total)}</td>
+              <td className={TDR}>{fmtCurrency(total)}</td>
             </tr>
           </tbody>
         </table>
@@ -197,8 +194,8 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
 
       <DocSection title={t('doc.summary_title')}>
         <dl className="grid gap-2.5 pt-1 @xl:grid-cols-3">
-          <KeyFigure label={t('doc.sum_income')} value={fmtAmount(c.incomeTotal)} />
-          <KeyFigure label={t('doc.sum_commitments')} value={fmtAmount(c.monthlyCommitments)} />
+          <KeyFigure label={t('doc.sum_income')} value={fmtCurrency(c.incomeTotal)} />
+          <KeyFigure label={t('doc.sum_commitments')} value={fmtCurrency(c.monthlyCommitments)} />
           <KeyFigure
             label={t('doc.sum_debt_ratio')}
             value={c.debtRatio === null ? t('doc.no_value') : fmtPercent(c.debtRatio)}
@@ -213,22 +210,22 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
           <dl>
             <SummaryRow
               label={t('doc.sum_available')}
-              value={fmtAmount(c.availableTotal)}
+              value={fmtCurrency(c.availableTotal)}
               swatch="bg-brand-600"
             />
             <SummaryRow
               label={t('doc.sum_locked')}
-              value={fmtAmount(c.lockedTotal)}
+              value={fmtCurrency(c.lockedTotal)}
               swatch="bg-brand-200"
             />
-            <SummaryRow label={t('doc.sum_savings')} value={fmtAmount(c.savingsTotal)} />
+            <SummaryRow label={t('doc.sum_savings')} value={fmtCurrency(c.savingsTotal)} />
             <SummaryRow
               label={t('doc.sum_remaining')}
-              value={fmtAmount(c.remainingPrincipalTotal)}
+              value={fmtCurrency(c.remainingPrincipalTotal)}
             />
             <div className="mt-1 flex items-baseline justify-between gap-4 rounded-md bg-brand-50 px-3 py-2.5 font-semibold text-brand-800 print:break-inside-avoid">
               <dt>{t('doc.sum_net_worth')}</dt>
-              <dd className="shrink-0 text-lg tabular-nums">{fmtAmount(c.netWorth)}</dd>
+              <dd className="shrink-0 text-lg tabular-nums">{fmtCurrency(c.netWorth)}</dd>
             </div>
           </dl>
         </div>
@@ -263,21 +260,21 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
                     <tr key={row.id} className={PLAIN_ROW}>
                       <td className={TD}>{incomeName(row)}</td>
                       <td className={`${TD} text-content-muted`}>{sourceLabel(row)}</td>
-                      <td className={TDR}>{fmtAmount(row.monthly)}</td>
+                      <td className={TDR}>{fmtCurrency(row.monthly)}</td>
                     </tr>
                   ))}
                   <tr className={TOTAL_ROW}>
                     <td className={TD} colSpan={2}>
                       {t('doc.income_total')}
                     </td>
-                    <td className={TDR}>{fmtAmount(c.incomeTotal)}</td>
+                    <td className={TDR}>{fmtCurrency(c.incomeTotal)}</td>
                   </tr>
                 </tbody>
               </table>
             </Scroll>
           )}
           {showRfr && (
-            <p className="text-content-muted">{t('doc.rfr', { amount: fmtAmount(rfr) })}</p>
+            <p className="text-content-muted">{t('doc.rfr', { amount: fmtCurrency(rfr) })}</p>
           )}
         </DocSection>
 
@@ -296,7 +293,7 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
                           <span className="text-content-muted"> ({t('doc.ends')})</span>
                         )}
                       </td>
-                      <td className={TDR}>{fmtAmount(row.monthly)}</td>
+                      <td className={TDR}>{fmtCurrency(row.monthly)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -337,14 +334,14 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
                         </span>
                         {insurance > 0 && (
                           <span className={NARROW_DETAIL}>
-                            {t('doc.col_insurance')} {fmtAmount(insurance)}
+                            {t('doc.col_insurance')} {fmtCurrency(insurance)}
                           </span>
                         )}
                       </td>
-                      <td className={TDR}>{fmtAmount(loan.remaining_principal)}</td>
-                      <td className={TDR}>{fmtAmount(loan.monthly_payment)}</td>
+                      <td className={TDR}>{fmtCurrency(loan.remaining_principal)}</td>
+                      <td className={TDR}>{fmtCurrency(loan.monthly_payment)}</td>
                       <td className={`${TDR} ${WIDE}`}>
-                        {insurance > 0 ? fmtAmount(insurance) : t('doc.no_value')}
+                        {insurance > 0 ? fmtCurrency(insurance) : t('doc.no_value')}
                       </td>
                       <td className={`${TDR} ${WIDE}`}>{fmtPercent(loan.interest_rate)}</td>
                       <td className={`${TDR} ${WIDE}`}>{fmtDate(loan.end_date)}</td>

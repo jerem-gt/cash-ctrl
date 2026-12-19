@@ -27,6 +27,10 @@ function nf(opts: Intl.NumberFormatOptions): Intl.NumberFormat {
   return f;
 }
 
+/** L'espace fine des milliers (U+202F) est presque invisible dans nos polices : espace insécable normale. */
+export const formatNumber = (n: number, opts: Intl.NumberFormatOptions) =>
+  nf(opts).format(n).replaceAll('\u202F', '\u00A0');
+
 function df(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const locale = currentLocale();
   const key = `${locale}${JSON.stringify(opts)}`;
@@ -39,13 +43,18 @@ function df(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
 }
 
 export const fmtStockPrice = (n: number, currency = 'EUR') =>
-  nf({ style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(n);
+  formatNumber(n, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  });
 
 export const fmt = (n: number) =>
-  nf({ style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
+  formatNumber(n, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 export const fmtCurrency = (n: number, currency = 'EUR') =>
-  nf({ style: 'currency', currency }).format(n);
+  formatNumber(n, { style: 'currency', currency });
 
 export const fmtDate = (s: string) =>
   df({ day: '2-digit', month: 'short', year: 'numeric' }).format(parseLocalDate(s));
@@ -79,4 +88,4 @@ export function monthLabel(offset: number): string {
 
 /** Fraction (0.035) → pourcentage localisé (3,5 %), jusqu'à 2 décimales. */
 export const fmtPercent = (fraction: number) =>
-  nf({ style: 'percent', maximumFractionDigits: 2 }).format(fraction);
+  formatNumber(fraction, { style: 'percent', maximumFractionDigits: 2 });

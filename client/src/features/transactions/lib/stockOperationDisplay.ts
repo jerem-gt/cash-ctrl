@@ -1,6 +1,6 @@
 import type { Transaction } from '@cashctrl/types';
 
-import { currentLocale } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
 
 export interface StockOperationDisplay {
   icon: string;
@@ -20,9 +20,7 @@ export function getStockOperationDisplay(
   return {
     icon: isBuy ? '📈' : '📉',
     labelKey: isBuy ? 'tx_item.stock_buy' : 'tx_item.stock_sell',
-    quantity: new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 6 }).format(
-      op.quantity,
-    ),
+    quantity: formatNumber(op.quantity, { maximumFractionDigits: 6 }),
     ticker: op.ticker,
   };
 }
