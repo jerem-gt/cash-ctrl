@@ -19,7 +19,7 @@ interface AccountHeaderProps {
 const LoanHeader = ({ value }: { value: number }) => {
   const { t } = useTranslation('accounts');
   return (
-    <div className="flex w-full md:w-auto bg-canvas p-6 rounded-2xl border border-line-subtle md:min-w-50">
+    <div className="flex w-full @2xl:w-auto bg-canvas p-6 rounded-2xl border border-line-subtle @2xl:min-w-50">
       <StatItem label={t('header.loan_due')} value={value} isMain forceRed />
     </div>
   );
@@ -28,11 +28,11 @@ const LoanHeader = ({ value }: { value: number }) => {
 const InvestmentHeader = ({ account }: { account: Account }) => {
   const { t } = useTranslation('accounts');
   return (
-    <div className="flex flex-col md:flex-row items-stretch w-full md:w-auto bg-canvas p-6 rounded-2xl border border-line-subtle gap-4 md:gap-5">
+    <div className="flex flex-col @xl:flex-row items-stretch w-full @2xl:w-auto bg-canvas p-5 rounded-2xl border border-line-subtle gap-4">
       <StatItem label={t('header.cash')} value={account.balance} valueAll={account.balance_all} />
-      <div className="hidden md:block self-stretch w-px bg-surface-emphasis" />
+      <div className="hidden @xl:block self-stretch w-px bg-surface-emphasis" />
       <StatItem label={t('header.portfolio')} value={account.balance_stocks} />
-      <div className="hidden md:block self-stretch w-px bg-surface-emphasis" />
+      <div className="hidden @xl:block self-stretch w-px bg-surface-emphasis" />
       <StatItem label={t('header.total')} value={account.balance + account.balance_stocks} isMain />
     </div>
   );
@@ -58,7 +58,7 @@ const StatItem = ({
         {label}
       </span>
       <p
-        className={`font-display ${isMain ? 'text-4xl text-content' : 'text-2xl text-content-secondary'} leading-none ${forceRed || value < 0 ? 'text-danger' : ''}`}
+        className={`font-display ${isMain ? 'text-3xl @4xl:text-4xl text-content' : 'text-2xl text-content-secondary'} leading-none ${forceRed || value < 0 ? 'text-danger' : ''}`}
       >
         {fmtCurrency(value)}
       </p>
@@ -81,7 +81,7 @@ const StatItem = ({
 const InsuranceHeader = ({ account }: { account: Account }) => {
   const { t } = useTranslation('accounts');
   return (
-    <div className="flex w-full md:w-auto bg-canvas p-6 rounded-2xl border border-line-subtle md:min-w-50">
+    <div className="flex w-full @2xl:w-auto bg-canvas p-6 rounded-2xl border border-line-subtle @2xl:min-w-50">
       <StatItem label={t('header.insurance')} value={account.balance_insurance} isMain />
     </div>
   );
@@ -90,7 +90,7 @@ const InsuranceHeader = ({ account }: { account: Account }) => {
 const DefaultHeader = ({ value, valueAll }: { value: number; valueAll?: number }) => {
   const { t } = useTranslation('accounts');
   return (
-    <div className="flex w-full md:w-auto bg-canvas p-6 rounded-2xl border border-line-subtle md:min-w-50">
+    <div className="flex w-full @2xl:w-auto bg-canvas p-6 rounded-2xl border border-line-subtle @2xl:min-w-50">
       <StatItem label={t('header.balance')} value={value} valueAll={valueAll} isMain />
     </div>
   );
@@ -108,9 +108,9 @@ export function AccountHeader({
   const { t } = useTranslation('accounts');
   return (
     <div>
-      <div className="p-4 md:p-8 bg-surface rounded-2xl border border-line-subtle shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-8">
-          <div className="flex gap-5 items-start">
+      <div className="@container p-4 md:p-8 bg-surface rounded-2xl border border-line-subtle shadow-sm">
+        <div className="flex flex-col @2xl:flex-row @2xl:flex-wrap @2xl:items-center justify-between gap-4 @2xl:gap-x-8">
+          <div className="flex gap-5 items-start min-w-0 max-w-full">
             {/* Conteneur Logo */}
             {account.bank && logoMap[account.bank] && (
               <div className="shrink-0 w-14 h-14 bg-surface rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0,04)] border border-line flex items-center justify-center p-2.5">
@@ -123,8 +123,8 @@ export function AccountHeader({
               </div>
             )}
 
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-content-muted font-medium text-xs tracking-wide">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-content-muted font-medium text-xs tracking-wide">
                 {bankLoginUrl ? (
                   <a
                     href={bankLoginUrl}
@@ -166,7 +166,7 @@ export function AccountHeader({
                 )}
               </div>
 
-              <h2 className="font-display text-4xl text-content tracking-tight">
+              <h2 className="font-display text-3xl @md:text-4xl text-content tracking-tight wrap-break-word">
                 {account.name ?? 'Compte'}
               </h2>
 
