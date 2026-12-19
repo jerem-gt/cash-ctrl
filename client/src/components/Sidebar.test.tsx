@@ -8,6 +8,7 @@ import {
   startBudgetBreaker,
   stopBudgetBreaker,
 } from '@/features/budget-breaker/store';
+import { setGroupBy } from '@/hooks/useAccountsGroupBy';
 import { accountDisplayBalance } from '@/lib/account';
 import { fmt } from '@/lib/format';
 import { ACCOUNTS } from '@/tests/fixtures';
@@ -194,30 +195,83 @@ describe('Sidebar - Casse-budget', () => {
 });
 
 describe('Sidebar - favoris', () => {
-  it("n'affiche pas la section Favoris sans favori", async () => {
-    renderSidebar();
-    await screen.findByText('Compte test');
-    expect(screen.queryByText('Favoris')).not.toBeInTheDocument();
+  const account = (id: number, bank: string, favorite_order: number | null) => ({
+    ...ACCOUNTS[0],
+    id,
+    name: `Compte ${id}`,
+    bank,
+    favorite_order,
+    closed_at: null,
   });
 
-  it("affiche la section Favoris dans l'ordre en tête de liste", async () => {
-    server.use(
-      http.get('/api/accounts', () =>
-        HttpResponse.json(
-          ACCOUNTS.map((a) => {
-            if (a.id === 2) return { ...a, favorite_order: 0 };
-            if (a.id === 1) return { ...a, favorite_order: 1 };
-            return a;
-          }),
-        ),
-      ),
+  const WITH_FAVORITES = [
+    account(1, 'Alpha', null),
+    account(2, 'Alpha', 1),
+    account(3, 'Alpha', 0),
+    account(4, 'Alpha', null),
+    account(5, 'Beta', null),
+    account(6, 'Gamma', 2),
+  ];
+
+  function renderAccounts(accounts: typeof WITH_FAVORITES, route = '/') {
+    setGroupBy('bank');
+    server.use(http.get('/api/accounts', () => HttpResponse.json(accounts)));
+    return renderWithProviders(
+      <Sidebar username="u" mobileOpen={false} onMobileClose={() => {}} onOpenSearch={() => {}} />,
+      { initialEntries: [route] },
     );
-    renderSidebar();
-    await screen.findByText('Favoris');
-    const links = screen
+  }
+
+  const accountHrefs = () =>
+    screen
       .getAllByRole('link')
-      .filter((l) => l.getAttribute('href')?.startsWith('/accounts/'));
-    expect(links[0]).toHaveAttribute('href', '/accounts/2');
-    expect(links[1]).toHaveAttribute('href', '/accounts/1');
+      .map((l) => l.getAttribute('href') ?? '')
+      .filter((href) => href.startsWith('/accounts/'));
+
+  it('sans favori, affiche tous les comptes et garde le repli par groupe', async () => {
+    const user = userEvent.setup();
+    renderAccounts([account(1, 'Alpha', null), account(4, 'Alpha', null)]);
+    await screen.findByText('Compte 1');
+    expect(screen.queryByRole('button', { name: /^\+/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Réduire' }));
+    expect(screen.queryByText('Compte 1')).not.toBeInTheDocument();
+  });
+
+  it("n'affiche que les favoris de chaque groupe, dans leur ordre", async () => {
+    renderAccounts(WITH_FAVORITES);
+    await screen.findByText('Compte 3');
+    expect(accountHrefs()).toEqual(['/accounts/3', '/accounts/2', '/accounts/6']);
+    expect(screen.getByRole('button', { name: '+ 2 autres (Alpha)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ 1 compte (Beta)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gamma/ })).not.toBeInTheDocument();
+  });
+
+  it('déplie puis replie les autres comptes du groupe', async () => {
+    const user = userEvent.setup();
+    renderAccounts(WITH_FAVORITES);
+    await user.click(await screen.findByRole('button', { name: '+ 2 autres (Alpha)' }));
+    expect(accountHrefs()).toEqual([
+      '/accounts/3',
+      '/accounts/2',
+      '/accounts/1',
+      '/accounts/4',
+      '/accounts/6',
+    ]);
+    await user.click(screen.getByRole('button', { name: 'Réduire (Alpha)' }));
+    expect(screen.queryByText('Compte 1')).not.toBeInTheDocument();
+  });
+
+  it('garde visible le compte affiché même non favori', async () => {
+    renderAccounts(WITH_FAVORITES, '/accounts/4');
+    expect(await screen.findByText('Compte 4')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ 1 autre (Alpha)' })).toBeInTheDocument();
+  });
+
+  it('garde le total complet du groupe', async () => {
+    renderAccounts(WITH_FAVORITES);
+    const header = (await screen.findByText('Alpha')).parentElement!;
+    const total = WITH_FAVORITES.slice(0, 4).reduce((s, a) => s + accountDisplayBalance(a), 0);
+    const normalize = (s: string) => s.replaceAll(/\s/g, ' ');
+    expect(normalize(header.textContent)).toContain(normalize(fmt(total)));
   });
 });

@@ -59,6 +59,12 @@ interface Props {
   onOpenSearch: () => void;
 }
 
+function toggled(set: Set<string>, label: string): Set<string> {
+  const next = new Set(set);
+  if (!next.delete(label)) next.add(label);
+  return next;
+}
+
 export function Sidebar({
   username,
   isAdmin = false,
@@ -75,18 +81,8 @@ export function Sidebar({
   const { isDev } = useAppVersion();
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [menuOpen, setMenuOpen] = useState(false);
-  const toggleGroup = (label: string) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(label)) {
-        next.delete(label);
-      } else {
-        next.add(label);
-      }
-      return next;
-    });
-  };
   const groupBy = useAccountsGroupBy();
 
   const { pathname } = useLocation();
@@ -119,7 +115,9 @@ export function Sidebar({
     };
   }, [mobileOpen]);
 
-  const accountsActive = useMatch({ path: '/accounts/:id', end: true }) !== null;
+  const accountMatch = useMatch({ path: '/accounts/:id', end: true });
+  const accountsActive = accountMatch !== null;
+  const activeAccountId = accountMatch?.params.id;
   const logoMap = useLogoMap();
   const bankSortOrder = useMemo(
     () => Object.fromEntries(banks.map((b) => [b.name, b.sort_order])),
@@ -146,9 +144,17 @@ export function Sidebar({
       .map(([key, accs]) => ({
         label: key === '' ? t(emptyKey) : key,
         accounts: accs,
+        favorites: favoriteAccounts(accs),
+        balance: accs.reduce((sum, a) => sum + accountDisplayBalance(a), 0),
       }));
   }, [accounts, groupBy, bankSortOrder, t]);
-  const renderAccountLink = (acc: Account, compact = false) => {
+  const hasFavorites = groups.some((g) => g.favorites.length > 0);
+
+  const renderAccountLink = (acc: Account) => {
+    const isFavorite = acc.favorite_order !== null;
+    const idleClass = isFavorite
+      ? 'text-white/70 hover:text-white/90 hover:bg-white/4'
+      : 'text-white/40 hover:text-white/70 hover:bg-white/4';
     const logo = acc.bank ? (logoMap[acc.bank] ?? null) : null;
     return (
       <NavLink
@@ -156,10 +162,8 @@ export function Sidebar({
         to={`/accounts/${acc.id}`}
         onMouseEnter={() => prefetchAccountDetail(qc, acc.id)}
         className={({ isActive }: { isActive: boolean }) =>
-          `flex items-center justify-between pl-6 pr-3 ${compact ? 'py-1' : 'py-1.5'} gap-2 text-xs transition-all duration-100 ${
-            isActive
-              ? 'bg-white/8 text-white/90'
-              : 'text-white/40 hover:text-white/70 hover:bg-white/4'
+          `flex items-center justify-between pl-6 pr-3 py-1.5 gap-2 text-xs transition-all duration-100 ${
+            isActive ? 'bg-white/8 text-white/90' : idleClass
           }`
         }
       >
@@ -175,6 +179,7 @@ export function Sidebar({
             acc.bank && <span className="w-4 h-4 rounded bg-white/10 shrink-0 inline-block" />
           )}
           <span className="truncate">{acc.name}</span>
+          {isFavorite && <Star className="h-3 w-3 shrink-0 fill-current opacity-60" />}
         </span>
         <span
           className={`tabular-nums shrink-0 ${accountDisplayBalance(acc) < 0 ? 'text-red-400/70' : ''}`}
@@ -185,15 +190,41 @@ export function Sidebar({
     );
   };
 
-  const favorites = useMemo(() => favoriteAccounts(accounts), [accounts]);
-  const soldeTotal = useMemo(
-    () =>
-      groups.reduce(
-        (sum, g) => sum + g.accounts.reduce((s, a) => s + accountDisplayBalance(a), 0),
-        0,
-      ),
-    [groups],
-  );
+  const renderGroupAccounts = (group: (typeof groups)[number]) => {
+    if (!hasFavorites) {
+      return <>{!collapsedGroups.has(group.label) && group.accounts.map(renderAccountLink)}</>;
+    }
+    // Le compte affiché reste visible même quand il n'est pas favori.
+    const others = group.accounts.filter((a) => a.favorite_order === null);
+    const foldable = others.filter((a) => String(a.id) !== activeAccountId);
+    const isExpanded = expandedGroups.has(group.label);
+    const visible = [
+      ...group.favorites,
+      ...(isExpanded ? others : others.filter((a) => !foldable.includes(a))),
+    ];
+    const moreLabel =
+      visible.length === 0
+        ? t('more_accounts', { count: foldable.length })
+        : t('more_others', { count: foldable.length });
+    return (
+      <>
+        {visible.map(renderAccountLink)}
+        {foldable.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpandedGroups((prev) => toggled(prev, group.label))}
+            aria-expanded={isExpanded}
+            className="w-full pl-6 pr-3 py-1.5 text-left text-xs text-white/40 hover:text-white/70 hover:bg-white/4 transition-colors"
+          >
+            {isExpanded ? t('collapse') : moreLabel}{' '}
+            <span className="sr-only">({group.label})</span>
+          </button>
+        )}
+      </>
+    );
+  };
+
+  const soldeTotal = useMemo(() => groups.reduce((sum, g) => sum + g.balance, 0), [groups]);
 
   return (
     <>
@@ -263,17 +294,6 @@ export function Sidebar({
 
         {/* Nav */}
         <nav className="flex-1 py-4 flex flex-col overflow-hidden">
-          {favorites.length > 0 && (
-            <div className="shrink-0 mb-2 pb-2 border-b border-white/[0.07]">
-              <div className="flex items-center gap-1.5 px-6 py-2 text-xs uppercase tracking-[0.2em] text-white/30 font-semibold select-none">
-                <Star className="h-3 w-3" />
-                <span>{t('favorites_section')}</span>
-              </div>
-              <div className="max-h-40 overflow-y-auto overflow-x-hidden">
-                {favorites.map((acc) => renderAccountLink(acc, true))}
-              </div>
-            </div>
-          )}
           <div className="flex flex-col flex-1 overflow-hidden">
             <NavLink
               to="/accounts"
@@ -312,27 +332,29 @@ export function Sidebar({
                           <span className="text-sm font-semibold text-white/50">{group.label}</span>
                           <span className="flex items-center gap-1">
                             <span
-                              className={`text-sm font-bold tabular-nums ${group.accounts.reduce((s, a) => s + accountDisplayBalance(a), 0) < 0 ? 'text-red-400/60' : 'text-white/45'}`}
+                              className={`text-sm font-bold tabular-nums ${group.balance < 0 ? 'text-red-400/60' : 'text-white/45'}`}
                             >
-                              {fmt(
-                                group.accounts.reduce((s, a) => s + accountDisplayBalance(a), 0),
-                              )}
+                              {fmt(group.balance)}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => toggleGroup(group.label)}
-                              aria-label={isCollapsed ? t('expand') : t('collapse')}
-                              className="px-1.5 py-2.5 text-white/25 hover:text-white/60 transition-colors"
-                            >
-                              {isCollapsed ? (
-                                <ChevronRight className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronDown className="h-3.5 w-3.5" />
-                              )}
-                            </button>
+                            {!hasFavorites && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCollapsedGroups((prev) => toggled(prev, group.label))
+                                }
+                                aria-label={isCollapsed ? t('expand') : t('collapse')}
+                                className="px-1.5 py-2.5 text-white/25 hover:text-white/60 transition-colors"
+                              >
+                                {isCollapsed ? (
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            )}
                           </span>
                         </div>
-                        {!isCollapsed && group.accounts.map((acc) => renderAccountLink(acc))}
+                        {renderGroupAccounts(group)}
                       </div>
                     );
                   })}
