@@ -121,7 +121,7 @@ function BrokerSummaryContent({
             loansWithoutSchedule={computation.loansWithoutSchedule}
           />
           {missingAvailability.length > 0 && (
-            <div className="print:hidden">
+            <div>
               <Alert variant="warning">
                 <p>{t('page.availability_missing')}</p>
                 <ul className="my-2 list-disc pl-5">
@@ -131,7 +131,7 @@ function BrokerSummaryContent({
                     </li>
                   ))}
                 </ul>
-                <Link to="/settings" className="underline">
+                <Link to="/settings" className="underline print:hidden">
                   {t('page.availability_link')}
                 </Link>
               </Alert>

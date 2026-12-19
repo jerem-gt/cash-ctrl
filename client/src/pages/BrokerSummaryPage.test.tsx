@@ -132,8 +132,9 @@ describe('BrokerSummaryPage', () => {
       'Bloquée',
     ]);
     expect(doc.getByText("Épargne débloquable pour l'achat")).toBeInTheDocument();
-    expect(screen.getByLabelText('Disponibilité de PEE')).toHaveValue('home_purchase');
-    expect(screen.getByLabelText('Disponibilité de Livret A')).toHaveValue('available');
+    expect(screen.getByLabelText('Disponibilité de PEE')).toHaveDisplayValue(
+      "Selon le type (Débloquable pour l'achat)",
+    );
   });
 
   it('attend que chaque compte inclus ait une disponibilité', async () => {
@@ -144,13 +145,29 @@ describe('BrokerSummaryPage', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<BrokerSummaryPage />);
-    expect(await screen.findByText(/n'ont pas de disponibilité/)).toBeInTheDocument();
+    const warning = await screen.findByText(/n'ont pas de disponibilité/);
+    expect(warning.closest(String.raw`.print\:hidden`)).toBeNull();
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Imprimer / PDF' })).toBeDisabled();
 
     await user.selectOptions(screen.getByLabelText('Disponibilité de PEA'), 'available');
     expect(screen.getByRole('article', { name: 'Synthèse financière' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Imprimer / PDF' })).toBeEnabled();
+  });
+
+  it('un choix propre à la synthèse se retire pour suivre de nouveau le type', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const select = screen.getByLabelText('Disponibilité de Livret A');
+    const stored = () =>
+      (JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as { savingsKinds?: unknown })
+        .savingsKinds;
+
+    await user.selectOptions(select, 'locked');
+    expect(stored()).toEqual({ '2': 'locked' });
+    await user.selectOptions(select, 'Selon le type (Disponible)');
+    expect(stored()).toEqual({});
+    expect(select).toHaveValue('');
   });
 
   it('calcule le patrimoine net : épargne moins capital restant dû', async () => {

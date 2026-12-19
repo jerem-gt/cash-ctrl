@@ -1,9 +1,10 @@
-import type { Account, Availability, BrokerSummary } from '@cashctrl/types';
+import type { Account, BrokerSummary } from '@cashctrl/types';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Alert, Card, DecimalInput, FormGroup, Input, Select } from '@/components/ui';
+import { AVAILABILITIES, isAvailability } from '@/lib/availability';
 
 import { savingsKindOf, selectableAccounts } from '../lib/calc';
 import { type BrokerSettings, isYearInput } from '../lib/settings';
@@ -51,8 +52,18 @@ function AccountsSection({
     update({ excludedAccounts: excluded });
   };
 
-  const setKind = (id: number, kind: Availability) =>
-    update({ savingsKinds: { ...settings.savingsKinds, [String(id)]: kind } });
+  const setKind = (id: number, value: string) => {
+    const savingsKinds = { ...settings.savingsKinds };
+    if (isAvailability(value)) savingsKinds[String(id)] = value;
+    else delete savingsKinds[String(id)];
+    update({ savingsKinds });
+  };
+
+  // Option vide : le compte suit la disponibilité de son type.
+  const typeLabel = (account: Account) =>
+    account.availability === null
+      ? t('settings.kind_missing')
+      : t('settings.kind_from_type', { value: t(`settings.kind_${account.availability}`) });
 
   if (options.length === 0) {
     return <p className="text-sm text-content-subtle">{t('settings.accounts_none')}</p>;
@@ -61,7 +72,6 @@ function AccountsSection({
   return (
     <ul className="divide-y divide-line-subtle">
       {options.map((account) => {
-        const kind = savingsKindOf(account, settings);
         const included = !settings.excludedAccounts.includes(account.id);
         return (
           <li key={account.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
@@ -80,20 +90,18 @@ function AccountsSection({
             </label>
             {included && (
               <Select
-                className="w-56!"
-                value={kind ?? ''}
-                error={kind === null}
-                onChange={(e) => setKind(account.id, e.target.value as Availability)}
+                className="sm:w-80!"
+                value={settings.savingsKinds[String(account.id)] ?? ''}
+                error={savingsKindOf(account, settings) === null}
+                onChange={(e) => setKind(account.id, e.target.value)}
                 aria-label={t('settings.kind_for', { name: account.name })}
               >
-                {kind === null && (
-                  <option value="" disabled>
-                    {t('settings.kind_missing')}
+                <option value="">{typeLabel(account)}</option>
+                {AVAILABILITIES.map((a) => (
+                  <option key={a} value={a}>
+                    {t(`settings.kind_${a}`)}
                   </option>
-                )}
-                <option value="available">{t('settings.kind_available')}</option>
-                <option value="home_purchase">{t('settings.kind_home_purchase')}</option>
-                <option value="locked">{t('settings.kind_locked')}</option>
+                ))}
               </Select>
             )}
           </li>

@@ -213,6 +213,10 @@ export function createImportRepo(db: Database) {
   const insertAccountType = db.prepare(
     `INSERT INTO account_types (user_id, name, envelope_type, availability) VALUES (?, ?, ?, ?)`,
   );
+  const fillAccountTypeAvailability = db.prepare(
+    `UPDATE account_types SET availability = ?
+     WHERE id = ? AND availability IS NULL AND envelope_type IS NOT 'loan'`,
+  );
   const findBankByName = db.prepare<[string], { id: number }>(
     `SELECT id FROM banks WHERE name = ?`,
   );
@@ -321,6 +325,8 @@ export function createImportRepo(db: Database) {
             insertAccountType.run(userId, at.name, at.envelope_type, at.availability)
               .lastInsertRowid,
           );
+      if (existing && at.availability !== null)
+        fillAccountTypeAvailability.run(at.availability, id);
       map.set(at.id, id);
     }
     return map;

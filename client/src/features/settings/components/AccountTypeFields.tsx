@@ -1,24 +1,9 @@
-import type { AccountType, Availability } from '@cashctrl/types';
+import type { Availability } from '@cashctrl/types';
 import { useTranslation } from 'react-i18next';
 
 import { Select } from '@/components/ui';
-
-export interface AccountTypeFieldValues {
-  envelopeType: string;
-  /** Chaîne vide : à renseigner. */
-  availability: Availability | '';
-}
-
-/** Un compte-prêt n'a pas de disponibilité ; ailleurs elle est obligatoire. */
-export const isAvailabilityMissing = (v: AccountTypeFieldValues): boolean =>
-  v.envelopeType !== 'loan' && v.availability === '';
-
-export const toPayload = (
-  v: AccountTypeFieldValues,
-): Pick<AccountType, 'envelope_type' | 'availability'> => ({
-  envelope_type: v.envelopeType || null,
-  availability: v.envelopeType === 'loan' ? null : v.availability || null,
-});
+import type { AccountTypeFieldValues } from '@/features/settings/hooks/useAccountTypeFields';
+import { AVAILABILITIES } from '@/lib/availability';
 
 const LABEL = 'text-[11px] text-content-muted block mb-1';
 
@@ -70,9 +55,11 @@ export function AccountTypeFields({
               <option value="" disabled>
                 {t('account_types.availability_choose')}
               </option>
-              <option value="available">{t('account_types.availability_available')}</option>
-              <option value="home_purchase">{t('account_types.availability_home_purchase')}</option>
-              <option value="locked">{t('account_types.availability_locked')}</option>
+              {AVAILABILITIES.map((a) => (
+                <option key={a} value={a}>
+                  {t(`account_types.availability_${a}`)}
+                </option>
+              ))}
             </Select>
           </div>
           <p

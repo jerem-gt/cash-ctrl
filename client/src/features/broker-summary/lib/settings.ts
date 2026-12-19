@@ -1,5 +1,6 @@
 import type { Availability } from '@cashctrl/types';
 
+import { isAvailability } from '@/lib/availability';
 import { safeStorage } from '@/lib/safeStorage';
 
 export interface BrokerSettings {
@@ -68,7 +69,7 @@ function kinds(v: unknown): Record<string, Availability> {
   const out: Record<string, Availability> = {};
   if (!isRecord(v)) return out;
   for (const [id, kind] of Object.entries(v)) {
-    if (kind === 'available' || kind === 'home_purchase' || kind === 'locked') out[id] = kind;
+    if (isAvailability(kind)) out[id] = kind;
   }
   return out;
 }

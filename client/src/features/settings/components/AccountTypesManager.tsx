@@ -3,15 +3,11 @@ import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Input, showToast } from '@/components/ui';
-import {
-  AccountTypeFields,
-  type AccountTypeFieldValues,
-  isAvailabilityMissing,
-  toPayload,
-} from '@/features/settings/components/AccountTypeFields.tsx';
+import { AccountTypeFields } from '@/features/settings/components/AccountTypeFields.tsx';
 import { AddCard } from '@/features/settings/components/AddCard.tsx';
 import { SettingsCard } from '@/features/settings/components/SettingsCard.tsx';
 import { SettingsManagerSkeleton } from '@/features/settings/components/SettingsManager.tsx';
+import { useAccountTypeFields } from '@/features/settings/hooks/useAccountTypeFields';
 import { useDeleteConfirmation } from '@/features/settings/hooks/useDeleteConfirmation';
 import {
   useAccountTypes,
@@ -27,18 +23,12 @@ const ENVELOPE_BADGE_CLASSES: Record<string, string> = {
   per: 'bg-info-surface text-info border border-info/30',
 };
 
-const EMPTY_VALUES: AccountTypeFieldValues = { envelopeType: '', availability: '' };
-
 function AccountTypeEditForm({ at, onClose }: Readonly<{ at: AccountType; onClose: () => void }>) {
   const { t } = useTranslation('settings');
   const { t: tc } = useTranslation('common');
   const updateAt = useUpdateAccountType();
   const [name, setName] = useState(at.name);
-  const [values, setValues] = useState<AccountTypeFieldValues>({
-    envelopeType: at.envelope_type ?? '',
-    availability: at.availability ?? '',
-  });
-  const [availabilityError, setAvailabilityError] = useState(false);
+  const { fieldProps, validate } = useAccountTypeFields(at);
   const [nameError, setNameError] = useState(false);
 
   return (
@@ -50,13 +40,10 @@ function AccountTypeEditForm({ at, onClose }: Readonly<{ at: AccountType; onClos
           return;
         }
         setNameError(false);
-        if (isAvailabilityMissing(values)) {
-          setAvailabilityError(true);
-          showToast(t('account_types.err_no_availability'));
-          return;
-        }
+        const fields = validate();
+        if (fields === null) return;
         updateAt.mutate(
-          { id: at.id, name: name.trim(), ...toPayload(values) },
+          { id: at.id, name: name.trim(), ...fields },
           {
             onSuccess: () => {
               onClose();
@@ -81,15 +68,7 @@ function AccountTypeEditForm({ at, onClose }: Readonly<{ at: AccountType; onClos
         autoFocus
         error={nameError}
       />
-      <AccountTypeFields
-        idPrefix={`edit-at-${at.id}`}
-        values={values}
-        onChange={(patch) => {
-          setAvailabilityError(false);
-          setValues((v) => ({ ...v, ...patch }));
-        }}
-        availabilityError={availabilityError}
-      />
+      <AccountTypeFields idPrefix={`edit-at-${at.id}`} {...fieldProps} />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" size="sm" disabled={updateAt.isPending}>
           {updateAt.isPending ? tc('loading') : tc('save')}
@@ -187,8 +166,7 @@ export function AccountTypesManager() {
   const { data: accountTypes = [], isLoading: atsLoading } = useAccountTypes();
   const createAccountType = useCreateAccountType();
   const [newAtName, setNewAtName] = useState('');
-  const [newValues, setNewValues] = useState(EMPTY_VALUES);
-  const [availabilityError, setAvailabilityError] = useState(false);
+  const { fieldProps, validate, reset } = useAccountTypeFields();
   const [nameError, setNameError] = useState(false);
 
   if (atsLoading) return <SettingsManagerSkeleton />;
@@ -201,17 +179,14 @@ export function AccountTypesManager() {
       return;
     }
     setNameError(false);
-    if (isAvailabilityMissing(newValues)) {
-      setAvailabilityError(true);
-      showToast(t('account_types.err_no_availability'));
-      return;
-    }
+    const fields = validate();
+    if (fields === null) return;
     createAccountType.mutate(
-      { name: newAtName.trim(), ...toPayload(newValues) },
+      { name: newAtName.trim(), ...fields },
       {
         onSuccess: () => {
           setNewAtName('');
-          setNewValues(EMPTY_VALUES);
+          reset();
           showToast(t('account_types.success_add'));
         },
       },
@@ -247,15 +222,7 @@ export function AccountTypesManager() {
           </Button>
         </form>
         <div className="mt-2">
-          <AccountTypeFields
-            idPrefix="new-at"
-            values={newValues}
-            onChange={(patch) => {
-              setAvailabilityError(false);
-              setNewValues((v) => ({ ...v, ...patch }));
-            }}
-            availabilityError={availabilityError}
-          />
+          <AccountTypeFields idPrefix="new-at" {...fieldProps} />
         </div>
       </AddCard>
       <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3 items-start">

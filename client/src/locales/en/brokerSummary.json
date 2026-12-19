@@ -25,6 +25,7 @@
     "kind_home_purchase": "Releasable for the purchase",
     "kind_locked": "Locked",
     "kind_missing": "To be set",
+    "kind_from_type": "From the type ({{value}})",
     "income_title": "Income to include",
     "income_hint": "Monthly average over the period. Tick “Salary” for the income that makes up your salary.",
     "income_none": "No income over the period.",

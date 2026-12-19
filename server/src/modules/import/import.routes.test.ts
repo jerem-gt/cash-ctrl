@@ -766,6 +766,27 @@ describe('POST /api/import/json-full', () => {
     expect(newType).toEqual({ availability: 'home_purchase' });
   });
 
+  it('complète la disponibilité d’un type existant vide, sans écraser un choix', async () => {
+    const importWith = async (availability: string) => {
+      const res = await ctx.agent.post('/api/import/json-full').send({
+        ...EMPTY_EXPORT,
+        account_types: [{ ...courantAtExport, availability }],
+        banks: [defaultBankExport],
+        accounts: [makeExportAccount(EX_ACC1, `Compte ${availability}`)],
+      });
+      expect(res.status).toBe(201);
+      return ctx.db
+        .prepare('SELECT availability FROM account_types WHERE id = ?')
+        .get(SEED.AT_COURANT);
+    };
+    ctx.db
+      .prepare('UPDATE account_types SET availability = NULL WHERE id = ?')
+      .run(SEED.AT_COURANT);
+
+    expect(await importWith('available')).toEqual({ availability: 'available' });
+    expect(await importWith('locked')).toEqual({ availability: 'available' });
+  });
+
   // ─── buildBankMap ─────────────────────────────────────────────────────────
 
   it('réutilise une banque existante et crée une nouvelle', async () => {

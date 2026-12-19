@@ -25,6 +25,7 @@
     "kind_home_purchase": "Débloquable pour l'achat",
     "kind_locked": "Bloquée",
     "kind_missing": "À renseigner",
+    "kind_from_type": "Selon le type ({{value}})",
     "income_title": "Revenus à retenir",
     "income_hint": "Moyenne mensuelle sur la période. Cochez « Salaire » pour les revenus qui constituent votre salaire.",
     "income_none": "Aucun revenu sur la période.",
