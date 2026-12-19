@@ -2,6 +2,8 @@ import type { Database } from 'better-sqlite3';
 
 import type { AccountType, AccountTypeWithCount } from './account-types.types.js';
 
+type AccountTypeInput = Pick<AccountType, 'name' | 'envelope_type' | 'availability'>;
+
 export function createAccountTypesRepo(db: Database, userId: number) {
   const getAllStmt = db.prepare<{ userId: number }, AccountTypeWithCount>(`
     SELECT at.*, COUNT(a.id) as acc_count
@@ -16,10 +18,10 @@ export function createAccountTypesRepo(db: Database, userId: number) {
   );
   const deleteStmt = db.prepare('DELETE FROM account_types WHERE id = :id AND user_id = :userId');
   const createStmt = db.prepare(
-    'INSERT INTO account_types (user_id, name, envelope_type) VALUES (:userId, :name, :envelope_type)',
+    'INSERT INTO account_types (user_id, name, envelope_type, availability) VALUES (:userId, :name, :envelope_type, :availability)',
   );
   const updateStmt = db.prepare(
-    'UPDATE account_types SET name = :name, envelope_type = :envelope_type WHERE id = :id AND user_id = :userId',
+    'UPDATE account_types SET name = :name, envelope_type = :envelope_type, availability = :availability WHERE id = :id AND user_id = :userId',
   );
 
   return {
@@ -27,11 +29,9 @@ export function createAccountTypesRepo(db: Database, userId: number) {
 
     getById: (id: number) => getByIdStmt.get({ id, userId }),
 
-    create: (name: string, envelope_type: string | null) =>
-      createStmt.run({ userId, name, envelope_type }),
+    create: (input: AccountTypeInput) => createStmt.run({ userId, ...input }),
 
-    update: (id: number, name: string, envelope_type: string | null) =>
-      updateStmt.run({ id, userId, name, envelope_type }),
+    update: (id: number, input: AccountTypeInput) => updateStmt.run({ id, userId, ...input }),
 
     delete: (id: number) => deleteStmt.run({ id, userId }),
   };

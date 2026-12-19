@@ -29,7 +29,9 @@ export function requiredDocuments(c: Facts): RequiredDocuments {
   const salaried = c.incomeRows.length === 0 || c.incomeRows.some((r) => r.isSalary);
   const otherIncome = c.incomeRows.some((r) => !r.isSalary);
   const hasLoans = c.loanRows.length > 0;
-  const hasSavings = c.savings.some((r) => r.account.envelope_type !== null);
+  const hasSavings = c.savings.some(
+    (r) => r.account.envelope_type !== null || r.kind !== 'available',
+  );
   const hasEndingExpense = c.expenseRows.some((r) => r.endsWithProject);
 
   const keep = (entries: [DocumentKey, boolean][]) =>

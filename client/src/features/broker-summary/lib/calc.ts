@@ -1,10 +1,14 @@
-import type { Account, BrokerSummary, BrokerSummaryLine, BrokerSummaryLoan } from '@cashctrl/types';
+import type {
+  Account,
+  Availability,
+  BrokerSummary,
+  BrokerSummaryLine,
+  BrokerSummaryLoan,
+} from '@cashctrl/types';
 
 import { accountDisplayBalance } from '@/lib/account';
 
-import type { BrokerSettings, SavingsKind } from './settings';
-
-const LOCKED_ENVELOPES = new Set(['per', 'investment']);
+import type { BrokerSettings } from './settings';
 
 /** Clé stable d'une ligne : id de sous-catégorie, 0 pour « non catégorisé ». */
 export const lineKey = (line: BrokerSummaryLine): number => line.subcategory_id ?? 0;
@@ -50,7 +54,7 @@ export interface LoanRow {
 export interface SavingsRow {
   account: Account;
   amount: number;
-  kind: SavingsKind;
+  kind: Availability;
 }
 
 export interface BrokerComputation {
@@ -63,9 +67,13 @@ export interface BrokerComputation {
   /** null quand les revenus sont nuls. */
   debtRatio: number | null;
   savings: SavingsRow[];
+  /** Comptes inclus sans disponibilité : le document reste incomplet tant qu'il y en a. */
+  withoutAvailability: Account[];
   available: SavingsRow[];
+  homePurchase: SavingsRow[];
   locked: SavingsRow[];
   availableTotal: number;
+  homePurchaseTotal: number;
   lockedTotal: number;
   savingsTotal: number;
   remainingPrincipalTotal: number;
@@ -141,30 +149,30 @@ function isDoubleCountRisk(summary: BrokerSummary, s: BrokerSettings): boolean {
   return !retained.some((l) => salaryKeys.has(lineKey(l)));
 }
 
-export function defaultSavingsKind(account: Account): SavingsKind {
-  return account.envelope_type !== null && LOCKED_ENVELOPES.has(account.envelope_type)
-    ? 'locked'
-    : 'available';
-}
-
 /** Comptes proposés dans les réglages : ouverts et hors comptes-prêt. */
 export function selectableAccounts(accounts: Account[]): Account[] {
   return accounts.filter((a) => !a.closed_at && a.envelope_type !== 'loan');
 }
 
-export function savingsKindOf(account: Account, s: BrokerSettings): SavingsKind {
-  return s.savingsKinds[String(account.id)] ?? defaultSavingsKind(account);
+/** null : disponibilité à renseigner, aucune valeur n'est supposée. */
+export function savingsKindOf(account: Account, s: BrokerSettings): Availability | null {
+  return s.savingsKinds[String(account.id)] ?? account.availability;
 }
 
-function buildSavings(accounts: Account[], s: BrokerSettings): SavingsRow[] {
+function buildSavings(
+  accounts: Account[],
+  s: BrokerSettings,
+): { savings: SavingsRow[]; withoutAvailability: Account[] } {
   const excluded = new Set(s.excludedAccounts);
-  return selectableAccounts(accounts)
-    .filter((a) => !excluded.has(a.id))
-    .map((account) => ({
-      account,
-      amount: accountDisplayBalance(account),
-      kind: savingsKindOf(account, s),
-    }));
+  const savings: SavingsRow[] = [];
+  const withoutAvailability: Account[] = [];
+  for (const account of selectableAccounts(accounts)) {
+    if (excluded.has(account.id)) continue;
+    const kind = savingsKindOf(account, s);
+    if (kind === null) withoutAvailability.push(account);
+    else savings.push({ account, amount: accountDisplayBalance(account), kind });
+  }
+  return { savings, withoutAvailability };
 }
 
 // Capital restant dû null : aucun prêt rattaché au compte ; zéro : prêt remboursé.
@@ -237,12 +245,14 @@ export function computeBrokerSummary(
     sum(expenseRows.filter((r) => !r.endsWithProject).map((r) => r.monthly));
   const debtRatio = incomeTotal > 0 ? monthlyCommitments / incomeTotal : null;
 
-  const savings = buildSavings(accounts, settings);
+  const { savings, withoutAvailability } = buildSavings(accounts, settings);
   const available = savings.filter((r) => r.kind === 'available');
+  const homePurchase = savings.filter((r) => r.kind === 'home_purchase');
   const locked = savings.filter((r) => r.kind === 'locked');
   const availableTotal = sum(available.map((r) => r.amount));
+  const homePurchaseTotal = sum(homePurchase.map((r) => r.amount));
   const lockedTotal = sum(locked.map((r) => r.amount));
-  const savingsTotal = availableTotal + lockedTotal;
+  const savingsTotal = availableTotal + homePurchaseTotal + lockedTotal;
   const remainingPrincipalTotal = sum(summary.loans.map((l) => l.remaining_principal));
 
   return {
@@ -253,9 +263,12 @@ export function computeBrokerSummary(
     monthlyCommitments,
     debtRatio,
     savings,
+    withoutAvailability,
     available,
+    homePurchase,
     locked,
     availableTotal,
+    homePurchaseTotal,
     lockedTotal,
     savingsTotal,
     remainingPrincipalTotal,

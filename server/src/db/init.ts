@@ -109,6 +109,8 @@ const MIGRATIONS: readonly Migration[] = [
       END
       WHERE logo IS NOT NULL;
     `),
+  // Disponibilité de l'épargne par type de compte ; NULL = à renseigner par l'utilisateur
+  (db) => db.exec('ALTER TABLE account_types ADD COLUMN availability TEXT;'),
 ];
 
 /** Retire les diacritiques (accents) d'une chaîne ; null-safe pour usage direct en fonction SQLite. */

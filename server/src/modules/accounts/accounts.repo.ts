@@ -39,6 +39,7 @@ const ACCOUNT_SELECT = `
          COALESCE(b.name, '')           AS bank,
          COALESCE(at.name, '')          AS type,
          at.envelope_type               AS envelope_type,
+         at.availability                AS availability,
          a.initial_balance + COALESCE(bal.s, 0)     AS balance,
          a.initial_balance + COALESCE(bal_all.s, 0) AS balance_all,
          COALESCE(stocks.s, 0)                      AS balance_stocks,

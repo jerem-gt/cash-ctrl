@@ -145,16 +145,15 @@ function SummaryRow({
   );
 }
 
-/** Part disponible de l'épargne ; omise quand un des deux montants est nul ou négatif. */
-function SavingsBar({ available, locked }: Readonly<{ available: number; locked: number }>) {
-  if (available <= 0 || locked <= 0) return null;
+/** Répartition de l'épargne ; omise si un montant est négatif ou s'il n'y a qu'une part. */
+function SavingsBar({ parts }: Readonly<{ parts: { amount: number; color: string }[] }>) {
+  const shown = parts.filter((p) => p.amount !== 0);
+  if (shown.length < 2 || shown.some((p) => p.amount < 0)) return null;
   return (
     <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
-      <div
-        className="bg-brand-600"
-        style={{ width: `${(available / (available + locked)) * 100}%` }}
-      />
-      <div className="flex-1 bg-brand-200" />
+      {shown.map((p) => (
+        <div key={p.color} className={p.color} style={{ flexGrow: p.amount, flexBasis: 0 }} />
+      ))}
     </div>
   );
 }
@@ -204,13 +203,26 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
 
       <DocSection title={t('doc.wealth_title')}>
         <div className="space-y-2 pt-1">
-          <SavingsBar available={c.availableTotal} locked={c.lockedTotal} />
+          <SavingsBar
+            parts={[
+              { amount: c.availableTotal, color: 'bg-brand-600' },
+              { amount: c.homePurchaseTotal, color: 'bg-brand-400' },
+              { amount: c.lockedTotal, color: 'bg-brand-200' },
+            ]}
+          />
           <dl>
             <SummaryRow
               label={t('doc.sum_available')}
               value={fmtCurrency(c.availableTotal)}
               swatch="bg-brand-600"
             />
+            {c.homePurchase.length > 0 && (
+              <SummaryRow
+                label={t('doc.sum_home_purchase')}
+                value={fmtCurrency(c.homePurchaseTotal)}
+                swatch="bg-brand-400"
+              />
+            )}
             <SummaryRow
               label={t('doc.sum_locked')}
               value={fmtCurrency(c.lockedTotal)}
@@ -367,6 +379,11 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
                 title={t('doc.available')}
                 rows={c.available}
                 total={c.availableTotal}
+              />
+              <SavingsGroup
+                title={t('doc.home_purchase')}
+                rows={c.homePurchase}
+                total={c.homePurchaseTotal}
               />
               <SavingsGroup title={t('doc.locked')} rows={c.locked} total={c.lockedTotal} />
             </div>

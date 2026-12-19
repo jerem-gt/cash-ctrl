@@ -33,8 +33,58 @@ describe('AccountTypesManager', () => {
     renderWithProviders(<AccountTypesManager />);
     await screen.findByText('Courant');
     await user.type(screen.getByPlaceholderText('Ex : PEA'), 'PEA');
+    await user.selectOptions(screen.getByLabelText('Disponibilité'), 'available');
     await user.click(screen.getByRole('button', { name: /ajouter/i }));
     await waitFor(() => expect(document.getElementById('toast')?.textContent).toContain('ajouté'));
+  });
+
+  it("exige une disponibilité avant d'ajouter un type", async () => {
+    const payloads: unknown[] = [];
+    server.use(
+      http.post('/api/account-types', async ({ request }) => {
+        payloads.push(await request.json());
+        return HttpResponse.json({ id: 99, name: 'PEE' }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<AccountTypesManager />);
+    await screen.findByText('Courant');
+    await user.type(screen.getByPlaceholderText('Ex : PEA'), 'PEE');
+    await user.click(screen.getByRole('button', { name: /ajouter/i }));
+    expect(document.getElementById('toast')?.textContent).toContain('disponibilité');
+    expect(screen.getByLabelText('Disponibilité')).toBeInvalid();
+    expect(payloads).toEqual([]);
+
+    await user.selectOptions(screen.getByLabelText('Disponibilité'), 'home_purchase');
+    await user.click(screen.getByRole('button', { name: /ajouter/i }));
+    await waitFor(() =>
+      expect(payloads).toEqual([
+        { name: 'PEE', envelope_type: null, availability: 'home_purchase' },
+      ]),
+    );
+  });
+
+  it('ne demande pas de disponibilité pour un prêt', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AccountTypesManager />);
+    await screen.findByText('Courant');
+    await user.selectOptions(screen.getByLabelText('Enveloppe'), 'loan');
+    expect(screen.queryByLabelText('Disponibilité')).not.toBeInTheDocument();
+  });
+
+  it('signale un type à renseigner et refuse de l’enregistrer tel quel', async () => {
+    server.use(
+      http.get('/api/account-types', () =>
+        HttpResponse.json([{ id: 1, name: 'PER', envelope_type: 'per', availability: null }]),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<AccountTypesManager />);
+    const card = within(await screen.findByRole('article', { name: 'PER' }));
+    expect(card.getByText('Disponibilité à renseigner')).toBeInTheDocument();
+    await user.click(card.getByRole('button', { name: /modifier/i }));
+    await user.click(card.getByRole('button', { name: /enregistrer/i }));
+    expect(card.getByLabelText('Disponibilité')).toBeInvalid();
   });
 
   it("soumet le formulaire d'édition d'un type de compte", async () => {
@@ -92,6 +142,7 @@ describe('AccountTypesManager', () => {
     renderWithProviders(<AccountTypesManager />);
     await screen.findByText('Courant');
     await user.type(screen.getByPlaceholderText('Ex : PEA'), 'PEA');
+    await user.selectOptions(screen.getByLabelText('Disponibilité'), 'available');
     await user.click(screen.getByRole('button', { name: /ajouter/i }));
     await waitFor(() =>
       expect(document.getElementById('toast')?.textContent).toContain('Erreur ajout type'),

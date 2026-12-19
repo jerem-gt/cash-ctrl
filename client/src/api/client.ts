@@ -247,11 +247,13 @@ export const banksApi = {
 };
 
 // Account types
+export type AccountTypePayload = Pick<AccountType, 'name' | 'envelope_type' | 'availability'>;
+
 export const accountTypesApi = {
   list: () => request<AccountType[]>('GET', '/api/account-types'),
-  create: (payload: { name: string; envelope_type: string | null }) =>
+  create: (payload: AccountTypePayload) =>
     request<AccountType>('POST', '/api/account-types', payload),
-  update: (id: number, payload: { name: string; envelope_type: string | null }) =>
+  update: (id: number, payload: AccountTypePayload) =>
     request<AccountType>('PUT', `/api/account-types/${id}`, payload),
   remove: (id: number) => request<void>('DELETE', `/api/account-types/${id}`),
 };

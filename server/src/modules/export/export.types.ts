@@ -1,7 +1,10 @@
+import type { Availability } from '@cashctrl/types';
+
 export interface FullExportAccountType {
   id: number;
   name: string;
   envelope_type: string | null;
+  availability: Availability | null;
 }
 
 export interface FullExportBank {

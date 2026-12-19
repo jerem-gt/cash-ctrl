@@ -64,7 +64,7 @@ describe('sanitizeSettings', () => {
     const result = sanitizeSettings({
       name: 42,
       excludedAccounts: [1, 'x', -3, 1.5, 1],
-      savingsKinds: { '1': 'locked', '2': 'autre', '3': 5 },
+      savingsKinds: { '1': 'locked', '2': 'autre', '3': 5, '4': 'home_purchase' },
       incomeLines: 'oups',
       payslipNet: '12abc',
       payslipMonths: 13,
@@ -74,7 +74,7 @@ describe('sanitizeSettings', () => {
     });
     expect(result.name).toBe('');
     expect(result.excludedAccounts).toEqual([1]);
-    expect(result.savingsKinds).toEqual({ '1': 'locked' });
+    expect(result.savingsKinds).toEqual({ '1': 'locked', '4': 'home_purchase' });
     expect(result.incomeLines).toEqual([]);
     expect(result.payslipNet).toBe('');
     expect(result.payslipMonths).toBe('12');

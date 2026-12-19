@@ -8,7 +8,9 @@
     "clear_title": "Effacer les réglages ?",
     "clear_body": "Tous les réglages de la synthèse (nom, sélections, montants saisis, texte libre) seront supprimés de ce navigateur.",
     "local_only": "Ces données restent dans ce navigateur : rien n'est envoyé au serveur.",
-    "load_error": "Impossible de charger la synthèse."
+    "load_error": "Impossible de charger la synthèse.",
+    "availability_missing": "Ces comptes n'ont pas de disponibilité. Renseignez-la dans les réglages de la synthèse, ou une fois pour toutes sur leur type de compte. Le document s'affichera ensuite.",
+    "availability_link": "Ouvrir les Réglages (Types de compte)"
   },
   "settings": {
     "title": "Réglages",
@@ -20,7 +22,9 @@
     "include_account": "Inclure {{name}}",
     "kind_for": "Disponibilité de {{name}}",
     "kind_available": "Disponible",
+    "kind_home_purchase": "Débloquable pour l'achat",
     "kind_locked": "Bloquée",
+    "kind_missing": "À renseigner",
     "income_title": "Revenus à retenir",
     "income_hint": "Moyenne mensuelle sur la période. Cochez « Salaire » pour les revenus qui constituent votre salaire.",
     "income_none": "Aucun revenu sur la période.",
@@ -84,6 +88,7 @@
     "savings_title": "Comptes et épargne",
     "savings_none": "Aucun compte retenu.",
     "available": "Disponible",
+    "home_purchase": "Débloquable pour l'achat",
     "locked": "Bloquée",
     "col_account": "Compte",
     "col_bank": "Banque",
@@ -95,6 +100,7 @@
     "sum_commitments": "Mensualités, assurances et charges retenues",
     "sum_debt_ratio": "Taux d'endettement",
     "sum_available": "Épargne disponible",
+    "sum_home_purchase": "Épargne débloquable pour l'achat",
     "sum_locked": "Épargne bloquée",
     "sum_savings": "Épargne totale",
     "sum_remaining": "Capital restant dû",

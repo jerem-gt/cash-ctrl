@@ -89,6 +89,12 @@ export function seedTestData(db: Database) {
   const typeAV = lookupUserScopedId('account_types', 'Assurance Vie');
   const typePER = lookupUserScopedId('account_types', 'PER');
 
+  db.prepare(
+    `UPDATE account_types
+     SET availability = CASE envelope_type WHEN 'per' THEN 'locked' ELSE 'available' END
+     WHERE user_id = ? AND envelope_type IS NOT 'loan'`,
+  ).run(USER_ID);
+
   const subcatSalaire = lookupUserScopedId('subcategories', 'Salaire');
   const subcatLoyer = lookupUserScopedId('subcategories', 'Loyer');
   const subcatElec = lookupUserScopedId('subcategories', 'Électricité');

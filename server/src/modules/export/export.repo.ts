@@ -35,7 +35,7 @@ export function createExportRepo(db: Database) {
 
       const accountTypes = db
         .prepare<[number], FullExportAccountType>(
-          `SELECT DISTINCT at.id, at.name, at.envelope_type
+          `SELECT DISTINCT at.id, at.name, at.envelope_type, at.availability
            FROM account_types at
            JOIN accounts a ON a.account_type_id = at.id
            WHERE a.user_id = ? ${acctIn}`,

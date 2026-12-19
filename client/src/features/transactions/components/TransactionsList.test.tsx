@@ -111,6 +111,7 @@ describe('TransactionsList', () => {
             account_type_id: 1,
             type: 'Courant',
             envelope_type: null,
+            availability: null,
             initial_balance: 100,
             balance: 1000,
             balance_stocks: 0,

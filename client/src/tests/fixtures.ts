@@ -130,6 +130,7 @@ export const ACCOUNTS: Account[] = [
     account_type_id: 1,
     type: 'Courant',
     envelope_type: null,
+    availability: 'available',
     initial_balance: 0,
     opening_date: '2024-01-01',
     closed_at: null,
@@ -149,6 +150,7 @@ export const ACCOUNTS: Account[] = [
     account_type_id: 1,
     type: 'Livret',
     envelope_type: null,
+    availability: 'available',
     initial_balance: 0,
     opening_date: null,
     closed_at: null,
@@ -168,6 +170,7 @@ export const ACCOUNTS: Account[] = [
     account_type_id: 4,
     type: 'Assurance Vie',
     envelope_type: 'life_insurance',
+    availability: 'available',
     initial_balance: 0,
     opening_date: '2024-01-01',
     closed_at: null,
@@ -189,6 +192,7 @@ export const INVESTMENT_ACCOUNT: Account = {
   account_type_id: 3,
   type: 'Bourse',
   envelope_type: 'investment',
+  availability: 'available',
   initial_balance: 0,
   opening_date: '2024-01-01',
   closed_at: null,
@@ -209,6 +213,7 @@ export const INVESTMENT_ACCOUNT_2: Account = {
   account_type_id: 3,
   type: 'Bourse',
   envelope_type: 'investment',
+  availability: 'available',
   initial_balance: 0,
   opening_date: '2024-01-01',
   closed_at: null,
@@ -263,9 +268,15 @@ export const CACHED_STOCK_TICKERS: CachedStockTicker[] = [
 ];
 
 export const ACCOUNT_TYPES: AccountType[] = [
-  { id: 1, name: 'Courant', envelope_type: null, acc_count: 1 },
-  { id: 3, name: 'Bourse', envelope_type: 'investment', acc_count: 1 },
-  { id: 4, name: 'Assurance Vie', envelope_type: 'life_insurance', acc_count: 0 },
+  { id: 1, name: 'Courant', envelope_type: null, availability: 'available', acc_count: 1 },
+  { id: 3, name: 'Bourse', envelope_type: 'investment', availability: 'available', acc_count: 1 },
+  {
+    id: 4,
+    name: 'Assurance Vie',
+    envelope_type: 'life_insurance',
+    availability: 'available',
+    acc_count: 0,
+  },
 ];
 
 export const INSURANCE_POSITIONS: InsuranceSupportView[] = [
@@ -543,6 +554,7 @@ export const LOAN_ACCOUNT: Account = {
   account_type_id: 5,
   type: 'Prêt',
   envelope_type: 'loan',
+  availability: null,
   initial_balance: -12000,
   opening_date: '2024-01-01',
   closed_at: null,

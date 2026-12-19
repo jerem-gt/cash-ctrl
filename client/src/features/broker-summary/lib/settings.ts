@@ -1,13 +1,13 @@
-import { safeStorage } from '@/lib/safeStorage';
+import type { Availability } from '@cashctrl/types';
 
-export type SavingsKind = 'available' | 'locked';
+import { safeStorage } from '@/lib/safeStorage';
 
 export interface BrokerSettings {
   name: string;
   /** Comptes écartés : un nouveau compte est donc inclus par défaut. */
   excludedAccounts: number[];
-  /** Surcharges du choix disponible/bloqué, par id de compte. */
-  savingsKinds: Record<string, SavingsKind>;
+  /** Disponibilités propres à la synthèse, par id de compte ; sinon celle du type de compte. */
+  savingsKinds: Record<string, Availability>;
   /** Clés de ligne (id de sous-catégorie, 0 = non catégorisé). */
   incomeLines: number[];
   salaryLines: number[];
@@ -64,11 +64,11 @@ function intList(v: unknown): number[] {
   return [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 0))];
 }
 
-function kinds(v: unknown): Record<string, SavingsKind> {
-  const out: Record<string, SavingsKind> = {};
+function kinds(v: unknown): Record<string, Availability> {
+  const out: Record<string, Availability> = {};
   if (!isRecord(v)) return out;
   for (const [id, kind] of Object.entries(v)) {
-    if (kind === 'available' || kind === 'locked') out[id] = kind;
+    if (kind === 'available' || kind === 'home_purchase' || kind === 'locked') out[id] = kind;
   }
   return out;
 }

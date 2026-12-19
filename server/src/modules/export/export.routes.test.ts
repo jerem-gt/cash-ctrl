@@ -65,6 +65,15 @@ describe('/api/export', () => {
       expect(income.amount).toBe(200000);
     });
 
+    it('exporte la disponibilité des types de compte', async () => {
+      ctx.db
+        .prepare("UPDATE account_types SET availability = 'available' WHERE id = ?")
+        .run(SEED.AT_COURANT);
+      const res = await ctx.agent.get('/api/export/json-full');
+      const type = res.body.account_types.find((t: { id: number }) => t.id === SEED.AT_COURANT);
+      expect(type.availability).toBe('available');
+    });
+
     it('exporte logo_source des banques', async () => {
       ctx.db
         .prepare("UPDATE banks SET logo = '/logos/x.png', logo_source = 'upload' WHERE id = ?")

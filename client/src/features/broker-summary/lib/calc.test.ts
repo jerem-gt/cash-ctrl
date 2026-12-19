@@ -5,10 +5,10 @@ import { ACCOUNTS, BROKER_SUMMARY, INVESTMENT_ACCOUNT } from '@/tests/fixtures';
 
 import {
   computeBrokerSummary,
-  defaultSavingsKind,
   groupPlainAccounts,
   monthlyAverage,
   parseAmount,
+  savingsKindOf,
   type SavingsRow,
   selectableAccounts,
 } from './calc';
@@ -165,6 +165,7 @@ describe('épargne et patrimoine', () => {
     id: 40,
     name: 'PER',
     envelope_type: 'per',
+    availability: 'locked',
     balance_insurance: 2000,
   };
   const all = [...ACCOUNTS, INVESTMENT_ACCOUNT, per, loanAccount, closed];
@@ -173,17 +174,35 @@ describe('épargne et patrimoine', () => {
     expect(selectableAccounts(all).map((a) => a.id)).toEqual([1, 2, 10, 3, 40]);
   });
 
-  it('bloque par défaut PER et bourse, le reste est disponible', () => {
-    expect(defaultSavingsKind(per)).toBe('locked');
-    expect(defaultSavingsKind(INVESTMENT_ACCOUNT)).toBe('locked');
-    expect(defaultSavingsKind(ACCOUNTS[0])).toBe('available');
+  it('reprend la disponibilité du type de compte, sans en supposer une', () => {
+    const unset = { ...per, availability: null };
+    expect(savingsKindOf(per, settings())).toBe('locked');
+    expect(savingsKindOf(INVESTMENT_ACCOUNT, settings())).toBe('available');
+    expect(savingsKindOf(unset, settings())).toBeNull();
+    expect(savingsKindOf(unset, settings({ savingsKinds: { '40': 'locked' } }))).toBe('locked');
+  });
+
+  it('signale les comptes inclus sans disponibilité, pas ceux écartés', () => {
+    const unset = { ...per, availability: null };
+    expect(compute({}, BROKER_SUMMARY, [unset]).withoutAvailability).toEqual([unset]);
+    expect(
+      compute({ excludedAccounts: [40] }, BROKER_SUMMARY, [unset]).withoutAvailability,
+    ).toEqual([]);
+  });
+
+  it("compte à part l'épargne débloquable pour l'achat", () => {
+    const pee = { ...INVESTMENT_ACCOUNT, availability: 'home_purchase' as const };
+    const c = compute({}, BROKER_SUMMARY, [per, pee]);
+    expect(c.homePurchase.map((r) => r.account.id)).toEqual([3]);
+    expect([c.availableTotal, c.homePurchaseTotal, c.lockedTotal]).toEqual([0, 3000, 2000]);
+    expect(c.savingsTotal).toBe(5000);
   });
 
   it('totalise disponible, bloqué, total et patrimoine net', () => {
     const c = compute({}, BROKER_SUMMARY, all);
-    // disponible : 1500 + 500 + 6073,55 ; bloqué : 3000 (bourse) + 2000 (PER)
-    expect(c.availableTotal).toBeCloseTo(8073.55, 2);
-    expect(c.lockedTotal).toBe(5000);
+    // disponible : 1500 + 500 + 6073,55 + 3000 (bourse) ; bloqué : 2000 (PER)
+    expect(c.availableTotal).toBeCloseTo(11073.55, 2);
+    expect(c.lockedTotal).toBe(2000);
     expect(c.savingsTotal).toBeCloseTo(13073.55, 2);
     expect(c.remainingPrincipalTotal).toBe(5000);
     expect(c.netWorth).toBeCloseTo(8073.55, 2);

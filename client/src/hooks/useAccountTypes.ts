@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { accountTypesApi } from '@/api/client';
+import { type AccountTypePayload, accountTypesApi } from '@/api/client';
 import { fireAndForget } from '@/lib/async';
 import { queryKeys } from '@/lib/queryKeys';
 
@@ -19,7 +19,7 @@ export function useCreateAccountType() {
 export function useUpdateAccountType() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...payload }: { id: number; name: string; envelope_type: string | null }) =>
+    mutationFn: ({ id, ...payload }: { id: number } & AccountTypePayload) =>
       accountTypesApi.update(id, payload),
     onSuccess: () => {
       fireAndForget(qc.invalidateQueries({ queryKey: queryKeys.accountTypes() }));

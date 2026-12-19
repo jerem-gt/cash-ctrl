@@ -552,7 +552,13 @@ type JsonExportTx = {
 const EMPTY_EXPORT = {
   version: '1.0' as const,
   amounts_in_cents: true as const,
-  account_types: [] as Array<{ id: number; name: string; is_investment: number; is_loan: number }>,
+  account_types: [] as Array<{
+    id: number;
+    name: string;
+    is_investment: number;
+    is_loan: number;
+    availability?: string;
+  }>,
   banks: [] as Array<{ id: number; name: string; logo: string | null; login_url: string | null }>,
   accounts: [] as Array<{
     id: number;
@@ -737,7 +743,13 @@ describe('POST /api/import/json-full', () => {
       ...EMPTY_EXPORT,
       account_types: [
         courantAtExport,
-        { id: EX_AT2, name: 'Type Nouveau', is_investment: 0, is_loan: 0 },
+        {
+          id: EX_AT2,
+          name: 'Type Nouveau',
+          is_investment: 0,
+          is_loan: 0,
+          availability: 'home_purchase',
+        },
       ],
       banks: [defaultBankExport],
       accounts: [
@@ -749,9 +761,9 @@ describe('POST /api/import/json-full', () => {
     expect(res.status).toBe(201);
     expect(res.body.accounts).toBe(2);
     const newType = ctx.db
-      .prepare("SELECT id FROM account_types WHERE name = 'Type Nouveau'")
+      .prepare("SELECT availability FROM account_types WHERE name = 'Type Nouveau'")
       .get();
-    expect(newType).toBeDefined();
+    expect(newType).toEqual({ availability: 'home_purchase' });
   });
 
   // ─── buildBankMap ─────────────────────────────────────────────────────────

@@ -135,6 +135,7 @@ export function initSchema(db: Database) {
             user_id       INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
             name          TEXT    NOT NULL,
             envelope_type TEXT,
+            availability  TEXT,
             created_at    TEXT             DEFAULT (datetime('now')),
             UNIQUE (user_id, name)
         );

@@ -23,6 +23,7 @@ export const INSURANCE_OPERATION_TYPES = [
 ] as const;
 export const INSURANCE_SUPPORT_TYPES = ['uc', 'euro'] as const;
 export const ENVELOPE_TYPES = ['life_insurance', 'per', 'investment', 'loan', 'savings'] as const;
+export const AVAILABILITIES = ['available', 'home_purchase', 'locked'] as const;
 
 export const MAX_PAGE_SIZE = 10000;
 

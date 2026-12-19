@@ -1,4 +1,4 @@
-import type { Account, BrokerSummary } from '@cashctrl/types';
+import type { Account, Availability, BrokerSummary } from '@cashctrl/types';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Card, DecimalInput, FormGroup, Input, Select } from '@/components/ui';
 
 import { savingsKindOf, selectableAccounts } from '../lib/calc';
-import { type BrokerSettings, isYearInput, type SavingsKind } from '../lib/settings';
+import { type BrokerSettings, isYearInput } from '../lib/settings';
 import { LineSelector } from './LineSelector';
 
 interface Props {
@@ -51,7 +51,7 @@ function AccountsSection({
     update({ excludedAccounts: excluded });
   };
 
-  const setKind = (id: number, kind: SavingsKind) =>
+  const setKind = (id: number, kind: Availability) =>
     update({ savingsKinds: { ...settings.savingsKinds, [String(id)]: kind } });
 
   if (options.length === 0) {
@@ -61,6 +61,7 @@ function AccountsSection({
   return (
     <ul className="divide-y divide-line-subtle">
       {options.map((account) => {
+        const kind = savingsKindOf(account, settings);
         const included = !settings.excludedAccounts.includes(account.id);
         return (
           <li key={account.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
@@ -79,12 +80,19 @@ function AccountsSection({
             </label>
             {included && (
               <Select
-                className="w-36!"
-                value={savingsKindOf(account, settings)}
-                onChange={(e) => setKind(account.id, e.target.value as SavingsKind)}
+                className="w-56!"
+                value={kind ?? ''}
+                error={kind === null}
+                onChange={(e) => setKind(account.id, e.target.value as Availability)}
                 aria-label={t('settings.kind_for', { name: account.name })}
               >
+                {kind === null && (
+                  <option value="" disabled>
+                    {t('settings.kind_missing')}
+                  </option>
+                )}
                 <option value="available">{t('settings.kind_available')}</option>
+                <option value="home_purchase">{t('settings.kind_home_purchase')}</option>
                 <option value="locked">{t('settings.kind_locked')}</option>
               </Select>
             )}

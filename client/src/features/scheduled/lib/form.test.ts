@@ -22,6 +22,7 @@ function makeAccount(overrides: Partial<Account> = {}): Account {
     account_type_id: null,
     type: '',
     envelope_type: null,
+    availability: null,
     initial_balance: 0,
     opening_date: null,
     closed_at: null,

@@ -47,10 +47,15 @@ export interface Bank {
 
 // ─── Account types ────────────────────────────────────────────────────────────
 
+/** « home_purchase » : bloqué, sauf déblocage anticipé pour la résidence principale (PEE, PERCO…). */
+export type Availability = 'available' | 'home_purchase' | 'locked';
+
 export interface AccountType {
   id: number;
   name: string;
   envelope_type: string | null;
+  /** null : à renseigner. */
+  availability: Availability | null;
   acc_count?: number;
 }
 
@@ -64,6 +69,7 @@ export interface Account {
   account_type_id: number | null;
   type: string;
   envelope_type: string | null;
+  availability: Availability | null;
   initial_balance: number;
   opening_date: string | null;
   closed_at: string | null;

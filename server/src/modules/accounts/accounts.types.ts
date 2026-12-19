@@ -1,3 +1,5 @@
+import type { Availability } from '@cashctrl/types';
+
 export interface Account {
   id: number;
   user_id: number;
@@ -7,6 +9,7 @@ export interface Account {
   bank: string;
   type: string;
   envelope_type: string | null;
+  availability: Availability | null;
   initial_balance: number;
   opening_date: string | null;
   closed_at: string | null;

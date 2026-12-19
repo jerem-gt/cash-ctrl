@@ -2,7 +2,11 @@ import type { Database } from 'better-sqlite3';
 import { Router } from 'express';
 import { z } from 'zod';
 
-import { INSURANCE_OPERATION_TYPES, INSURANCE_SUPPORT_TYPES } from '../../constants.js';
+import {
+  AVAILABILITIES,
+  INSURANCE_OPERATION_TYPES,
+  INSURANCE_SUPPORT_TYPES,
+} from '../../constants.js';
 import { toCents } from '../../lib/money.js';
 import { dateSchema, optionalDateSchema } from '../../lib/validators.js';
 import { currentUserId, requireAuth } from '../../middleware.js';
@@ -139,6 +143,7 @@ export const jsonFullSchema = z.object({
       id: z.number().int().positive(),
       name: z.string().min(1).max(100),
       envelope_type: z.string().nullable().default(null),
+      availability: z.enum(AVAILABILITIES).nullable().default(null),
     }),
   ),
   banks: z.array(

@@ -114,19 +114,43 @@ describe('BrokerSummaryPage', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').excludedAccounts).toEqual([2]);
   });
 
-  it("range l'épargne en disponible puis bloquée, la bourse étant bloquée par défaut", async () => {
+  it("range l'épargne en disponible, débloquable pour l'achat puis bloquée", async () => {
     server.use(
-      http.get('/api/accounts', () => HttpResponse.json([...ACCOUNTS, INVESTMENT_ACCOUNT])),
+      http.get('/api/accounts', () =>
+        HttpResponse.json([
+          ...ACCOUNTS,
+          { ...INVESTMENT_ACCOUNT, name: 'PEE', availability: 'home_purchase' },
+          { ...INVESTMENT_ACCOUNT, id: 41, name: 'PERO', availability: 'locked' },
+        ]),
+      ),
     );
     const { doc } = await renderPage();
-    await screen.findByRole('checkbox', { name: 'Inclure PEA' });
-    const available = doc.getByRole('heading', { name: 'Disponible' });
-    const locked = doc.getByRole('heading', { name: 'Bloquée' });
-    expect(
-      available.compareDocumentPosition(locked) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByLabelText('Disponibilité de PEA')).toHaveValue('locked');
+    await screen.findByRole('checkbox', { name: 'Inclure PEE' });
+    expect(doc.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Disponible',
+      "Débloquable pour l'achat",
+      'Bloquée',
+    ]);
+    expect(doc.getByText("Épargne débloquable pour l'achat")).toBeInTheDocument();
+    expect(screen.getByLabelText('Disponibilité de PEE')).toHaveValue('home_purchase');
     expect(screen.getByLabelText('Disponibilité de Livret A')).toHaveValue('available');
+  });
+
+  it('attend que chaque compte inclus ait une disponibilité', async () => {
+    server.use(
+      http.get('/api/accounts', () =>
+        HttpResponse.json([...ACCOUNTS, { ...INVESTMENT_ACCOUNT, availability: null }]),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<BrokerSummaryPage />);
+    expect(await screen.findByText(/n'ont pas de disponibilité/)).toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Imprimer / PDF' })).toBeDisabled();
+
+    await user.selectOptions(screen.getByLabelText('Disponibilité de PEA'), 'available');
+    expect(screen.getByRole('article', { name: 'Synthèse financière' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Imprimer / PDF' })).toBeEnabled();
   });
 
   it('calcule le patrimoine net : épargne moins capital restant dû', async () => {

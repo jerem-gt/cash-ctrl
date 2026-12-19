@@ -32,6 +32,8 @@ function BrokerSummaryContent({
     () => (summary && accounts ? computeBrokerSummary(summary, settings, accounts) : null),
     [summary, settings, accounts],
   );
+  const missingAvailability = computation?.withoutAvailability ?? [];
+  const isReady = computation !== null && missingAvailability.length === 0;
   const name = settings.name.trim() === '' ? username : settings.name.trim();
 
   // Le navigateur reprend le titre de l'onglet en en-tête imprimé et comme nom du PDF.
@@ -84,7 +86,7 @@ function BrokerSummaryContent({
               <Trash2 size={14} className="mr-1.5" />
               {t('page.clear')}
             </Button>
-            <Button variant="primary" onClick={() => print('document')} disabled={!computation}>
+            <Button variant="primary" onClick={() => print('document')} disabled={!isReady}>
               <Printer size={14} className="mr-1.5" />
               {t('page.print')}
             </Button>
@@ -118,14 +120,33 @@ function BrokerSummaryContent({
             doubleCountRisk={computation.doubleCountRisk}
             loansWithoutSchedule={computation.loansWithoutSchedule}
           />
-          <div className="space-y-5 print:space-y-0">
-            <div className={isChecklistPrint ? 'print:hidden' : undefined}>
-              <BrokerDocument name={name} settings={settings} computation={computation} />
+          {missingAvailability.length > 0 && (
+            <div className="print:hidden">
+              <Alert variant="warning">
+                <p>{t('page.availability_missing')}</p>
+                <ul className="my-2 list-disc pl-5">
+                  {missingAvailability.map((a) => (
+                    <li key={a.id}>
+                      {a.name} · {a.type}
+                    </li>
+                  ))}
+                </ul>
+                <Link to="/settings" className="underline">
+                  {t('page.availability_link')}
+                </Link>
+              </Alert>
             </div>
-            <div className={isChecklistPrint ? undefined : 'print:hidden'}>
-              <DocumentsChecklist computation={computation} onPrint={() => print('checklist')} />
+          )}
+          {isReady && (
+            <div className="space-y-5 print:space-y-0">
+              <div className={isChecklistPrint ? 'print:hidden' : undefined}>
+                <BrokerDocument name={name} settings={settings} computation={computation} />
+              </div>
+              <div className={isChecklistPrint ? undefined : 'print:hidden'}>
+                <DocumentsChecklist computation={computation} onPrint={() => print('checklist')} />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 

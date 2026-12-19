@@ -2,7 +2,13 @@ import { AccountType } from '@cashctrl/types';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Input, Select, showToast } from '@/components/ui';
+import { Button, Input, showToast } from '@/components/ui';
+import {
+  AccountTypeFields,
+  type AccountTypeFieldValues,
+  isAvailabilityMissing,
+  toPayload,
+} from '@/features/settings/components/AccountTypeFields.tsx';
 import { AddCard } from '@/features/settings/components/AddCard.tsx';
 import { SettingsCard } from '@/features/settings/components/SettingsCard.tsx';
 import { SettingsManagerSkeleton } from '@/features/settings/components/SettingsManager.tsx';
@@ -21,22 +27,19 @@ const ENVELOPE_BADGE_CLASSES: Record<string, string> = {
   per: 'bg-info-surface text-info border border-info/30',
 };
 
+const EMPTY_VALUES: AccountTypeFieldValues = { envelopeType: '', availability: '' };
+
 function AccountTypeEditForm({ at, onClose }: Readonly<{ at: AccountType; onClose: () => void }>) {
   const { t } = useTranslation('settings');
   const { t: tc } = useTranslation('common');
   const updateAt = useUpdateAccountType();
   const [name, setName] = useState(at.name);
-  const [envelopeType, setEnvelopeType] = useState(at.envelope_type ?? '');
+  const [values, setValues] = useState<AccountTypeFieldValues>({
+    envelopeType: at.envelope_type ?? '',
+    availability: at.availability ?? '',
+  });
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [nameError, setNameError] = useState(false);
-
-  const envelopeOptions = [
-    { value: '', label: t('account_types.none_envelope') },
-    { value: 'savings', label: t('account_types.savings') },
-    { value: 'investment', label: t('account_types.investment') },
-    { value: 'loan', label: t('account_types.loan') },
-    { value: 'life_insurance', label: t('account_types.life_insurance') },
-    { value: 'per', label: t('account_types.per') },
-  ];
 
   return (
     <form
@@ -47,8 +50,13 @@ function AccountTypeEditForm({ at, onClose }: Readonly<{ at: AccountType; onClos
           return;
         }
         setNameError(false);
+        if (isAvailabilityMissing(values)) {
+          setAvailabilityError(true);
+          showToast(t('account_types.err_no_availability'));
+          return;
+        }
         updateAt.mutate(
-          { id: at.id, name: name.trim(), envelope_type: envelopeType || null },
+          { id: at.id, name: name.trim(), ...toPayload(values) },
           {
             onSuccess: () => {
               onClose();
@@ -73,25 +81,15 @@ function AccountTypeEditForm({ at, onClose }: Readonly<{ at: AccountType; onClos
         autoFocus
         error={nameError}
       />
-      <div>
-        <label
-          htmlFor={`edit-at-envelope-${at.id}`}
-          className="text-[11px] text-content-muted block mb-1"
-        >
-          {t('account_types.envelope_label')}
-        </label>
-        <Select
-          id={`edit-at-envelope-${at.id}`}
-          value={envelopeType}
-          onChange={(e) => setEnvelopeType(e.target.value)}
-        >
-          {envelopeOptions.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <AccountTypeFields
+        idPrefix={`edit-at-${at.id}`}
+        values={values}
+        onChange={(patch) => {
+          setAvailabilityError(false);
+          setValues((v) => ({ ...v, ...patch }));
+        }}
+        availabilityError={availabilityError}
+      />
       <div className="flex gap-2">
         <Button type="submit" variant="primary" size="sm" disabled={updateAt.isPending}>
           {updateAt.isPending ? tc('loading') : tc('save')}
@@ -104,6 +102,23 @@ function AccountTypeEditForm({ at, onClose }: Readonly<{ at: AccountType; onClos
   );
 }
 
+function AvailabilityBadge({ at }: Readonly<{ at: AccountType }>) {
+  const { t } = useTranslation('settings');
+  if (at.envelope_type === 'loan') return null;
+  if (at.availability === null) {
+    return (
+      <span className="text-[10px] rounded px-1.5 py-0.5 font-medium bg-warning-surface text-warning border border-warning/30">
+        {t('account_types.availability_missing')}
+      </span>
+    );
+  }
+  return (
+    <span className="text-[10px] rounded px-1.5 py-0.5 font-medium bg-surface-muted text-content-muted border border-line">
+      {t(`account_types.availability_${at.availability}`)}
+    </span>
+  );
+}
+
 function AccountTypeCard({ at }: Readonly<{ at: AccountType }>) {
   const { t } = useTranslation('settings');
   const [editing, setEditing] = useState(false);
@@ -112,11 +127,22 @@ function AccountTypeCard({ at }: Readonly<{ at: AccountType }>) {
   const accCount = at.acc_count ?? 0;
 
   const envelopeLabels: Record<string, string> = {
+    savings: t('account_types.savings'),
     investment: t('account_types.investment'),
     loan: t('account_types.loan'),
     life_insurance: t('account_types.life_insurance'),
     per: t('account_types.per'),
   };
+
+  const envelopeBadge = at.envelope_type ? (
+    <span
+      className={`text-[10px] rounded px-1.5 py-0.5 font-medium ${ENVELOPE_BADGE_CLASSES[at.envelope_type] ?? 'bg-surface-muted text-content-muted border border-line'}`}
+    >
+      {envelopeLabels[at.envelope_type] ?? at.envelope_type}
+    </span>
+  ) : (
+    <span className="text-[10px] text-content-faint">—</span>
+  );
 
   return (
     <>
@@ -124,15 +150,10 @@ function AccountTypeCard({ at }: Readonly<{ at: AccountType }>) {
         title={at.name}
         icon="🗂️"
         subtitle={
-          at.envelope_type ? (
-            <span
-              className={`text-[10px] rounded px-1.5 py-0.5 font-medium ${ENVELOPE_BADGE_CLASSES[at.envelope_type] ?? 'bg-surface-muted text-content-muted border border-line'}`}
-            >
-              {envelopeLabels[at.envelope_type] ?? at.envelope_type}
-            </span>
-          ) : (
-            <span className="text-[10px] text-content-faint">—</span>
-          )
+          <span className="flex flex-wrap items-center gap-1">
+            {envelopeBadge}
+            <AvailabilityBadge at={at} />
+          </span>
         }
         badge={
           accCount > 0 ? (
@@ -166,19 +187,11 @@ export function AccountTypesManager() {
   const { data: accountTypes = [], isLoading: atsLoading } = useAccountTypes();
   const createAccountType = useCreateAccountType();
   const [newAtName, setNewAtName] = useState('');
-  const [newAtEnvelopeType, setNewAtEnvelopeType] = useState('');
+  const [newValues, setNewValues] = useState(EMPTY_VALUES);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [nameError, setNameError] = useState(false);
 
   if (atsLoading) return <SettingsManagerSkeleton />;
-
-  const envelopeOptions = [
-    { value: '', label: t('account_types.none_envelope') },
-    { value: 'savings', label: t('account_types.savings') },
-    { value: 'investment', label: t('account_types.investment') },
-    { value: 'loan', label: t('account_types.loan') },
-    { value: 'life_insurance', label: t('account_types.life_insurance') },
-    { value: 'per', label: t('account_types.per') },
-  ];
 
   const handleAddAccountType = (e: SubmitEvent) => {
     e.preventDefault();
@@ -188,12 +201,17 @@ export function AccountTypesManager() {
       return;
     }
     setNameError(false);
+    if (isAvailabilityMissing(newValues)) {
+      setAvailabilityError(true);
+      showToast(t('account_types.err_no_availability'));
+      return;
+    }
     createAccountType.mutate(
-      { name: newAtName.trim(), envelope_type: newAtEnvelopeType || null },
+      { name: newAtName.trim(), ...toPayload(newValues) },
       {
         onSuccess: () => {
           setNewAtName('');
-          setNewAtEnvelopeType('');
+          setNewValues(EMPTY_VALUES);
           showToast(t('account_types.success_add'));
         },
       },
@@ -229,25 +247,18 @@ export function AccountTypesManager() {
           </Button>
         </form>
         <div className="mt-2">
-          <label htmlFor="new-at-envelope" className="text-[11px] text-content-muted block mb-1">
-            {t('account_types.envelope_label')}
-          </label>
-          <div className="max-w-56">
-            <Select
-              id="new-at-envelope"
-              value={newAtEnvelopeType}
-              onChange={(e) => setNewAtEnvelopeType(e.target.value)}
-            >
-              {envelopeOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <AccountTypeFields
+            idPrefix="new-at"
+            values={newValues}
+            onChange={(patch) => {
+              setAvailabilityError(false);
+              setNewValues((v) => ({ ...v, ...patch }));
+            }}
+            availabilityError={availabilityError}
+          />
         </div>
       </AddCard>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+      <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-3 items-start">
         {accountTypes.map((at) => (
           <AccountTypeCard key={at.id} at={at} />
         ))}

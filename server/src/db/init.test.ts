@@ -22,6 +22,7 @@ function rollbackTo(db: Database, version: number) {
     db.exec('ALTER TABLE user_settings DROP COLUMN interest_subcategory_id');
     db.exec('ALTER TABLE user_settings DROP COLUMN wire_payment_method_id');
   }
+  if (version <= 11) db.exec('ALTER TABLE account_types DROP COLUMN availability');
   if (version <= 10) db.exec('ALTER TABLE banks DROP COLUMN logo_source');
   if (version <= 9) db.exec('DROP INDEX idx_users_email');
   if (version <= 7) db.exec('ALTER TABLE users DROP COLUMN email');
@@ -130,7 +131,7 @@ describe('initDatabase', () => {
     expect(countFor('categories', adminId)).toBeGreaterThan(0);
     expect(countFor('categories', seededAdminId)).toBe(0);
     expect(countFor('categories', userId)).toBe(0);
-    expect(db.pragma('user_version', { simple: true })).toBe(11);
+    expect(db.pragma('user_version', { simple: true })).toBe(12);
   });
 
   it('migre une base v8 : ajoute le dernier pas TOTP, nul pour les comptes existants', () => {
@@ -144,7 +145,7 @@ describe('initDatabase', () => {
     expect(db.prepare('SELECT totp_last_step FROM users WHERE id = ?').get(userId)).toEqual({
       totp_last_step: null,
     });
-    expect(db.pragma('user_version', { simple: true })).toBe(11);
+    expect(db.pragma('user_version', { simple: true })).toBe(12);
   });
 
   it("migre une base v10 : classe les logos existants en 'upload' (envoyés à la main) ou 'auto'", () => {
@@ -167,7 +168,7 @@ describe('initDatabase', () => {
     expect(source('Manuel')).toBe('upload');
     expect(source('Favicon')).toBe('auto');
     expect(source('Sans')).toBeNull();
-    expect(db.pragma('user_version', { simple: true })).toBe(11);
+    expect(db.pragma('user_version', { simple: true })).toBe(12);
   });
 
   it('une base neuve refuse deux comptes avec le même e-mail, pas deux sans e-mail', () => {
@@ -194,7 +195,7 @@ describe('initDatabase', () => {
 
     initDatabase(db);
 
-    expect(db.pragma('user_version', { simple: true })).toBe(11);
+    expect(db.pragma('user_version', { simple: true })).toBe(12);
     expect(() => insert.run('b', 'same@test.fr')).toThrow(/UNIQUE/);
   });
 
@@ -210,6 +211,23 @@ describe('initDatabase', () => {
 
     expect(() => initDatabase(db)).toThrow(/same@test\.fr/);
     expect(db.pragma('user_version', { simple: true })).toBe(9);
+  });
+
+  it('migre une base v11 : disponibilité des types de compte à renseigner', () => {
+    const db = createDb(':memory:');
+    initDatabase(db);
+    const userId = insertUser(db);
+    db.prepare(
+      "INSERT INTO account_types (user_id, name, envelope_type) VALUES (?, 'PER', 'per')",
+    ).run(userId);
+    rollbackTo(db, 11);
+
+    initDatabase(db);
+
+    const row = db
+      .prepare("SELECT availability FROM account_types WHERE user_id = ? AND name = 'PER'")
+      .get(userId);
+    expect(row).toEqual({ availability: null });
   });
 
   it('laisse les références à null quand les noms sont introuvables', () => {

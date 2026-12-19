@@ -8,7 +8,9 @@
     "clear_title": "Clear settings?",
     "clear_body": "All summary settings (name, selections, entered amounts, free text) will be deleted from this browser.",
     "local_only": "This data stays in this browser: nothing is sent to the server.",
-    "load_error": "Unable to load the summary."
+    "load_error": "Unable to load the summary.",
+    "availability_missing": "These accounts have no availability. Set it in the summary settings, or once and for all on their account type. The document will then be displayed.",
+    "availability_link": "Open Settings (Account types)"
   },
   "settings": {
     "title": "Settings",
@@ -20,7 +22,9 @@
     "include_account": "Include {{name}}",
     "kind_for": "Availability of {{name}}",
     "kind_available": "Available",
+    "kind_home_purchase": "Releasable for the purchase",
     "kind_locked": "Locked",
+    "kind_missing": "To be set",
     "income_title": "Income to include",
     "income_hint": "Monthly average over the period. Tick “Salary” for the income that makes up your salary.",
     "income_none": "No income over the period.",
@@ -84,6 +88,7 @@
     "savings_title": "Accounts and savings",
     "savings_none": "No account included.",
     "available": "Available",
+    "home_purchase": "Releasable for the purchase",
     "locked": "Locked",
     "col_account": "Account",
     "col_bank": "Bank",
@@ -95,6 +100,7 @@
     "sum_commitments": "Loan payments, insurance and included expenses",
     "sum_debt_ratio": "Debt ratio",
     "sum_available": "Available savings",
+    "sum_home_purchase": "Savings releasable for the purchase",
     "sum_locked": "Locked savings",
     "sum_savings": "Total savings",
     "sum_remaining": "Outstanding principal",
