@@ -883,11 +883,11 @@ describe('dossier complété', () => {
     expect(doc.getByText(terms)).toBeInTheDocument();
   });
 
-  it('mentionne un variable au prorata et sa raison', async () => {
+  it('mentionne une année au prorata et sa raison', async () => {
     saveSettings(ME.id, { ...DEFAULT_SETTINGS, jobSince: `${year}-01-01` });
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    const name = `Variable ${year} au prorata`;
+    const name = `Année ${year} au prorata`;
     expect(screen.queryByRole('checkbox', { name })).not.toBeInTheDocument();
     await fill(user, `Variable brut ${year}`, '3250');
     await user.click(screen.getByRole('checkbox', { name }));
@@ -900,7 +900,14 @@ describe('dossier complété', () => {
     expect(doc.queryByText(/période travaillée/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name }));
+    await fill(user, `Participation et intéressement ${year}`, '900');
     await user.clear(screen.getByLabelText(`Variable brut ${year}`));
+    expect(screen.getByRole('checkbox', { name })).toBeChecked();
+    expect(
+      doc.getByRole('columnheader', { name: new RegExp(`^${year}\\s*\\(prorata\\)$`) }),
+    ).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText(`Participation et intéressement ${year}`));
     await fill(user, `Variable brut ${year}`, '3000');
     expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
   });

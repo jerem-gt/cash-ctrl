@@ -286,7 +286,7 @@
     "variable_for": "Variable brut {{year}}",
     "savings_plan_for": "Participation et intéressement {{year}}",
     "prorated": "Prorata",
-    "prorated_for": "Variable {{year}} au prorata",
+    "prorated_for": "Année {{year}} au prorata",
     "prorated_note": "Prorata : période travaillée incomplète.",
     "prorated_note_since": "Prorata : période travaillée incomplète, arrivée en {{date}}."
   }

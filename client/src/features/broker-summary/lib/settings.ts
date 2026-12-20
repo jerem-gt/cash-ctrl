@@ -85,7 +85,7 @@ export interface BrokerSettings {
   /** Variable brut et épargne salariale versés, par année. */
   variableHistory: Record<string, string>;
   savingsPlanHistory: Record<string, string>;
-  /** Années dont le variable couvre une période incomplète. */
+  /** Années dont les montants couvrent une période travaillée incomplète. */
   proratedYears: string[];
   taxYear: string;
   taxSalaries: string;
@@ -259,9 +259,7 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
     payslipVariableGross: amountStr(raw.payslipVariableGross, d.payslipVariableGross),
     variableHistory: amountMap(raw.variableHistory),
     savingsPlanHistory: amountMap(raw.savingsPlanHistory),
-    proratedYears: yearList(raw.proratedYears).filter(
-      (year) => (amountMap(raw.variableHistory)[year] ?? '') !== '',
-    ),
+    proratedYears: yearList(raw.proratedYears),
     taxYear: yearStr(raw.taxYear),
     taxSalaries: amountStr(raw.taxSalaries, d.taxSalaries),
     taxRfr: amountStr(raw.taxRfr, d.taxRfr),

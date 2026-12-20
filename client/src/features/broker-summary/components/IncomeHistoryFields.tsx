@@ -6,7 +6,7 @@ import { DecimalInput } from '@/components/ui';
 import { fmtAmount } from '@/lib/format';
 
 import type { BrokerSettings } from '../lib/settings';
-import { historyYears, recordedSavingsPlan } from '../lib/track-record';
+import { hasAmount, historyRow, historyYears, recordedSavingsPlan } from '../lib/track-record';
 import { FieldGroup } from './SettingsSection';
 
 interface Props {
@@ -30,11 +30,9 @@ export function IncomeHistoryFields({ settings, update, summary }: Readonly<Prop
       placeholder={recorded === null ? undefined : fmtAmount(recorded)}
       value={settings[field][year] ?? ''}
       onChange={(e) => {
-        const isCleared = field === 'variableHistory' && e.target.value === '';
-        update({
-          [field]: { ...settings[field], [year]: e.target.value },
-          ...(isCleared && { proratedYears: withoutYear(year) }),
-        });
+        const patch = { [field]: { ...settings[field], [year]: e.target.value } };
+        const isEmptied = !hasAmount(historyRow(summary, { ...settings, ...patch }, year));
+        update(isEmptied ? { ...patch, proratedYears: withoutYear(year) } : patch);
       }}
     />
   );
@@ -51,26 +49,24 @@ export function IncomeHistoryFields({ settings, update, summary }: Readonly<Prop
         {historyYears().map((year) => (
           <Fragment key={year}>
             <span className="pt-2 text-sm tabular-nums text-content">{year}</span>
-            <div className="space-y-1.5">
-              {cell('variableHistory', year, t('history.variable_for', { year }), null)}
-              {(settings.variableHistory[year] ?? '') !== '' && (
-                <label className="flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 shrink-0 accent-brand-600"
-                    aria-label={t('history.prorated_for', { year })}
-                    checked={settings.proratedYears.includes(year)}
-                    onChange={(e) => toggleProrated(year, e.target.checked)}
-                  />
-                  {t('history.prorated')}
-                </label>
-              )}
-            </div>
+            {cell('variableHistory', year, t('history.variable_for', { year }), null)}
             {cell(
               'savingsPlanHistory',
               year,
               t('history.savings_plan_for', { year }),
               recordedSavingsPlan(summary, settings, year),
+            )}
+            {hasAmount(historyRow(summary, settings, year)) && (
+              <label className="col-span-2 col-start-2 flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 shrink-0 accent-brand-600"
+                  aria-label={t('history.prorated_for', { year })}
+                  checked={settings.proratedYears.includes(year)}
+                  onChange={(e) => toggleProrated(year, e.target.checked)}
+                />
+                {t('history.prorated')}
+              </label>
             )}
           </Fragment>
         ))}

@@ -105,7 +105,7 @@ function IncomeHistory({ rows, jobSince }: Readonly<{ rows: HistoryRow[]; jobSin
   return (
     <div className="space-y-1 print:break-inside-avoid">
       <Scroll>
-        <table className="w-full @max-xl:text-xs @max-xl:[&_td]:pl-2">
+        <table className="w-full @max-xl:text-xs @max-xl:[&_td]:pl-2 @max-xl:[&_thead_th]:pl-2">
           <caption className="pb-1 text-left font-semibold text-content">
             {t('history.title')}
           </caption>
@@ -115,6 +115,12 @@ function IncomeHistory({ rows, jobSince }: Readonly<{ rows: HistoryRow[]; jobSin
               {rows.map((r) => (
                 <th key={r.year} scope="col" className={`${THR} tabular-nums`}>
                   {r.year}
+                  {r.isProrated && (
+                    <span className="block text-xs font-normal @xl:inline print:inline">
+                      {' '}
+                      ({t('history.prorated').toLowerCase()})
+                    </span>
+                  )}
                 </th>
               ))}
             </tr>
@@ -130,12 +136,6 @@ function IncomeHistory({ rows, jobSince }: Readonly<{ rows: HistoryRow[]; jobSin
                   return (
                     <td key={r.year} className={TDR}>
                       {value === null ? t('doc.no_value') : fmt(value)}
-                      {field === 'variable' && r.isProrated && (
-                        <span className="block text-xs text-content-muted @xl:inline print:inline">
-                          {' '}
-                          ({t('history.prorated').toLowerCase()})
-                        </span>
-                      )}
                     </td>
                   );
                 })}

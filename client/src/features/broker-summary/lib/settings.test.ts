@@ -96,10 +96,9 @@ describe('sanitizeSettings', () => {
     expect(result.taxYear).toBe('2025');
     expect(result.loanInsurance).toEqual({ '20': '15' });
     expect(result.notes).toBe('');
-    const prorated = (variableHistory: Record<string, string>) =>
-      sanitizeSettings({ variableHistory, proratedYears: ['2024', '2024', '24', 5] }).proratedYears;
-    expect(prorated({ '2024': '3250' })).toEqual(['2024']);
-    expect(prorated({ '2024': '' })).toEqual([]);
+    expect(sanitizeSettings({ proratedYears: ['2024', '2024', '24', 5] }).proratedYears).toEqual([
+      '2024',
+    ]);
   });
 });
 

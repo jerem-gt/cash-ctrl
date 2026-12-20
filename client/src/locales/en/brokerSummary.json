@@ -286,7 +286,7 @@
     "variable_for": "Gross variable pay {{year}}",
     "savings_plan_for": "Profit sharing {{year}}",
     "prorated": "Pro rata",
-    "prorated_for": "Variable pay {{year}} pro rata",
+    "prorated_for": "Year {{year}} pro rata",
     "prorated_note": "Pro rata: incomplete period worked.",
     "prorated_note_since": "Pro rata: incomplete period worked, joined in {{date}}."
   }

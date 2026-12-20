@@ -88,18 +88,31 @@ describe('buildHistory', () => {
   });
 });
 
-describe('prorata du variable', () => {
+describe('prorata', () => {
   const rows = (proratedYears: string[]) =>
     buildHistory(
       BROKER_SUMMARY,
       settings({ variableHistory: { [previous]: '3250', [current]: '6000' }, proratedYears }),
     );
 
-  it('ne marque que les années cochées dont le variable est saisi', () => {
+  it('ne marque que les années cochées dont un montant est connu', () => {
     expect(rows([older, previous]).map((r) => [r.year, r.isProrated])).toEqual([
       [previous, true],
       [current, false],
     ]);
+  });
+
+  it('vaut aussi pour la participation seule', () => {
+    const history = buildHistory(
+      SUMMARY,
+      settings({ incomeLines: [9], proratedYears: [previous] }),
+    );
+    expect(history[0]).toEqual({
+      year: previous,
+      variable: null,
+      isProrated: true,
+      savingsPlan: 1400,
+    });
   });
 
   it("donne la date d'arrivée si elle explique le prorata", () => {
