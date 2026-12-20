@@ -1,5 +1,4 @@
-import { parseOptionalAmount } from '@/features/broker-summary/lib/project';
-import { isCountInput } from '@/features/broker-summary/lib/settings';
+import { isAmountInput, isCountInput, isRecord, parseOptionalAmount } from '@/lib/amountInput';
 import { calcBorrowable, calcMonthlyPayment, estimateApr } from '@/lib/loanMath';
 import { safeStorage } from '@/lib/safeStorage';
 
@@ -50,20 +49,14 @@ export function addOffer(offers: Offer[]): Offer[] {
 
 const storageKey = (userId: number) => `cashctrl.loanSimulator.${userId}`;
 
-const AMOUNT_RE = /^\d*(?:\.\d*)?$/;
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
-
-const amountStr = (v: unknown): string => (typeof v === 'string' && AMOUNT_RE.test(v) ? v : '');
+const amountStr = (v: unknown): string => (isAmountInput(v) ? v : '');
 
 function sanitizeOffer(raw: Record<string, unknown>, id: number): Offer {
   return {
     id,
     name: typeof raw.name === 'string' ? raw.name : '',
     rate: amountStr(raw.rate),
-    years: typeof raw.years === 'string' && isCountInput(raw.years) ? raw.years : '',
+    years: isCountInput(raw.years) ? raw.years : '',
     insuranceRate: amountStr(raw.insuranceRate),
     bankFees: amountStr(raw.bankFees),
     guaranteeFees: amountStr(raw.guaranteeFees),
@@ -114,7 +107,11 @@ export interface OfferResult {
   /** null sans revenus retenus, comme remainingIncome. */
   debtRatio: number | null;
   remainingIncome: number | null;
+  isOverMax: boolean;
 }
+
+/** Écart toléré avec le plafond : la mensualité est arrondie au centime. */
+const PAYMENT_TOLERANCE = 0.01;
 
 interface Terms {
   rate: number;
@@ -161,10 +158,11 @@ export function computeOffer(
     apr: estimateApr(amount - fees, payment, months),
     debtRatio: finances === null ? null : (finances.commitments + payment) / finances.income,
     remainingIncome: finances === null ? null : finances.income - finances.commitments - payment,
+    isOverMax: finances !== null && payment > finances.affordablePayment + PAYMENT_TOLERANCE,
   };
 }
 
-/** Montant empruntable sans dépasser le plafond d'endettement ; ne dépend pas du montant saisi. */
+/** Montant empruntable sous le plafond d'endettement, à l'euro inférieur ; ne dépend pas du montant saisi. */
 export function computeBorrowable(
   offer: Offer,
   defaultYears: number | null,
@@ -172,7 +170,9 @@ export function computeBorrowable(
 ): number | null {
   const terms = parseTerms(offer, defaultYears);
   if (terms === null || finances === null) return null;
-  return calcBorrowable(finances.affordablePayment, terms.rate, terms.insuranceRate, terms.months);
+  return Math.floor(
+    calcBorrowable(finances.affordablePayment, terms.rate, terms.insuranceRate, terms.months),
+  );
 }
 
 /** Position de la plus basse valeur ; null s'il n'y a rien à comparer ou en cas d'égalité. */

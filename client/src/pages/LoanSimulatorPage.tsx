@@ -5,8 +5,12 @@ import { Link } from 'react-router';
 
 import { Alert, Button, Card, ConfirmModal, DecimalInput, FormGroup } from '@/components/ui';
 import { useBrokerSummary } from '@/features/broker-summary/hooks/useBrokerSummary';
-import { computeBrokerSummary, withDefaultExpenses } from '@/features/broker-summary/lib/calc';
-import { computeProject, parseOptionalAmount } from '@/features/broker-summary/lib/project';
+import {
+  computeBrokerSummary,
+  MAX_DEBT_RATIO,
+  withDefaultExpenses,
+} from '@/features/broker-summary/lib/calc';
+import { computeProject, type ProjectComputation } from '@/features/broker-summary/lib/project';
 import { loadSettings } from '@/features/broker-summary/lib/settings';
 import { OfferCard } from '@/features/loan-simulator/components/OfferCard';
 import { useLoanSimulation } from '@/features/loan-simulator/hooks/useLoanSimulation';
@@ -18,7 +22,28 @@ import {
   MAX_OFFERS,
 } from '@/features/loan-simulator/lib/simulation';
 import { useMe } from '@/hooks/useAuth';
-import { fmtCurrency } from '@/lib/format';
+import { parseOptionalAmount } from '@/lib/amountInput';
+import { fmtCurrency, fmtPercent } from '@/lib/format';
+
+function AmountHint({ project }: Readonly<{ project: ProjectComputation }>) {
+  const { t } = useTranslation('loanSimulator');
+  if (project.price === null) return t('amount.hint');
+  if (project.loanAmount === null) return t('amount.no_down_payment');
+  if (project.loanAmount === 0) return t('amount.nothing_to_borrow');
+  return t('amount.from_project', { amount: fmtCurrency(project.loanAmount) });
+}
+
+function AffordablePayment({ amount }: Readonly<{ amount: number }>) {
+  const { t } = useTranslation('loanSimulator');
+  const max = fmtPercent(MAX_DEBT_RATIO);
+  return (
+    <p className="mt-3 text-sm text-content-secondary">
+      {amount === 0
+        ? t('amount.no_margin', { max })
+        : t('amount.affordable', { max, amount: fmtCurrency(amount) })}
+    </p>
+  );
+}
 
 function LoanSimulatorContent({ userId }: Readonly<{ userId: number }>) {
   const { t } = useTranslation('loanSimulator');
@@ -96,16 +121,15 @@ function LoanSimulatorContent({ userId }: Readonly<{ userId: number }>) {
               id="simulator-amount"
               aria-describedby="simulator-amount-hint"
               value={simulation.amount}
-              placeholder={project.loanAmount === null ? undefined : String(project.loanAmount)}
+              placeholder={project.loanAmount ? String(project.loanAmount) : undefined}
               onChange={(e) => setAmount(e.target.value)}
             />
           </FormGroup>
         </div>
         <p id="simulator-amount-hint" className="mt-2 text-xs text-content-muted">
-          {project.loanAmount === null
-            ? t('amount.hint')
-            : t('amount.from_project', { amount: fmtCurrency(project.loanAmount) })}
+          <AmountHint project={project} />
         </p>
+        {finances !== null && <AffordablePayment amount={finances.affordablePayment} />}
       </Card>
 
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 xl:grid-cols-3">

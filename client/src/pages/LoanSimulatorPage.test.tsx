@@ -56,6 +56,32 @@ describe('LoanSimulatorPage', () => {
     expect(first.getByText(/Empruntable à 35 %/)).toHaveTextContent(/181 047/);
   });
 
+  it('affiche la mensualité possible, ou dit que les charges atteignent déjà le plafond', async () => {
+    saveProject();
+    const { unmount } = await renderPage();
+    expect(await screen.findByText(/Mensualité possible à 35 %/)).toHaveTextContent(/1 050,00/);
+    unmount();
+
+    saveSettings(ME.id, {
+      ...DEFAULT_SETTINGS,
+      incomeLines: [2],
+      expenseLines: [5, 3],
+      expenseChosen: true,
+    });
+    await renderPage();
+    expect(await screen.findByText(/Vos charges atteignent déjà 35 %/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['', /L'apport n'est pas renseigné dans la synthèse/],
+    ['250000', /l'apport couvre tout le projet/],
+  ])("explique l'absence de montant pour un apport « %s »", async (projectDownPayment, message) => {
+    saveSettings(ME.id, { ...DEFAULT_SETTINGS, projectPrice: '220000', projectDownPayment });
+    await renderPage();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText('Montant à emprunter')).not.toHaveAttribute('placeholder');
+  });
+
   it('calcule sans la synthèse, et invite à y retenir des revenus', async () => {
     const user = userEvent.setup();
     await renderPage();

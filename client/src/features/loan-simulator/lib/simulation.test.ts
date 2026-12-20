@@ -73,6 +73,20 @@ describe('computeBorrowable', () => {
     expect(computeOffer(offer(), borrowable, null, null)?.payment).toBeCloseTo(1500, 1);
   });
 
+  it("ne déclenche jamais l'alerte une fois reporté dans le montant", () => {
+    for (let payment = 500; payment < 600; payment += 0.37) {
+      const finances = { income: payment / 0.35, commitments: 0, affordablePayment: payment };
+      const borrowable = computeBorrowable(offer(), null, finances);
+      expect(computeOffer(offer(), borrowable, null, finances)?.isOverMax).toBe(false);
+      expect(computeOffer(offer(), (borrowable ?? 0) + 10, null, finances)?.isOverMax).toBe(true);
+    }
+  });
+
+  it('alerte dès que les charges atteignent déjà le plafond', () => {
+    const finances = { income: 2000, commitments: 900, affordablePayment: 0 };
+    expect(computeOffer(offer(), 10000, null, finances)?.isOverMax).toBe(true);
+  });
+
   it('vaut zéro sans marge et reste inconnu sans revenus', () => {
     expect(computeBorrowable(offer(), null, { ...FINANCES, affordablePayment: 0 })).toBe(0);
     expect(computeBorrowable(offer(), null, null)).toBeNull();

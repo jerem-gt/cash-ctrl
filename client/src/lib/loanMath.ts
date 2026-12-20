@@ -23,7 +23,11 @@ export function calcBorrowable(
 
 /** TAEG estimé : taux qui égalise le capital reçu, frais déduits, et les mensualités ; null hors bornes. */
 export function estimateApr(received: number, payment: number, months: number): number | null {
-  if (received <= 0 || months <= 0 || payment * months < received) return null;
+  if (received <= 0 || months <= 0) return null;
+  const missing = received - payment * months;
+  // Un prêt gratuit peut manquer de quelques centimes : la mensualité est arrondie.
+  if (missing > months * 0.005) return null;
+  if (missing >= 0) return 0;
   const presentValue = (i: number) => (payment * (1 - (1 + i) ** -months)) / i;
   let low = 0;
   let high = 0.1;

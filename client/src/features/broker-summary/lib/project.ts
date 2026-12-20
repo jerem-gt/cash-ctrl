@@ -1,16 +1,11 @@
 import type { TFunction } from 'i18next';
 
+import { parseOptionalAmount } from '@/lib/amountInput';
 import { isRealDate } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
 
 import { type BrokerComputation, isMainHomePurchase } from './calc';
 import type { BrokerSettings } from './settings';
-
-/** Montant facultatif : null si le champ est vide, 0 accepté (« aucun apport »). */
-export function parseOptionalAmount(raw: string): number | null {
-  const n = Number.parseFloat(raw);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
 
 /** Âge révolu à la date donnée ; null si la naissance est absente, invalide ou future. */
 export function ageAt(birthDate: string, at: string): number | null {

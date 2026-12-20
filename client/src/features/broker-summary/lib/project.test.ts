@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ageAt, computeProject, parseOptionalAmount } from './project';
+import { ageAt, computeProject } from './project';
 import { type BrokerSettings, DEFAULT_SETTINGS } from './settings';
 
 const SAVINGS = { availableTotal: 30000, homePurchaseTotal: 10000 };
@@ -17,14 +17,6 @@ describe('ageAt', () => {
     expect(ageAt('', '2026-06-15')).toBeNull();
     expect(ageAt('1990-02-30', '2026-06-15')).toBeNull();
     expect(ageAt('2030-01-01', '2026-06-15')).toBeNull();
-  });
-});
-
-describe('parseOptionalAmount', () => {
-  it('distingue un champ vide de zéro', () => {
-    expect(parseOptionalAmount('')).toBeNull();
-    expect(parseOptionalAmount('.')).toBeNull();
-    expect(parseOptionalAmount('0')).toBe(0);
   });
 });
 

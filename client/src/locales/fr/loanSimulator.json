@@ -16,6 +16,10 @@
   "amount": {
     "label": "Montant à emprunter",
     "hint": "Prix, travaux et frais de notaire, moins l'apport.",
+    "no_down_payment": "L'apport n'est pas renseigné dans la synthèse : indiquez-le (0 s'il n'y en a pas), ou saisissez un montant ici.",
+    "nothing_to_borrow": "Dans la synthèse, l'apport couvre tout le projet : il n'y a rien à emprunter. Saisissez un montant pour simuler quand même.",
+    "affordable": "Mensualité possible à {{max}} d'endettement, assurance comprise : {{amount}}",
+    "no_margin": "Vos charges atteignent déjà {{max}} de vos revenus : aucune mensualité ne tient sous ce plafond.",
     "from_project": "Laissé vide, il reprend celui de la synthèse : {{amount}}."
   },
   "offer": {

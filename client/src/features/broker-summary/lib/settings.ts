@@ -1,5 +1,6 @@
 import type { Availability } from '@cashctrl/types';
 
+import { isAmountInput, isCountInput, isRecord } from '@/lib/amountInput';
 import { isAvailability } from '@/lib/availability';
 import { isRealDate } from '@/lib/dateUtils';
 import { safeStorage } from '@/lib/safeStorage';
@@ -111,26 +112,18 @@ export const DEFAULT_SETTINGS: BrokerSettings = {
 
 export const storageKey = (userId: number) => `cashctrl.brokerSummary.${userId}`;
 
-const AMOUNT_RE = /^\d*(?:\.\d*)?$/;
-
 export const isYearInput = (v: string): boolean => /^\d{0,4}$/.test(v);
-/** Petit entier : enfants à charge, durée en années. */
-export const isCountInput = (v: string): boolean => /^\d{0,2}$/.test(v);
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 
 function str(v: unknown, fallback: string): string {
   return typeof v === 'string' ? v : fallback;
 }
 
 function amountStr(v: unknown, fallback: string): string {
-  return typeof v === 'string' && AMOUNT_RE.test(v) ? v : fallback;
+  return isAmountInput(v) ? v : fallback;
 }
 
 function countStr(v: unknown): string {
-  return typeof v === 'string' && isCountInput(v) ? v : '';
+  return isCountInput(v) ? v : '';
 }
 
 function dateStr(v: unknown): string {
@@ -166,7 +159,7 @@ function amountMap(v: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!isRecord(v)) return out;
   for (const [id, amount] of Object.entries(v)) {
-    if (typeof amount === 'string' && AMOUNT_RE.test(amount)) out[id] = amount;
+    if (isAmountInput(amount)) out[id] = amount;
   }
   return out;
 }

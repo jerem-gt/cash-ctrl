@@ -2,10 +2,11 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Alert, DecimalInput, FormGroup, Input, Select } from '@/components/ui';
+import { isCountInput } from '@/lib/amountInput';
 import { fmtCurrency } from '@/lib/format';
 
 import type { ProjectComputation } from '../lib/project';
-import { type BrokerSettings, isCountInput, PROJECT_TYPES } from '../lib/settings';
+import { type BrokerSettings, PROJECT_TYPES } from '../lib/settings';
 
 interface Props {
   settings: BrokerSettings;

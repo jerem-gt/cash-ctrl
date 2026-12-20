@@ -41,11 +41,13 @@ describe('estimateApr', () => {
   });
 
   it('est nul pour un prêt gratuit', () => {
-    expect(estimateApr(12000, 1000, 12)).toBeCloseTo(0);
+    expect(estimateApr(12000, 1000, 12)).toBe(0);
+    expect(estimateApr(20000, calcMonthlyPayment(20000, 0, 240), 240)).toBe(0);
   });
 
   it("est absent si les frais absorbent l'emprunt ou donnent un taux démesuré", () => {
     expect(estimateApr(-10, 1000, 12)).toBeNull();
+    expect(estimateApr(13000, 1000, 12)).toBeNull();
     expect(estimateApr(100, 1000, 12)).toBeNull();
   });
 });

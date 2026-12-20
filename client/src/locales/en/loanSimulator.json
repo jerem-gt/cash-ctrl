@@ -16,6 +16,10 @@
   "amount": {
     "label": "Amount to borrow",
     "hint": "Price, works and notary fees, minus the down payment.",
+    "no_down_payment": "The down payment is missing from the summary: enter it there (0 if there is none), or enter an amount here.",
+    "nothing_to_borrow": "In the summary, the down payment covers the whole project: there is nothing to borrow. Enter an amount to simulate anyway.",
+    "affordable": "Affordable payment at a {{max}} debt ratio, insurance included: {{amount}}",
+    "no_margin": "Your commitments already reach {{max}} of your income: no payment fits under this limit.",
     "from_project": "If left empty, the amount from the summary is used: {{amount}}."
   },
   "offer": {

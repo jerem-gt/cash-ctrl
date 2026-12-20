@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { Alert, Button, Card, ConfirmModal, Skeleton } from '@/components/ui';
+import { Alert, Button, buttonClass, Card, ConfirmModal, Skeleton } from '@/components/ui';
 import { BrokerDocument } from '@/features/broker-summary/components/BrokerDocument';
 import { BrokerSettingsPanel } from '@/features/broker-summary/components/BrokerSettingsPanel';
 import { DocumentsChecklist } from '@/features/broker-summary/components/DocumentsChecklist';
@@ -92,10 +92,7 @@ function BrokerSummaryContent({
             <p className="text-sm text-content-subtle mt-0.5">{t('page.subtitle')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link
-              to="/reports/loan-simulator"
-              className="inline-flex items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-content transition-all duration-100 hover:bg-surface-muted"
-            >
+            <Link to="/reports/loan-simulator" className={buttonClass()}>
               <Calculator size={14} className="mr-1.5" />
               {t('page.simulate')}
             </Link>

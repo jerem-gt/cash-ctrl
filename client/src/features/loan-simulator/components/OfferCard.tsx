@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Card, DecimalInput, FormGroup, IconButton, Input } from '@/components/ui';
-import { isCountInput } from '@/features/broker-summary/lib/settings';
+import { isCountInput } from '@/lib/amountInput';
 
 import type { Offer, OfferField, OfferResult } from '../lib/simulation';
 import { OfferResults } from './OfferResults';

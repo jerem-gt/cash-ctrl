@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Alert } from '@/components/ui';
+import { Alert, Badge } from '@/components/ui';
 import { MAX_DEBT_RATIO } from '@/features/broker-summary/lib/calc';
 import { fmt, fmtCurrency, fmtPercent } from '@/lib/format';
 
@@ -18,14 +18,6 @@ function Row({
       <dt>{label}</dt>
       <dd className="shrink-0 tabular-nums">{children}</dd>
     </div>
-  );
-}
-
-function Badge({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <span className="rounded-full bg-success-surface px-2 py-0.5 text-[11px] font-medium text-success">
-      {children}
-    </span>
   );
 }
 
@@ -47,7 +39,6 @@ export function OfferResults({
 }: Readonly<Props>) {
   const { t } = useTranslation('loanSimulator');
   const max = fmtPercent(MAX_DEBT_RATIO);
-  const isOverMax = (result?.debtRatio ?? 0) > MAX_DEBT_RATIO;
   return (
     <div className="space-y-3 border-t border-line-subtle pt-4">
       {result === null ? (
@@ -65,8 +56,8 @@ export function OfferResults({
           </div>
           {isCompared && (
             <div className="flex flex-wrap gap-1.5 empty:hidden md:min-h-5.5 md:empty:flex">
-              {isLowestPayment && <Badge>{t('result.lowest_payment')}</Badge>}
-              {isLowestCost && <Badge>{t('result.lowest_cost')}</Badge>}
+              {isLowestPayment && <Badge variant="green">{t('result.lowest_payment')}</Badge>}
+              {isLowestCost && <Badge variant="green">{t('result.lowest_cost')}</Badge>}
             </div>
           )}
           <dl className="divide-y divide-line-subtle">
@@ -79,7 +70,7 @@ export function OfferResults({
             {result.apr !== null && <Row label={t('result.apr')}>{fmtPercent(result.apr)}</Row>}
             {result.debtRatio !== null && (
               <Row label={t('result.debt_ratio')} strong>
-                <span className={isOverMax ? 'text-danger' : undefined}>
+                <span className={result.isOverMax ? 'text-danger' : undefined}>
                   {fmtPercent(result.debtRatio)}
                 </span>
               </Row>
@@ -88,7 +79,7 @@ export function OfferResults({
               <Row label={t('result.remaining_income')}>{fmt(result.remainingIncome)}</Row>
             )}
           </dl>
-          {isOverMax && <Alert variant="warning">{t('result.over_max', { max })}</Alert>}
+          {result.isOverMax && <Alert variant="warning">{t('result.over_max', { max })}</Alert>}
         </>
       )}
       {borrowable !== null && (

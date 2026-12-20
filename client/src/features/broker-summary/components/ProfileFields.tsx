@@ -2,9 +2,10 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { FormGroup, Input, Select } from '@/components/ui';
+import { isCountInput } from '@/lib/amountInput';
 import { today } from '@/lib/dateUtils';
 
-import { type BrokerSettings, CONTRACTS, FAMILY_STATUSES, isCountInput } from '../lib/settings';
+import { type BrokerSettings, CONTRACTS, FAMILY_STATUSES } from '../lib/settings';
 
 interface Props {
   settings: BrokerSettings;
