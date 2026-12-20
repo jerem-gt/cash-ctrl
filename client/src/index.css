@@ -1,10 +1,11 @@
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/dm-sans';
 @import 'tailwindcss';
+@custom-variant in-dark-theme (&:is(.dark *));
 /* Le thème sombre ne s'applique qu'à l'écran : l'impression reste toujours en clair. */
 @custom-variant dark {
   @media screen {
-    &:is(.dark *) {
+    @variant in-dark-theme {
       @slot;
     }
   }
