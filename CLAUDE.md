@@ -27,7 +27,7 @@
 
 ### Hook pre-commit
 
-Le projet utilise Husky et lint-staged pour corriger automatiquement les problèmes de lint avant chaque commit. Le hook exécute `lint-staged` qui applique ESLint et Stylelint sur les fichiers stagés.
+Le projet utilise Husky et lint-staged pour corriger automatiquement les problèmes de lint avant chaque commit. Le hook exécute `lint-staged` sur les fichiers stagés : ESLint puis Prettier pour le TS/JS, Prettier seul pour le CSS (pas de Stylelint, Sonar contrôle le CSS).
 
 ### CI (`.github/workflows/ci.yml`) et fichiers communs avec shelf-ctrl
 
