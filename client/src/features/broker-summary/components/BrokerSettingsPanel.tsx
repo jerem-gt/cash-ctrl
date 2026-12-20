@@ -9,13 +9,13 @@ import { fmtCurrency, fmtPercent } from '@/lib/format';
 import {
   type BrokerComputation,
   enteredSalarySource,
+  isMainHomePurchase,
   isRentLine,
   isReplacedLine,
   isSalaryLine,
   isSavingsPlanLine,
   lineKey,
   parseAmount,
-  purchaseEndsRent,
   savingsKindOf,
   selectableAccounts,
   VARIABLE_NET_RATE,
@@ -342,7 +342,11 @@ export function BrokerSettingsPanel({
           ]}
           emptyLabel={t('settings.expense_none')}
           onToggle={(line, checked) =>
-            updateExpense(line, checked, checked && isRentLine(line) && purchaseEndsRent(settings))
+            updateExpense(
+              line,
+              checked,
+              checked && isRentLine(line) && isMainHomePurchase(settings),
+            )
           }
         />
         {summary.loans.length > 0 && (

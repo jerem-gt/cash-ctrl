@@ -1,6 +1,6 @@
 import { isRealDate } from '@/lib/dateUtils';
 
-import type { BrokerComputation } from './calc';
+import { type BrokerComputation, isMainHomePurchase } from './calc';
 import type { BrokerSettings } from './settings';
 
 /** Montant facultatif : null si le champ est vide, 0 accepté (« aucun apport »). */
@@ -27,7 +27,7 @@ export interface ProjectComputation {
   totalCost: number | null;
   /** null tant que le prix ou l'apport est inconnu. */
   loanAmount: number | null;
-  /** Épargne disponible et débloquable moins l'apport ; négative si l'apport la dépasse. */
+  /** Épargne mobilisable pour ce type d'achat moins l'apport ; négative si l'apport la dépasse. */
   savingsAfter: number | null;
   /** Part de l'apport que l'épargne ne couvre pas ; null si elle suffit. */
   shortfall: number | null;
@@ -43,7 +43,8 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
   const works = parseOptionalAmount(s.projectWorks);
   const notaryFees = parseOptionalAmount(s.projectNotaryFees);
   const downPayment = parseOptionalAmount(s.projectDownPayment);
-  const usableSavings = roundCents(savings.availableTotal + savings.homePurchaseTotal);
+  const releasable = isMainHomePurchase(s) ? savings.homePurchaseTotal : 0;
+  const usableSavings = roundCents(savings.availableTotal + releasable);
   const uncovered = roundCents((downPayment ?? 0) - Math.max(0, usableSavings));
   const totalCost = price === null ? null : price + (works ?? 0) + (notaryFees ?? 0);
   return {

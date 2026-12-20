@@ -30,15 +30,15 @@ export const isSalaryLine = (line: BrokerSummaryLine): boolean =>
 
 const isBonusLine = (line: BrokerSummaryLine): boolean => BONUS_RE.test(line.subcategory.trim());
 
-/** Le loyer prend fin avec l'achat d'une résidence principale, pas d'un autre bien. */
-export const purchaseEndsRent = (s: BrokerSettings): boolean =>
+/** Résidence principale ou type non précisé : met fin au loyer et débloque l'épargne salariale. */
+export const isMainHomePurchase = (s: BrokerSettings): boolean =>
   s.projectType === '' || s.projectType === 'main_home';
 
 /** Charges jamais choisies : retient le loyer, marqué « S'arrête » si l'achat y met fin. */
 export function withDefaultExpenses(s: BrokerSettings, summary: BrokerSummary): BrokerSettings {
   if (s.expenseChosen) return s;
   const rent = summary.expense.filter(isRentLine).map(lineKey);
-  return { ...s, expenseLines: rent, endingLines: purchaseEndsRent(s) ? rent : [] };
+  return { ...s, expenseLines: rent, endingLines: isMainHomePurchase(s) ? rent : [] };
 }
 
 /** Montant saisi → nombre strictement positif, sinon null. */

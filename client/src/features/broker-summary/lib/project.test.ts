@@ -67,6 +67,15 @@ describe('computeProject', () => {
     expect(shortfall('1000')).toBe(1000);
   });
 
+  it("ne compte l'épargne débloquable que pour une résidence principale", () => {
+    const after = (projectType: BrokerSettings['projectType']) =>
+      project({ projectType, projectDownPayment: '35000' });
+    expect(after('')).toMatchObject({ savingsAfter: 5000, shortfall: null });
+    expect(after('main_home')).toMatchObject({ savingsAfter: 5000, shortfall: null });
+    expect(after('second_home')).toMatchObject({ savingsAfter: -5000, shortfall: 5000 });
+    expect(after('rental')).toMatchObject({ savingsAfter: -5000, shortfall: 5000 });
+  });
+
   it("n'emprunte jamais un montant négatif", () => {
     expect(project({ projectPrice: '10000', projectDownPayment: '20000' }).loanAmount).toBe(0);
   });
