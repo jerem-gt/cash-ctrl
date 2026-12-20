@@ -4,16 +4,9 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isRealDate, today } from '@/lib/dateUtils';
-import {
-  fmt,
-  fmtCurrency,
-  fmtDate,
-  fmtMonthYear,
-  fmtPercent,
-  fmtPhone,
-  formatNumber,
-} from '@/lib/format';
+import { fmt, fmtCurrency, fmtDate, fmtMonthYear, fmtPercent, fmtPhone } from '@/lib/format';
 
+import { type Fact, textFact, useProjectFacts } from '../hooks/useProjectFacts';
 import {
   type BrokerComputation,
   groupPlainAccounts,
@@ -176,6 +169,22 @@ function SavingsGroup({
   const detailOf = useHomeSavingsDetail(rates);
   const { t } = useTranslation('brokerSummary');
   if (rows.length === 0) return null;
+  if (rows.length === 1) {
+    const [{ account, amount }] = rows;
+    const details = [account.bank, account.type, detailOf(account)].filter(Boolean).join(' · ');
+    return (
+      <div className="pt-1 print:break-inside-avoid">
+        <h4 className="font-semibold text-content">{title}</h4>
+        <p className="flex items-baseline justify-between gap-4 py-2 print:py-1">
+          <span className="min-w-0">
+            {account.name}
+            {details !== '' && <span className="text-content-muted"> · {details}</span>}
+          </span>
+          <span className="shrink-0 tabular-nums">{fmtCurrency(amount)}</span>
+        </p>
+      </div>
+    );
+  }
   const { groups, detailed } = groupPlainAccounts(rows);
   return (
     <div className="space-y-1 print:break-inside-avoid">
@@ -264,12 +273,6 @@ function SummaryRow({
   );
 }
 
-interface Fact {
-  label: string;
-  value: string;
-  strong?: boolean;
-}
-
 /** Faits courts en grille ; rien ne s'imprime quand aucun n'est renseigné. */
 function FactSection({ title, facts }: Readonly<{ title: string; facts: (Fact | null)[] }>) {
   const shown = facts.filter((f) => f !== null);
@@ -284,6 +287,11 @@ function FactSection({ title, facts }: Readonly<{ title: string; facts: (Fact | 
               className={`wrap-break-word ${f.strong === true ? 'font-semibold text-brand-800' : 'font-medium'}`}
             >
               {f.value}
+              {f.detail !== undefined && f.detail !== '' && (
+                <span className="block text-xs font-normal text-content-muted print:text-[0.65rem]/snug">
+                  {f.detail}
+                </span>
+              )}
             </dd>
           </div>
         ))}
@@ -323,9 +331,6 @@ function Contact({ phone, email }: Readonly<{ phone: string; email: string }>) {
   );
 }
 
-const textFact = (label: string, value: string): Fact | null =>
-  value.trim() === '' ? null : { label, value: value.trim() };
-
 function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
   const { t } = useTranslation('brokerSummary');
   const age = ageAt(s.birthDate, today());
@@ -355,45 +360,6 @@ function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
   ];
 }
 
-function useProjectFacts(s: BrokerSettings, p: ProjectComputation): (Fact | null)[] {
-  const { t } = useTranslation('brokerSummary');
-  const money = (label: string, amount: number | null, strong = false): Fact | null =>
-    amount === null ? null : { label, value: fmtCurrency(amount), strong };
-  const surface = parseAmount(s.projectSurface);
-  const priceFact: Fact | null =
-    p.price === null || p.priceMin === null
-      ? money(t('project.price'), p.price)
-      : {
-          label: t('project.price'),
-          value: t('project.price_range', { min: fmt(p.priceMin), max: fmt(p.price) }),
-        };
-  const hasExtras = (p.works ?? 0) + (p.notaryFees ?? 0) > 0;
-  return [
-    s.projectType === ''
-      ? null
-      : { label: t('project.type'), value: t(`project.type_${s.projectType}`) },
-    textFact(t('project.location'), s.projectLocation),
-    surface === null
-      ? null
-      : {
-          label: t('project.surface_fact'),
-          value: `${formatNumber(surface, { maximumFractionDigits: 1 })} m²`,
-        },
-    priceFact,
-    money(t('project.works'), p.works),
-    money(t('project.notary_fees'), p.notaryFees),
-    money(t('project.total_cost'), hasExtras ? p.totalCost : null),
-    money(t('project.down_payment'), p.downPayment),
-    textFact(t('project.down_payment_source'), s.projectDownPaymentSource),
-    money(t('project.loan_amount'), p.loanAmount, true),
-    p.years === null || p.years === 0
-      ? null
-      : { label: t('project.duration'), value: t('project.duration_value', { count: p.years }) },
-    textFact(t('project.timeline'), s.projectTimeline),
-    money(t('project.savings_after'), p.savingsAfter, true),
-  ];
-}
-
 export function BrokerDocument({
   name,
   summary,
@@ -410,7 +376,7 @@ export function BrokerDocument({
   const phone = fmtPhone(settings.phone);
   const email = settings.email.trim();
   const profileFacts = useProfileFacts(settings);
-  const projectFacts = useProjectFacts(settings, project);
+  const projectFacts = useProjectFacts(settings, project, c);
 
   const incomeName = (row: IncomeRow): string => {
     if (row.line !== null) return lineName(row.line, uncategorized);
@@ -546,7 +512,7 @@ export function BrokerDocument({
       </footer>
 
       {/* Page 2 : le détail des chiffres de la synthèse. */}
-      <div className="space-y-6 print:break-before-page print:space-y-4">
+      <div className="space-y-6 print:break-before-page print:space-y-3">
         <p aria-hidden="true" className="hidden justify-between text-content-muted print:flex">
           <span>{name}</span>
           <span>{t('doc.detail')}</span>

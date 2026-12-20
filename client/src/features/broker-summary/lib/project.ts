@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { computeOffer, type OfferResult } from '@/features/loan-simulator/lib/simulation';
 import { parseOptionalAmount } from '@/lib/amountInput';
 import { isRealDate } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
@@ -76,4 +77,38 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
     savingsAfter: downPayment === null ? null : roundCents(usableSavings - downPayment),
     shortfall: uncovered > 0 ? uncovered : null,
   };
+}
+
+type Budget = Pick<BrokerComputation, 'incomeTotal' | 'monthlyCommitments' | 'affordablePayment'>;
+
+/** Mensualité et endettement après projet, calculés comme dans le simulateur ; null sans montant, durée ou taux. */
+export function computeFinancing(
+  s: BrokerSettings,
+  project: Pick<ProjectComputation, 'loanAmount' | 'years'>,
+  c: Budget,
+): Pick<OfferResult, 'payment' | 'debtRatio'> | null {
+  const offer = {
+    id: 1,
+    name: '',
+    rate: s.projectRate,
+    years: '',
+    insuranceRate: s.projectInsuranceRate,
+    bankFees: '',
+    guaranteeFees: '',
+  };
+  const finances =
+    c.affordablePayment === null
+      ? null
+      : {
+          income: c.incomeTotal,
+          commitments: c.monthlyCommitments,
+          affordablePayment: c.affordablePayment,
+        };
+  return computeOffer(offer, project.loanAmount, project.years, finances);
+}
+
+/** Surfaces saisies, de la plus petite à la plus grande : une ou deux valeurs. */
+export function surfaceRange(s: BrokerSettings): number[] {
+  const values = [s.projectSurfaceMin, s.projectSurface].map(parseAmount).filter((v) => v !== null);
+  return [...new Set(values)].toSorted((a, b) => a - b);
 }

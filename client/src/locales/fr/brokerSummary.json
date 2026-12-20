@@ -165,13 +165,25 @@
     "surface": "Surface (m²)",
     "surface_fact": "Surface",
     "price_min": "Prix minimum",
-    "price_min_hint": "Prix minimum : facultatif, pour une fourchette. Les calculs se font sur le prix du bien.",
-    "price_range": "{{min}} à {{max}}",
+    "price_min_hint": "Minimums : facultatifs, pour une fourchette. Les calculs se font sur le prix du bien.",
     "down_payment_source": "Origine de l'apport",
     "down_payment_source_placeholder": "PEL et assurance-vie…",
     "timeline": "Calendrier",
     "timeline_placeholder": "Début 2027…",
-    "price_min_ignored": "Le prix minimum n'est pas imprimé : il doit être inférieur au prix du bien, à saisir aussi."
+    "price_min_ignored": "Le prix minimum n'est pas imprimé : il doit être inférieur au prix du bien, à saisir aussi.",
+    "surface_min": "Surface minimum (m²)",
+    "rate": "Taux envisagé (%)",
+    "insurance_rate": "Taux d'assurance (%)",
+    "rate_hint": "Taux : facultatifs. Avec le taux envisagé, la mensualité et l'endettement après projet sont estimés. L'assurance est comptée sur le capital emprunté.",
+    "range": "{{min}} à {{max}}",
+    "including_works": "travaux {{amount}}",
+    "including_notary_fees": "notaire {{amount}}",
+    "over": "sur {{duration}}",
+    "at_rate": "à {{rate}}",
+    "payment": "Mensualité estimée",
+    "with_insurance": "assurance comprise",
+    "without_insurance": "hors assurance",
+    "debt_ratio": "{{rate}} d'endettement"
   },
   "doc": {
     "title": "Synthèse financière",
@@ -265,7 +277,7 @@
     "private_note": "Pense-bête pour vous, non imprimé avec la synthèse."
   },
   "history": {
-    "title": "Variable et épargne salariale par année",
+    "title": "Variable et épargne salariale par année de versement",
     "hint": "Facultatif. Montre que ces revenus reviennent chaque année ; les trois dernières années renseignées sont imprimées. La participation est reprise de vos transactions, sauf si elle est décochée plus haut ; votre saisie la remplace.",
     "year": "Année",
     "variable": "Variable brut",
@@ -274,7 +286,7 @@
     "savings_plan_for": "Participation et intéressement {{year}}",
     "prorated": "Prorata",
     "prorated_for": "Variable {{year}} au prorata",
-    "prorated_note": "Prorata : année incomplète.",
-    "prorated_note_since": "Prorata : année incomplète, arrivée en {{date}}."
+    "prorated_note": "Prorata : période travaillée incomplète.",
+    "prorated_note_since": "Prorata : période travaillée incomplète, arrivée en {{date}}."
   }
 }

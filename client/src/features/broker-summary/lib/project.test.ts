@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ageAt, computeProject } from './project';
+import { ageAt, computeFinancing, computeProject, surfaceRange } from './project';
 import { type BrokerSettings, DEFAULT_SETTINGS } from './settings';
 
 const SAVINGS = { availableTotal: 30000, homePurchaseTotal: 10000 };
@@ -85,5 +85,49 @@ describe('computeProject', () => {
 
   it("n'emprunte jamais un montant négatif", () => {
     expect(project({ projectPrice: '10000', projectDownPayment: '20000' }).loanAmount).toBe(0);
+  });
+});
+
+describe('computeFinancing', () => {
+  const PROJECT = { loanAmount: 120000, years: 20 };
+  const BUDGET = { incomeTotal: 3000, monthlyCommitments: 200, affordablePayment: 850 };
+  const financing = (patch: Partial<BrokerSettings>, project = PROJECT, budget = BUDGET) =>
+    computeFinancing({ ...DEFAULT_SETTINGS, ...patch }, project, budget);
+
+  it("ajoute l'assurance et les engagements gardés", () => {
+    const result = financing({ projectRate: '0', projectInsuranceRate: '0.3' });
+    expect(result?.payment).toBeCloseTo(530, 2);
+    expect(result?.debtRatio).toBeCloseTo(730 / 3000, 5);
+  });
+
+  it('attend un taux, une durée et un montant', () => {
+    expect(financing({})).toBeNull();
+    expect(
+      computeFinancing(
+        { ...DEFAULT_SETTINGS, projectRate: '3' },
+        { ...PROJECT, years: null },
+        BUDGET,
+      ),
+    ).toBeNull();
+    expect(financing({ projectRate: '3' }, { ...PROJECT, loanAmount: 0 })).toBeNull();
+  });
+
+  it("garde la mensualité sans taux d'endettement quand aucun revenu n'est retenu", () => {
+    const budget = { incomeTotal: 0, monthlyCommitments: 0, affordablePayment: null };
+    const result = computeFinancing({ ...DEFAULT_SETTINGS, projectRate: '0' }, PROJECT, budget);
+    expect(result).toMatchObject({ payment: 500, debtRatio: null });
+  });
+});
+
+describe('surfaceRange', () => {
+  const range = (projectSurfaceMin: string, projectSurface: string) =>
+    surfaceRange({ ...DEFAULT_SETTINGS, projectSurfaceMin, projectSurface });
+
+  it("remet la fourchette dans l'ordre et tolère une seule valeur", () => {
+    expect(range('50', '70')).toEqual([50, 70]);
+    expect(range('70', '50')).toEqual([50, 70]);
+    expect(range('50', '')).toEqual([50]);
+    expect(range('60', '60')).toEqual([60]);
+    expect(range('', '')).toEqual([]);
   });
 });

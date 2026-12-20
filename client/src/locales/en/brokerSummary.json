@@ -165,13 +165,25 @@
     "surface": "Floor area (m²)",
     "surface_fact": "Floor area",
     "price_min": "Minimum price",
-    "price_min_hint": "Minimum price: optional, for a range. Calculations use the property price.",
-    "price_range": "{{min}}–{{max}}",
+    "price_min_hint": "Minimums: optional, to show a range. Calculations use the property price.",
     "down_payment_source": "Paid from",
     "down_payment_source_placeholder": "PEL and life insurance…",
     "timeline": "Timeline",
     "timeline_placeholder": "Early 2027…",
-    "price_min_ignored": "The minimum price is not printed: it must be lower than the property price, which is also required."
+    "price_min_ignored": "The minimum price is not printed: it must be lower than the property price, which is also required.",
+    "surface_min": "Minimum floor area (m²)",
+    "rate": "Expected rate (%)",
+    "insurance_rate": "Insurance rate (%)",
+    "rate_hint": "Rates: optional. With the expected rate, the payment and the debt ratio after the project are estimated. Insurance is calculated on the amount borrowed.",
+    "range": "{{min}}–{{max}}",
+    "including_works": "works {{amount}}",
+    "including_notary_fees": "notary {{amount}}",
+    "over": "over {{duration}}",
+    "at_rate": "at {{rate}}",
+    "payment": "Estimated payment",
+    "with_insurance": "insurance included",
+    "without_insurance": "excl. insurance",
+    "debt_ratio": "{{rate}} debt ratio"
   },
   "doc": {
     "title": "Financial summary",
@@ -265,7 +277,7 @@
     "private_note": "Your own reminder, not printed with the summary."
   },
   "history": {
-    "title": "Variable pay and employee savings by year",
+    "title": "Variable pay and employee savings by year of payment",
     "hint": "Optional. Shows that this income comes back every year; the last three years filled in are printed. Profit sharing is taken from your transactions unless unchecked above; your entry replaces it.",
     "year": "Year",
     "variable": "Gross variable pay",
@@ -274,7 +286,7 @@
     "savings_plan_for": "Profit sharing {{year}}",
     "prorated": "Pro rata",
     "prorated_for": "Variable pay {{year}} pro rata",
-    "prorated_note": "Pro rata: incomplete year.",
-    "prorated_note_since": "Pro rata: incomplete year, joined in {{date}}."
+    "prorated_note": "Pro rata: incomplete period worked.",
+    "prorated_note_since": "Pro rata: incomplete period worked, joined in {{date}}."
   }
 }

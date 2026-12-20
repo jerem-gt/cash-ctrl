@@ -46,6 +46,7 @@ const OTHER_PROFILE_FIELDS = [
 ] as const;
 const OTHER_PROJECT_FIELDS = [
   'projectLocation',
+  'projectSurfaceMin',
   'projectSurface',
   'projectPriceMin',
   'projectWorks',
@@ -53,6 +54,8 @@ const OTHER_PROJECT_FIELDS = [
   'projectDownPayment',
   'projectDownPaymentSource',
   'projectYears',
+  'projectRate',
+  'projectInsuranceRate',
   'projectTimeline',
 ] as const;
 

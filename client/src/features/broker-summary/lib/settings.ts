@@ -47,6 +47,8 @@ export interface BrokerSettings {
   firstTimeBuyer: boolean;
   projectType: ProjectType | '';
   projectLocation: string;
+  /** Bas de la fourchette, facultatif. */
+  projectSurfaceMin: string;
   projectSurface: string;
   /** Bas de la fourchette ; les calculs se font sur projectPrice. */
   projectPriceMin: string;
@@ -56,6 +58,9 @@ export interface BrokerSettings {
   projectDownPayment: string;
   projectDownPaymentSource: string;
   projectYears: string;
+  /** Taux annuels en %, hors assurance puis assurance sur le capital initial. */
+  projectRate: string;
+  projectInsuranceRate: string;
   projectTimeline: string;
   /** Comptes écartés : un nouveau compte est donc inclus par défaut. */
   excludedAccounts: number[];
@@ -107,6 +112,7 @@ export const DEFAULT_SETTINGS: BrokerSettings = {
   firstTimeBuyer: false,
   projectType: '',
   projectLocation: '',
+  projectSurfaceMin: '',
   projectSurface: '',
   projectPriceMin: '',
   projectPrice: '',
@@ -115,6 +121,8 @@ export const DEFAULT_SETTINGS: BrokerSettings = {
   projectDownPayment: '',
   projectDownPaymentSource: '',
   projectYears: '',
+  projectRate: '',
+  projectInsuranceRate: '',
   projectTimeline: '',
   excludedAccounts: [],
   savingsKinds: {},
@@ -225,6 +233,7 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
     firstTimeBuyer: raw.firstTimeBuyer === true,
     projectType: oneOf(raw.projectType, PROJECT_TYPES),
     projectLocation: str(raw.projectLocation, d.projectLocation),
+    projectSurfaceMin: amountStr(raw.projectSurfaceMin, d.projectSurfaceMin),
     projectSurface: amountStr(raw.projectSurface, d.projectSurface),
     projectPriceMin: amountStr(raw.projectPriceMin, d.projectPriceMin),
     projectPrice: amountStr(raw.projectPrice, d.projectPrice),
@@ -233,6 +242,8 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
     projectDownPayment: amountStr(raw.projectDownPayment, d.projectDownPayment),
     projectDownPaymentSource: str(raw.projectDownPaymentSource, d.projectDownPaymentSource),
     projectYears: countStr(raw.projectYears),
+    projectRate: amountStr(raw.projectRate, d.projectRate),
+    projectInsuranceRate: amountStr(raw.projectInsuranceRate, d.projectInsuranceRate),
     projectTimeline: str(raw.projectTimeline, d.projectTimeline),
     excludedAccounts: intList(raw.excludedAccounts),
     savingsKinds: kinds(raw.savingsKinds),

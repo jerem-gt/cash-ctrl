@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Toast } from '@/components/ui';
 import { loadSaves, storeSave } from '@/features/broker-summary/lib/saves';
 import { DEFAULT_SETTINGS, saveSettings } from '@/features/broker-summary/lib/settings';
-import { fmtCurrency as formatCurrency } from '@/lib/format';
+import { fmt as formatWhole, fmtCurrency as formatCurrency } from '@/lib/format';
 import { ACCOUNTS, BROKER_SUMMARY, INVESTMENT_ACCOUNT, ME } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
@@ -16,6 +16,7 @@ import BrokerSummaryPage from './BrokerSummaryPage';
 
 // Testing Library normalise les espaces insécables du DOM.
 const fmtCurrency = (n: number) => formatCurrency(n).replaceAll(/\s/g, ' ');
+const fmt = (n: number) => formatWhole(n).replaceAll(/\s/g, ' ');
 
 const STORAGE_KEY = `cashctrl.brokerSummary.${ME.id}`;
 
@@ -511,11 +512,11 @@ describe('BrokerSummaryPage', () => {
     expect(doc.queryByText('Montant à emprunter')).not.toBeInTheDocument();
     await fill(user, 'Apport', '5000');
     await fill(user, 'Durée souhaitée (années)', '25');
-    expect(doc.getByText(fmtCurrency(215000))).toBeInTheDocument();
-    expect(doc.getByText(fmtCurrency(210000))).toBeInTheDocument();
-    expect(doc.getByText('25 ans')).toBeInTheDocument();
+    expect(doc.getByText(fmt(215000))).toBeInTheDocument();
+    expect(doc.getByText(fmt(210000))).toBeInTheDocument();
+    expect(doc.getByText('sur 25 ans')).toBeInTheDocument();
     // 8073,55 d'épargne − 5000
-    expect(doc.getAllByText(fmtCurrency(3073.55)).length).toBeGreaterThan(1);
+    expect(doc.getByText(fmt(3073.55))).toBeInTheDocument();
     expect(screen.queryByText(/L'apport dépasse/)).not.toBeInTheDocument();
 
     await fill(user, 'Apport', '0');
@@ -770,7 +771,7 @@ describe('dossier complété', () => {
     await fill(user, 'Prix du bien', '200000');
     await user.type(screen.getByLabelText('Prix minimum'), '250000');
     expect(screen.getByText(/prix minimum n'est pas imprimé/)).toBeInTheDocument();
-    expect(doc.getByText(fmtCurrency(200000))).toBeInTheDocument();
+    expect(doc.getByText(fmt(200000))).toBeInTheDocument();
   });
 
   it("explique l'absence de mensualité sans le variable avec un avis d'imposition", async () => {
@@ -815,10 +816,14 @@ describe('dossier complété', () => {
     );
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    expect(doc.queryByText('Variable et épargne salariale par année')).not.toBeInTheDocument();
+    expect(
+      doc.queryByText('Variable et épargne salariale par année de versement'),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Retenir Participation', hidden: true }));
     const table = () =>
-      within(doc.getByRole('table', { name: 'Variable et épargne salariale par année' }));
+      within(
+        doc.getByRole('table', { name: 'Variable et épargne salariale par année de versement' }),
+      );
     expect(table().getByText('1 500 €')).toBeInTheDocument();
     expect(screen.getByLabelText(`Participation et intéressement ${year}`)).toHaveAttribute(
       'placeholder',
@@ -832,6 +837,31 @@ describe('dossier complété', () => {
     expect(table().getByText('7 000 €')).toBeInTheDocument();
   });
 
+  it('regroupe le coût, le prêt et la mensualité estimée avec leur détail', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    const entries = {
+      'Surface minimum (m²)': '50',
+      'Surface (m²)': '70',
+      'Prix du bien': '130000',
+      'Frais de notaire': '10000',
+      Apport: '20000',
+      'Durée souhaitée (années)': '20',
+    };
+    for (const [label, value] of Object.entries(entries)) await fill(user, label, value);
+    expect(doc.getByText('50 à 70 m²')).toBeInTheDocument();
+    expect(doc.getByText(`notaire ${fmt(10000)}`)).toBeInTheDocument();
+    expect(doc.getByText('sur 20 ans')).toBeInTheDocument();
+    expect(doc.queryByText('Mensualité estimée')).not.toBeInTheDocument();
+
+    await fill(user, 'Taux envisagé (%)', '0');
+    expect(doc.getByText('Mensualité estimée')).toBeInTheDocument();
+    expect(doc.getByText(/^hors assurance/)).toBeInTheDocument();
+    await fill(user, "Taux d'assurance (%)", '0.3');
+    expect(doc.getByText(fmt(530))).toBeInTheDocument();
+    expect(doc.getByText(/^assurance comprise/)).toBeInTheDocument();
+  });
+
   it('mentionne un variable au prorata et sa raison', async () => {
     saveSettings(ME.id, { ...DEFAULT_SETTINGS, jobSince: `${year}-01-01` });
     const user = userEvent.setup();
@@ -842,11 +872,11 @@ describe('dossier complété', () => {
     await user.click(screen.getByRole('checkbox', { name }));
     expect(doc.getByText('(prorata)')).toBeInTheDocument();
     expect(
-      doc.getByText(`Prorata : année incomplète, arrivée en janvier ${year}.`),
+      doc.getByText(`Prorata : période travaillée incomplète, arrivée en janvier ${year}.`),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name }));
     expect(doc.queryByText('(prorata)')).not.toBeInTheDocument();
-    expect(doc.queryByText(/année incomplète/)).not.toBeInTheDocument();
+    expect(doc.queryByText(/période travaillée/)).not.toBeInTheDocument();
   });
 
   it("affiche l'ouverture et le taux d'un PEL, et garde pour soi la note sur le PER", async () => {
@@ -860,10 +890,10 @@ describe('dossier complété', () => {
     );
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    expect(doc.getByText('ouvert en mars 2015')).toBeInTheDocument();
+    expect(doc.getByText(/ouvert en mars 2015$/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Taux de PER Linxea')).not.toBeInTheDocument();
     await fill(user, 'Taux de PEL', '2.5');
-    expect(doc.getByText('ouvert en mars 2015, taux de 2,5 %')).toBeInTheDocument();
+    expect(doc.getByText(/ouvert en mars 2015, taux de 2,5\s%$/)).toBeInTheDocument();
     expect(screen.getByText(/versements d'un PER déduits/)).toBeInTheDocument();
     expect(doc.queryByText(/versements d'un PER/)).not.toBeInTheDocument();
   });
