@@ -95,6 +95,39 @@ describe('choix par revenu', () => {
   });
 });
 
+describe('situation et projet', () => {
+  it('garde les valeurs valides', () => {
+    const valid = {
+      phone: '0600000000',
+      email: 'alex@example.org',
+      birthDate: '1990-01-15',
+      familyStatus: 'married',
+      children: '2',
+      contract: 'permanent',
+      jobSince: '2021-03-01',
+      firstTimeBuyer: true,
+      projectType: 'main_home',
+      projectPrice: '200000',
+      projectYears: '25',
+    };
+    expect(sanitizeSettings(valid)).toMatchObject(valid);
+  });
+
+  it('écarte les valeurs inconnues ou mal formées', () => {
+    const result = sanitizeSettings({
+      birthDate: '15/01/1990',
+      familyStatus: 'autre',
+      children: '-1',
+      contract: 3,
+      firstTimeBuyer: 'oui',
+      projectType: 'château',
+      projectPrice: '200k',
+      projectYears: '250',
+    });
+    expect(result).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
 describe('année des revenus', () => {
   it("n'accepte que des chiffres, quatre au plus", () => {
     expect(sanitizeSettings({ taxYear: '2025' }).taxYear).toBe('2025');

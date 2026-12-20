@@ -2,17 +2,20 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { today } from '@/lib/dateUtils';
-import { fmtCurrency, fmtDate, fmtPercent } from '@/lib/format';
+import { fmtCurrency, fmtDate, fmtMonthYear, fmtPercent } from '@/lib/format';
 
 import {
   type BrokerComputation,
   groupPlainAccounts,
   type IncomeRow,
+  isRentLine,
   lineName,
+  MAX_DEBT_RATIO,
   parseAmount,
   type SavingsRow,
   VARIABLE_NET_RATE,
 } from '../lib/calc';
+import { ageAt, isRealDate, type ProjectComputation } from '../lib/project';
 import type { BrokerSettings } from '../lib/settings';
 import { PAPER, PaperHeader } from './Paper';
 
@@ -20,6 +23,7 @@ interface Props {
   name: string;
   settings: BrokerSettings;
   computation: BrokerComputation;
+  project: ProjectComputation;
 }
 
 const TH = 'text-left font-medium text-content-muted pb-2 pr-3 align-bottom print:pb-1';
@@ -41,7 +45,9 @@ function DocSection({
   children,
 }: Readonly<{ title: string; splittable?: boolean; children: ReactNode }>) {
   return (
-    <section className={`space-y-2.5 ${splittable ? '' : 'print:break-inside-avoid'}`}>
+    <section
+      className={`space-y-2.5 print:space-y-1.5 ${splittable ? '' : 'print:break-inside-avoid'}`}
+    >
       <h3 className="print:break-after-avoid border-b-2 border-brand-600 pb-1.5 text-base font-semibold tracking-tight text-brand-800">
         {title}
       </h3>
@@ -124,7 +130,7 @@ function KeyFigure({
 }: Readonly<{ label: string; value: string; highlight?: boolean }>) {
   return (
     <div
-      className={`flex flex-col justify-between gap-2 rounded-xl px-4 py-3.5 print:break-inside-avoid ${highlight ? 'bg-brand-700 text-white' : 'bg-brand-50'}`}
+      className={`flex flex-col justify-between gap-2 rounded-xl px-4 py-3.5 print:break-inside-avoid print:py-2.5 ${highlight ? 'bg-brand-700 text-white' : 'bg-brand-50'}`}
     >
       <dt className={highlight ? 'text-brand-100' : 'text-content-secondary'}>{label}</dt>
       <dd className="text-2xl font-semibold tabular-nums whitespace-nowrap">{value}</dd>
@@ -138,7 +144,7 @@ function SummaryRow({
   swatch,
 }: Readonly<{ label: string; value: string; swatch?: string }>) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-line-subtle py-2 first:border-t-0 print:break-inside-avoid">
+    <div className="flex items-baseline justify-between gap-4 border-t border-line-subtle py-2 first:border-t-0 print:break-inside-avoid print:py-1">
       <dt>
         {swatch !== undefined && (
           <span aria-hidden="true" className={`mr-2 inline-block size-2.5 rounded-xs ${swatch}`} />
@@ -147,6 +153,34 @@ function SummaryRow({
       </dt>
       <dd className="shrink-0 text-right tabular-nums">{value}</dd>
     </div>
+  );
+}
+
+interface Fact {
+  label: string;
+  value: string;
+  strong?: boolean;
+}
+
+/** Faits courts en grille ; rien ne s'imprime quand aucun n'est renseigné. */
+function FactSection({ title, facts }: Readonly<{ title: string; facts: (Fact | null)[] }>) {
+  const shown = facts.filter((f) => f !== null);
+  if (shown.length === 0) return null;
+  return (
+    <DocSection title={title}>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1 @xl:grid-cols-4 print:grid-cols-5 print:gap-x-4 print:gap-y-2">
+        {shown.map((f) => (
+          <div key={f.label} className="min-w-0">
+            <dt className="text-xs text-content-muted">{f.label}</dt>
+            <dd
+              className={`wrap-break-word ${f.strong === true ? 'font-semibold text-brand-800' : 'font-medium'}`}
+            >
+              {f.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </DocSection>
   );
 }
 
@@ -163,12 +197,58 @@ function SavingsBar({ parts }: Readonly<{ parts: { amount: number; color: string
   );
 }
 
-export function BrokerDocument({ name, settings, computation: c }: Readonly<Props>) {
+function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
+  const { t } = useTranslation('brokerSummary');
+  const text = (label: string, value: string): Fact | null =>
+    value.trim() === '' ? null : { label, value: value.trim() };
+  const age = ageAt(s.birthDate, today());
+  const contract = [
+    s.contract === '' ? '' : t(`profile.contract_${s.contract}`),
+    isRealDate(s.jobSince) ? t('profile.since', { date: fmtMonthYear(s.jobSince) }) : '',
+  ].filter(Boolean);
+  return [
+    text(t('profile.age'), age === null ? '' : t('profile.age_value', { count: age })),
+    text(t('profile.family'), s.familyStatus === '' ? '' : t(`profile.family_${s.familyStatus}`)),
+    text(t('profile.children'), s.children),
+    text(t('profile.first_time_buyer'), s.firstTimeBuyer ? t('profile.yes') : ''),
+    text(t('profile.job'), s.job),
+    text(t('profile.employer'), s.employer),
+    text(t('profile.contract'), contract.join(', ')),
+  ];
+}
+
+function useProjectFacts(s: BrokerSettings, p: ProjectComputation): (Fact | null)[] {
+  const { t } = useTranslation('brokerSummary');
+  const money = (label: string, amount: number | null, strong = false): Fact | null =>
+    amount === null ? null : { label, value: fmtCurrency(amount), strong };
+  const hasExtras = (p.works ?? 0) + (p.notaryFees ?? 0) > 0;
+  return [
+    s.projectType === ''
+      ? null
+      : { label: t('project.type'), value: t(`project.type_${s.projectType}`) },
+    money(t('project.price'), p.price),
+    money(t('project.works'), p.works),
+    money(t('project.notary_fees'), p.notaryFees),
+    money(t('project.total_cost'), hasExtras ? p.totalCost : null),
+    money(t('project.down_payment'), p.downPayment),
+    money(t('project.loan_amount'), p.loanAmount, true),
+    p.years === null || p.years === 0
+      ? null
+      : { label: t('project.duration'), value: t('project.duration_value', { count: p.years }) },
+    money(t('project.savings_after'), p.savingsAfter, true),
+  ];
+}
+
+export function BrokerDocument({ name, settings, computation: c, project }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const uncategorized = t('settings.uncategorized');
   const taxYear = settings.taxYear.trim();
   const rfr = parseAmount(settings.taxRfr);
   const notes = settings.notes.trim();
+  const contact = [settings.phone.trim(), settings.email.trim()].filter(Boolean).join(' · ');
+  const profileFacts = useProfileFacts(settings);
+  const projectFacts = useProjectFacts(settings, project);
+  const endsOnlyRent = c.expenseRows.every((r) => !r.endsWithProject || isRentLine(r.line));
 
   const incomeName = (row: IncomeRow): string => {
     if (row.line !== null) return lineName(row.line, uncategorized);
@@ -189,7 +269,10 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
         ? t('doc.source_tax_no_year')
         : t('doc.source_tax', { year: row.source.year });
     }
-    return t('doc.source_cashed', { count: row.source.months });
+    // Le prélèvement à la source est déjà déduit d'un salaire encaissé.
+    return row.isSalary
+      ? t('doc.source_cashed_salary', { count: row.source.months })
+      : t('doc.source_cashed', { count: row.source.months });
   };
 
   return (
@@ -197,8 +280,12 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
       <PaperHeader
         eyebrow={t('doc.title')}
         title={name}
+        details={contact}
         aside={t('doc.as_of', { date: fmtDate(today()) })}
       />
+
+      <FactSection title={t('profile.title')} facts={profileFacts} />
+      <FactSection title={t('project.title')} facts={projectFacts} />
 
       <DocSection title={t('doc.summary_title')}>
         <dl className="grid gap-2.5 pt-1 @xl:grid-cols-3 print:grid-cols-3">
@@ -210,6 +297,24 @@ export function BrokerDocument({ name, settings, computation: c }: Readonly<Prop
             highlight
           />
         </dl>
+        {c.remainingIncome !== null && c.affordablePayment !== null && (
+          <dl>
+            {c.endingTotal > 0 && (
+              <SummaryRow
+                label={endsOnlyRent ? t('doc.sum_rent') : t('doc.sum_ending')}
+                value={fmtCurrency(c.endingTotal)}
+              />
+            )}
+            <SummaryRow
+              label={t('doc.sum_remaining_income')}
+              value={fmtCurrency(c.remainingIncome)}
+            />
+            <SummaryRow
+              label={t('doc.sum_affordable', { rate: fmtPercent(MAX_DEBT_RATIO) })}
+              value={fmtCurrency(c.affordablePayment)}
+            />
+          </dl>
+        )}
       </DocSection>
 
       <DocSection title={t('doc.wealth_title')}>

@@ -3,8 +3,49 @@ import type { Availability } from '@cashctrl/types';
 import { isAvailability } from '@/lib/availability';
 import { safeStorage } from '@/lib/safeStorage';
 
+export const FAMILY_STATUSES = [
+  'single',
+  'cohabiting',
+  'civil_union',
+  'married',
+  'divorced',
+  'widowed',
+] as const;
+export type FamilyStatus = (typeof FAMILY_STATUSES)[number];
+
+export const CONTRACTS = [
+  'permanent',
+  'probation',
+  'fixed_term',
+  'civil_servant',
+  'self_employed',
+  'other',
+] as const;
+export type Contract = (typeof CONTRACTS)[number];
+
+export const PROJECT_TYPES = ['main_home', 'second_home', 'rental'] as const;
+export type ProjectType = (typeof PROJECT_TYPES)[number];
+
 export interface BrokerSettings {
   name: string;
+  phone: string;
+  email: string;
+  /** aaaa-mm-jj ; seul l'âge figure dans le document. */
+  birthDate: string;
+  familyStatus: FamilyStatus | '';
+  children: string;
+  job: string;
+  employer: string;
+  contract: Contract | '';
+  /** aaaa-mm-jj ; imprimé au mois près. */
+  jobSince: string;
+  firstTimeBuyer: boolean;
+  projectType: ProjectType | '';
+  projectPrice: string;
+  projectWorks: string;
+  projectNotaryFees: string;
+  projectDownPayment: string;
+  projectYears: string;
   /** Comptes écartés : un nouveau compte est donc inclus par défaut. */
   excludedAccounts: number[];
   /** Disponibilités propres à la synthèse, par id de compte ; sinon celle du type de compte. */
@@ -33,6 +74,22 @@ export interface BrokerSettings {
 
 export const DEFAULT_SETTINGS: BrokerSettings = {
   name: '',
+  phone: '',
+  email: '',
+  birthDate: '',
+  familyStatus: '',
+  children: '',
+  job: '',
+  employer: '',
+  contract: '',
+  jobSince: '',
+  firstTimeBuyer: false,
+  projectType: '',
+  projectPrice: '',
+  projectWorks: '',
+  projectNotaryFees: '',
+  projectDownPayment: '',
+  projectYears: '',
   excludedAccounts: [],
   savingsKinds: {},
   incomeLines: [],
@@ -56,6 +113,8 @@ export const storageKey = (userId: number) => `cashctrl.brokerSummary.${userId}`
 const AMOUNT_RE = /^\d*(?:\.\d*)?$/;
 
 export const isYearInput = (v: string): boolean => /^\d{0,4}$/.test(v);
+/** Petit entier : enfants à charge, durée en années. */
+export const isCountInput = (v: string): boolean => /^\d{0,2}$/.test(v);
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -67,6 +126,18 @@ function str(v: unknown, fallback: string): string {
 
 function amountStr(v: unknown, fallback: string): string {
   return typeof v === 'string' && AMOUNT_RE.test(v) ? v : fallback;
+}
+
+function countStr(v: unknown): string {
+  return typeof v === 'string' && isCountInput(v) ? v : '';
+}
+
+function dateStr(v: unknown): string {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+}
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[]): T | '' {
+  return allowed.find((a) => a === v) ?? '';
 }
 
 function intList(v: unknown): number[] {
@@ -108,6 +179,22 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
   const legacyReplaced = Object.fromEntries(intList(raw.salaryLines).map((id) => [id, true]));
   return {
     name: str(raw.name, d.name),
+    phone: str(raw.phone, d.phone),
+    email: str(raw.email, d.email),
+    birthDate: dateStr(raw.birthDate),
+    familyStatus: oneOf(raw.familyStatus, FAMILY_STATUSES),
+    children: countStr(raw.children),
+    job: str(raw.job, d.job),
+    employer: str(raw.employer, d.employer),
+    contract: oneOf(raw.contract, CONTRACTS),
+    jobSince: dateStr(raw.jobSince),
+    firstTimeBuyer: raw.firstTimeBuyer === true,
+    projectType: oneOf(raw.projectType, PROJECT_TYPES),
+    projectPrice: amountStr(raw.projectPrice, d.projectPrice),
+    projectWorks: amountStr(raw.projectWorks, d.projectWorks),
+    projectNotaryFees: amountStr(raw.projectNotaryFees, d.projectNotaryFees),
+    projectDownPayment: amountStr(raw.projectDownPayment, d.projectDownPayment),
+    projectYears: countStr(raw.projectYears),
     excludedAccounts: intList(raw.excludedAccounts),
     savingsKinds: kinds(raw.savingsKinds),
     incomeLines: intList(raw.incomeLines),

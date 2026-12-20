@@ -173,7 +173,7 @@ function AppShell() {
   if (!me) return <SignedOutScreen />;
 
   return (
-    <div className="flex min-h-screen bg-canvas overflow-x-hidden print:min-h-0 print:overflow-visible print:bg-white">
+    <div className="flex min-h-screen bg-canvas overflow-x-clip print:min-h-0 print:overflow-visible print:bg-white">
       <ScrollToTop />
       <OfflineBanner />
       <Sidebar

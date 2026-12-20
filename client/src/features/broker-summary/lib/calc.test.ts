@@ -148,6 +148,28 @@ describe('taux d’endettement', () => {
   });
 });
 
+describe('budget', () => {
+  const base = { payslipNet: '3000', expenseLines: [RENT_KEY], endingLines: [RENT_KEY] };
+
+  it('déduit le loyer du reste à vivre, pas de la mensualité possible', () => {
+    const c = compute(base);
+    expect(c.endingTotal).toBe(1000);
+    // 3000 − 250 (prêt) − 1000 (loyer)
+    expect(c.remainingIncome).toBe(1750);
+    // 3000 × 35 % − 250
+    expect(c.affordablePayment).toBeCloseTo(800, 8);
+  });
+
+  it('ne propose jamais de mensualité négative', () => {
+    expect(compute({ ...base, payslipNet: '500' }).affordablePayment).toBe(0);
+  });
+
+  it('ne calcule rien sans revenus', () => {
+    const c = compute({ expenseLines: [RENT_KEY] });
+    expect([c.remainingIncome, c.affordablePayment]).toEqual([null, null]);
+  });
+});
+
 describe('épargne et patrimoine', () => {
   const loanAccount: Account = {
     ...ACCOUNTS[0],

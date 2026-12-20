@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+
+import { ageAt, computeProject, isRealDate, parseOptionalAmount } from './project';
+import { type BrokerSettings, DEFAULT_SETTINGS } from './settings';
+
+const SAVINGS = { availableTotal: 30000, homePurchaseTotal: 10000 };
+const project = (patch: Partial<BrokerSettings>) =>
+  computeProject({ ...DEFAULT_SETTINGS, ...patch }, SAVINGS);
+
+describe('ageAt', () => {
+  it("ne compte l'année qu'à partir de l'anniversaire", () => {
+    expect(ageAt('1990-06-15', '2026-06-14')).toBe(35);
+    expect(ageAt('1990-06-15', '2026-06-15')).toBe(36);
+  });
+
+  it('ignore une date vide, inexistante ou future', () => {
+    expect(ageAt('', '2026-06-15')).toBeNull();
+    expect(ageAt('1990-02-30', '2026-06-15')).toBeNull();
+    expect(ageAt('2030-01-01', '2026-06-15')).toBeNull();
+  });
+});
+
+describe('isRealDate / parseOptionalAmount', () => {
+  it('distingue une vraie date', () => {
+    expect(isRealDate('2024-02-29')).toBe(true);
+    expect(isRealDate('2026-02-29')).toBe(false);
+  });
+
+  it('distingue un champ vide de zéro', () => {
+    expect(parseOptionalAmount('')).toBeNull();
+    expect(parseOptionalAmount('.')).toBeNull();
+    expect(parseOptionalAmount('0')).toBe(0);
+  });
+});
+
+describe('computeProject', () => {
+  it('additionne le coût, déduit l’apport et garde l’épargne restante', () => {
+    const p = project({
+      projectPrice: '200000',
+      projectWorks: '10000',
+      projectNotaryFees: '15000',
+      projectDownPayment: '25000',
+    });
+    expect(p).toMatchObject({ totalCost: 225000, loanAmount: 200000, savingsAfter: 15000 });
+  });
+
+  it("attend l'apport avant de donner un montant à emprunter, zéro compris", () => {
+    expect(project({ projectPrice: '200000' }).loanAmount).toBeNull();
+    expect(project({ projectPrice: '200000', projectDownPayment: '0' }).loanAmount).toBe(200000);
+  });
+
+  it('ne suppose rien sans prix et signale un apport trop élevé', () => {
+    const p = project({ projectDownPayment: '45000' });
+    expect(p.totalCost).toBeNull();
+    expect(p.loanAmount).toBeNull();
+    expect(p.savingsAfter).toBe(-5000);
+  });
+
+  it("n'emprunte jamais un montant négatif", () => {
+    expect(project({ projectPrice: '10000', projectDownPayment: '20000' }).loanAmount).toBe(0);
+  });
+});

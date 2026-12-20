@@ -98,6 +98,12 @@ export interface BrokerComputation {
   monthlyCommitments: number;
   /** null quand les revenus sont nuls. */
   debtRatio: number | null;
+  /** Charges retenues qui prennent fin avec l'achat (loyer). */
+  endingTotal: number;
+  /** Revenus moins toutes les charges actuelles, loyer compris ; null sans revenus. */
+  remainingIncome: number | null;
+  /** Mensualité, assurance comprise, qui porte l'endettement à MAX_DEBT_RATIO ; null sans revenus. */
+  affordablePayment: number | null;
   savings: SavingsRow[];
   /** Comptes inclus sans disponibilité : le document reste incomplet tant qu'il y en a. */
   withoutAvailability: Account[];
@@ -129,6 +135,9 @@ function taxMonthly(s: BrokerSettings): number | null {
 
 /** Part nette avant impôt estimée d'une prime brute, après cotisations salariales. */
 export const VARIABLE_NET_RATE = 0.8;
+
+/** Plafond d'endettement usuel des banques, assurance comprise. */
+export const MAX_DEBT_RATIO = 0.35;
 
 /** Saisie qui remplace le salaire encaissé : le bulletin prime sur l'avis d'imposition. */
 export function enteredSalarySource(s: BrokerSettings): 'payslip' | 'tax' | null {
@@ -316,7 +325,13 @@ export function computeBrokerSummary(
   const monthlyCommitments =
     sum(loanRows.map((r) => r.loan.monthly_payment + r.insurance)) +
     sum(expenseRows.filter((r) => !r.endsWithProject).map((r) => r.monthly));
-  const debtRatio = incomeTotal > 0 ? monthlyCommitments / incomeTotal : null;
+  const endingTotal = sum(expenseRows.filter((r) => r.endsWithProject).map((r) => r.monthly));
+  const hasIncome = incomeTotal > 0;
+  const debtRatio = hasIncome ? monthlyCommitments / incomeTotal : null;
+  const remainingIncome = hasIncome ? incomeTotal - monthlyCommitments - endingTotal : null;
+  const affordablePayment = hasIncome
+    ? Math.max(0, incomeTotal * MAX_DEBT_RATIO - monthlyCommitments)
+    : null;
 
   const { savings, withoutAvailability } = buildSavings(accounts, settings);
   const available = savings.filter((r) => r.kind === 'available');
@@ -336,6 +351,9 @@ export function computeBrokerSummary(
     loanRows,
     monthlyCommitments,
     debtRatio,
+    endingTotal,
+    remainingIncome,
+    affordablePayment,
     savings,
     withoutAvailability,
     available,

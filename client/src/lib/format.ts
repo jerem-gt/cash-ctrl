@@ -59,6 +59,9 @@ export const fmtCurrency = (n: number, currency = 'EUR') =>
 export const fmtDate = (s: string) =>
   df({ day: '2-digit', month: 'short', year: 'numeric' }).format(parseLocalDate(s));
 
+export const fmtMonthYear = (s: string) =>
+  df({ month: 'long', year: 'numeric' }).format(parseLocalDate(s));
+
 /** Jour de la semaine d'une date ISO (aaaa-mm-jj), null si vide, mal formée ou inexistante. */
 export function fmtWeekday(s: string): { short: string; long: string } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;

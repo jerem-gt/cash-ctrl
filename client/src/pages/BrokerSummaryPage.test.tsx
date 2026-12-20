@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,7 @@ const fmtCurrency = (n: number) => formatCurrency(n).replaceAll(/\s/g, ' ');
 
 const STORAGE_KEY = `cashctrl.brokerSummary.${ME.id}`;
 
+// Les rubriques fermées restent montées : leurs cases se ciblent avec `hidden: true`.
 async function renderPage() {
   const view = renderWithProviders(
     <Routes>
@@ -25,8 +26,19 @@ async function renderPage() {
     { initialEntries: ['/reports/summary'] },
   );
   const doc = await screen.findByRole('article', { name: 'Synthèse financière' });
-  await screen.findByRole('checkbox', { name: 'Retenir Salaire' });
+  await screen.findByRole('checkbox', { name: 'Retenir Salaire', hidden: true });
   return { ...view, doc: within(doc) };
+}
+
+/** Saisit dans un champ après avoir ouvert sa rubrique : un champ replié ne reçoit pas le focus. */
+async function fill(user: UserEvent, label: string, value: string) {
+  const field = screen.getByLabelText(label);
+  const panel = field.closest('[hidden]');
+  if (panel !== null) {
+    const header = document.querySelector(`[aria-controls="${panel.id}"]`);
+    await user.click(header as HTMLElement);
+  }
+  await user.type(field, value);
 }
 
 describe('BrokerSummaryPage', () => {
@@ -44,7 +56,7 @@ describe('BrokerSummaryPage', () => {
   it("affiche le nom saisi à la place du nom d'utilisateur", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.type(screen.getByLabelText('Nom affiché'), 'Alex Martin');
+    await fill(user, 'Nom affiché', 'Alex Martin');
     expect(doc.getByRole('heading', { name: 'Alex Martin' })).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').name).toBe('Alex Martin');
   });
@@ -52,10 +64,14 @@ describe('BrokerSummaryPage', () => {
   it("retient le loyer d'office, puis respecte le choix de l'utilisateur", async () => {
     const user = userEvent.setup();
     const { doc, unmount } = await renderPage();
-    const rent = () => screen.getByRole('checkbox', { name: 'Retenir Loyer' });
+    const rent = () => screen.getByRole('checkbox', { name: 'Retenir Loyer', hidden: true });
     expect(rent()).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: "Loyer s'arrête avec le projet" })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Retenir Supermarché' })).not.toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: "Loyer s'arrête avec le projet", hidden: true }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Retenir Supermarché', hidden: true }),
+    ).not.toBeChecked();
 
     await user.click(rent());
     expect(doc.getByText('Aucune charge retenue.')).toBeInTheDocument();
@@ -68,19 +84,19 @@ describe('BrokerSummaryPage', () => {
   it('retient un revenu avec sa source « encaissé, moyenne sur N mois »', async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
-    expect(doc.getByText('encaissé, moyenne sur 12 mois')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire', hidden: true }));
+    expect(doc.getByText('encaissé après impôt, moyenne sur 12 mois')).toBeInTheDocument();
     expect(doc.getAllByText(fmtCurrency(3000)).length).toBeGreaterThan(0);
   });
 
   it('le bulletin de paie remplace les sous-catégories marquées salaire', async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
-    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire', hidden: true }));
+    await fill(user, 'Net mensuel avant impôt', '2500');
 
     expect(doc.getByText('bulletin de paie')).toBeInTheDocument();
-    expect(doc.queryByText('encaissé, moyenne sur 12 mois')).not.toBeInTheDocument();
+    expect(doc.queryByText(/encaissé après impôt/)).not.toBeInTheDocument();
     expect(doc.getAllByText(fmtCurrency(2500)).length).toBeGreaterThan(0);
     expect(doc.queryByText(fmtCurrency(3000))).not.toBeInTheDocument();
   });
@@ -88,11 +104,12 @@ describe('BrokerSummaryPage', () => {
   it("ne propose le remplacement que si un bulletin est saisi, coché d'office pour le salaire", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    const replaced = () => screen.queryByRole('checkbox', { name: /est remplacé par la saisie/ });
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    const replaced = () =>
+      screen.queryByRole('checkbox', { name: /est remplacé par la saisie/, hidden: true });
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire', hidden: true }));
     expect(replaced()).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
+    await fill(user, 'Net mensuel avant impôt', '2500');
     expect(replaced()).toBeChecked();
     expect(screen.getByText('Remplacé par le bulletin')).toBeInTheDocument();
 
@@ -103,8 +120,8 @@ describe('BrokerSummaryPage', () => {
   it('ajoute le variable annuel sur sa propre ligne', async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
-    await user.type(screen.getByLabelText('Variable annuel brut'), '7500');
+    await fill(user, 'Net mensuel avant impôt', '2500');
+    await fill(user, 'Variable annuel brut', '7500');
     const row = within(doc.getByRole('row', { name: /^Variable/ }));
     expect(row.getByText(fmtCurrency(500))).toBeInTheDocument();
     expect(
@@ -116,22 +133,25 @@ describe('BrokerSummaryPage', () => {
   it('nomme la case selon la saisie et signale un variable sans net mensuel', async () => {
     const user = userEvent.setup();
     await renderPage();
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
-    await user.type(screen.getByLabelText('Salaires déclarés'), '30000');
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire', hidden: true }));
+    await fill(user, 'Salaires déclarés', '30000');
     expect(screen.getByText("Remplacé par l'avis")).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Variable annuel brut'), '7500');
+    await fill(user, 'Variable annuel brut', '7500');
     expect(screen.getByText(/Variable non compté/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
+    await fill(user, 'Net mensuel avant impôt', '2500');
     expect(screen.queryByText(/Variable non compté/)).not.toBeInTheDocument();
   });
 
   it("montre à part un revenu versé sur l'épargne salariale", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Intérêts' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Intérêts', hidden: true }));
     await user.click(
-      screen.getByRole('checkbox', { name: "Intérêts est versé sur l'épargne salariale" }),
+      screen.getByRole('checkbox', {
+        name: "Intérêts est versé sur l'épargne salariale",
+        hidden: true,
+      }),
     );
     expect(doc.getByText(/Non compté dans les revenus : Intérêts, 120,00 € par an/)).toBeVisible();
     expect(doc.getByText('Aucun revenu retenu.')).toBeInTheDocument();
@@ -140,30 +160,32 @@ describe('BrokerSummaryPage', () => {
   it("avertit d'un double compte possible", async () => {
     const user = userEvent.setup();
     await renderPage();
-    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '2500');
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Intérêts' }));
+    await fill(user, 'Net mensuel avant impôt', '2500');
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Intérêts', hidden: true }));
     expect(screen.getByText(/Votre salaire risque d'être compté deux fois/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire', hidden: true }));
     expect(screen.queryByText(/compté deux fois/)).not.toBeInTheDocument();
   });
 
   it("n'inclut pas dans le taux une charge marquée « s'arrête avec le projet »", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Salaire', hidden: true }));
     expect(doc.getByText(/s'arrête avec le projet/)).toBeInTheDocument();
     // 250 / 3000
     expect(doc.getByText('8,33 %')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('checkbox', { name: "Loyer s'arrête avec le projet" }));
+    await user.click(
+      screen.getByRole('checkbox', { name: "Loyer s'arrête avec le projet", hidden: true }),
+    );
     // (250 + 1000) / 3000
     expect(doc.getByText('41,67 %')).toBeInTheDocument();
   });
 
   it('affiche « — » pour le taux quand les revenus sont nuls', async () => {
     const { doc } = await renderPage();
-    const row = doc.getByText("Taux d'endettement").closest('div');
+    const row = doc.getByText("Taux d'endettement actuel, hors projet").closest('div');
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText('—')).toBeInTheDocument();
   });
@@ -172,7 +194,7 @@ describe('BrokerSummaryPage', () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
     expect(doc.getByText('Livret A')).toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'Inclure Livret A' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Inclure Livret A', hidden: true }));
     expect(doc.queryByText('Livret A')).not.toBeInTheDocument();
     expect(doc.getByText('Compte test')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').excludedAccounts).toEqual([2]);
@@ -189,7 +211,7 @@ describe('BrokerSummaryPage', () => {
       ),
     );
     const { doc } = await renderPage();
-    await screen.findByRole('checkbox', { name: 'Inclure PEE' });
+    await screen.findByRole('checkbox', { name: 'Inclure PEE', hidden: true });
     expect(doc.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
       'Disponible',
       "Débloquable pour l'achat",
@@ -197,7 +219,7 @@ describe('BrokerSummaryPage', () => {
     ]);
     expect(doc.getByText("Épargne débloquable pour l'achat")).toBeInTheDocument();
     expect(screen.getByLabelText('Disponibilité de PEE')).toHaveDisplayValue(
-      "Selon le type (Débloquable pour l'achat)",
+      "Débloquable pour l'achat (type)",
     );
   });
 
@@ -229,7 +251,7 @@ describe('BrokerSummaryPage', () => {
 
     await user.selectOptions(select, 'locked');
     expect(stored()).toEqual({ '2': 'locked' });
-    await user.selectOptions(select, 'Selon le type (Disponible)');
+    await user.selectOptions(select, 'Disponible (type)');
     expect(stored()).toEqual({});
     expect(select).toHaveValue('');
   });
@@ -243,7 +265,7 @@ describe('BrokerSummaryPage', () => {
   it('rend le texte libre comme du texte, sans HTML', async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.type(screen.getByLabelText('Texte libre'), '<b>gras</b>');
+    await fill(user, 'Texte libre', '<b>gras</b>');
     expect(doc.getByText('<b>gras</b>')).toBeInTheDocument();
     expect(doc.queryByText('gras', { selector: 'b' })).not.toBeInTheDocument();
   });
@@ -264,7 +286,7 @@ describe('BrokerSummaryPage', () => {
   it('efface les réglages après confirmation', async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.type(screen.getByLabelText('Nom affiché'), 'Alex');
+    await fill(user, 'Nom affiché', 'Alex');
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Effacer' }));
@@ -279,7 +301,7 @@ describe('BrokerSummaryPage', () => {
   it("n'efface rien si la confirmation est annulée", async () => {
     const user = userEvent.setup();
     await renderPage();
-    await user.type(screen.getByLabelText('Nom affiché'), 'Alex');
+    await fill(user, 'Nom affiché', 'Alex');
     await user.click(screen.getByRole('button', { name: 'Effacer' }));
     await user.click(await screen.findByRole('button', { name: 'Annuler' }));
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
@@ -369,7 +391,7 @@ describe('BrokerSummaryPage', () => {
   it("affiche l'assurance emprunteur saisie pour un prêt", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    await user.type(screen.getByLabelText('Assurance mensuelle de Prêt auto'), '20');
+    await fill(user, 'Assurance mensuelle de Prêt auto', '20');
     expect(doc.getByText(fmtCurrency(20))).toBeInTheDocument();
   });
 
@@ -404,10 +426,128 @@ describe('BrokerSummaryPage', () => {
     const { doc } = await renderPage();
     expect(doc.getByText('moyenne sur 12 mois')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Revenu fiscal de référence'), '31000');
+    await fill(user, 'Revenu fiscal de référence', '31000');
     expect(doc.getByText(/^Revenu fiscal de référence :/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Année des revenus'), '2025');
+    await fill(user, 'Année des revenus', '2025');
     expect(doc.getByText(/^Revenu fiscal de référence \(revenus 2025\) :/)).toBeInTheDocument();
+  });
+
+  it('ouvre une seule rubrique à la fois et résume les autres', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const header = (name: RegExp) => screen.getByRole('button', { name });
+    expect(header(/^Situation/)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Profession')).toBeVisible();
+    expect(screen.getByLabelText('Prix du bien')).not.toBeVisible();
+
+    await user.click(header(/^Projet/));
+    expect(header(/^Situation/)).toHaveAttribute('aria-expanded', 'false');
+    await user.selectOptions(screen.getByLabelText("Type d'achat"), 'Résidence principale');
+    await fill(user, 'Prix du bien', '200000');
+    expect(header(/^Projet/)).toHaveTextContent(
+      `Projet Résidence principale · ${fmtCurrency(200000)}`,
+    );
+
+    await user.click(header(/^Projet/));
+    expect(screen.getByLabelText('Prix du bien')).not.toBeVisible();
+  });
+
+  it('imprime la situation, sans la date de naissance ni les champs vides', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    expect(doc.queryByRole('heading', { name: 'Situation' })).not.toBeInTheDocument();
+
+    await fill(user, 'Date de naissance', '1990-01-15');
+    await fill(user, 'Téléphone', '0600000000');
+    await fill(user, 'E-mail', 'alex@example.org');
+    await user.selectOptions(screen.getByLabelText('Situation familiale'), 'Célibataire');
+    await fill(user, 'Enfants à charge', '0x');
+    await fill(user, 'Profession', 'Comptable');
+    await fill(user, 'Employeur', 'ACME');
+    await user.selectOptions(screen.getByLabelText('Contrat'), 'CDI');
+    await fill(user, 'En poste depuis le', '2021-03-01');
+    await user.click(screen.getByRole('checkbox', { name: 'Primo-accédant' }));
+
+    expect(doc.getByRole('heading', { name: 'Situation' })).toBeInTheDocument();
+    expect(doc.getByText(/^\d{2} ans$/)).toBeInTheDocument();
+    expect(doc.queryByText(/1990/)).not.toBeInTheDocument();
+    expect(doc.getByText('0600000000 · alex@example.org')).toBeInTheDocument();
+    expect(doc.getByText('Célibataire')).toBeInTheDocument();
+    expect(doc.getByText('0')).toBeInTheDocument();
+    expect(doc.getByText('CDI, depuis mars 2021')).toBeInTheDocument();
+    expect(doc.getByText('Comptable')).toBeInTheDocument();
+    expect(doc.getByText('ACME')).toBeInTheDocument();
+    expect(doc.getByText('Primo-accédant')).toBeInTheDocument();
+  });
+
+  it("calcule le montant à emprunter et alerte si l'apport dépasse l'épargne", async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await fill(user, 'Prix du bien', '200000');
+    await fill(user, 'Frais de notaire', '15000');
+    expect(doc.queryByText('Montant à emprunter')).not.toBeInTheDocument();
+    await fill(user, 'Apport', '5000');
+    await fill(user, 'Durée souhaitée (années)', '25');
+    expect(doc.getByText(fmtCurrency(215000))).toBeInTheDocument();
+    expect(doc.getByText(fmtCurrency(210000))).toBeInTheDocument();
+    expect(doc.getByText('25 ans')).toBeInTheDocument();
+    // 8073,55 d'épargne − 5000
+    expect(doc.getAllByText(fmtCurrency(3073.55)).length).toBeGreaterThan(1);
+    expect(screen.queryByText(/L'apport dépasse/)).not.toBeInTheDocument();
+
+    await fill(user, 'Apport', '0');
+    expect(screen.getByText(/L'apport dépasse de/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Projet.*À vérifier$/ })).toBeInTheDocument();
+  });
+
+  it('affiche le loyer actuel, le reste à vivre et la mensualité possible', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    expect(doc.queryByText('Reste à vivre actuel')).not.toBeInTheDocument();
+    await fill(user, 'Net mensuel avant impôt', '2500');
+    const value = (label: string) => doc.getByText(label).closest('div')?.lastElementChild;
+    expect(value('Loyer actuel')).toHaveTextContent(fmtCurrency(1000));
+    expect(value('Reste à vivre actuel')).toHaveTextContent(fmtCurrency(1250));
+    // 2500 × 35 % − 250
+    expect(value("Mensualité possible à 35 % d'endettement, assurance comprise")).toHaveTextContent(
+      fmtCurrency(625),
+    );
+
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Supermarché', hidden: true }));
+    await user.click(
+      screen.getByRole('checkbox', { name: "Supermarché s'arrête avec le projet", hidden: true }),
+    );
+    expect(value("Charges qui prendront fin avec l'achat")).toHaveTextContent(fmtCurrency(1500));
+  });
+
+  it('replie une longue liste de charges sans cacher une ligne retenue', async () => {
+    const line = (n: number) => ({
+      ...BROKER_SUMMARY.expense[1],
+      subcategory_id: 100 + n,
+      subcategory: `Poste ${n}`,
+    });
+    server.use(
+      http.get('/api/stats/broker-summary', () =>
+        HttpResponse.json({
+          ...BROKER_SUMMARY,
+          expense: Array.from({ length: 9 }, (_, i) => line(i + 1)),
+        }),
+      ),
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ expenseLines: [108] }));
+    const user = userEvent.setup();
+    await renderPage();
+    const item = (n: number) =>
+      screen.queryByRole('checkbox', { name: `Retenir Poste ${n}`, hidden: true });
+    expect(item(5)).toBeInTheDocument();
+    expect(item(6)).not.toBeInTheDocument();
+    expect(item(8)).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /^Charges et crédits/ }));
+    await user.click(screen.getByRole('button', { name: 'Afficher les 3 autres lignes' }));
+    expect(item(6)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Réduire la liste' }));
+    expect(item(6)).not.toBeInTheDocument();
   });
 
   it("affiche un message d'erreur quand le chargement échoue", async () => {

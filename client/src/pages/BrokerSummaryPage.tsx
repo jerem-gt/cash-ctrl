@@ -11,6 +11,7 @@ import { DocumentsChecklist } from '@/features/broker-summary/components/Documen
 import { useBrokerSettings } from '@/features/broker-summary/hooks/useBrokerSettings';
 import { useBrokerSummary } from '@/features/broker-summary/hooks/useBrokerSummary';
 import { computeBrokerSummary, withDefaultExpenses } from '@/features/broker-summary/lib/calc';
+import { computeProject } from '@/features/broker-summary/lib/project';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useMe } from '@/hooks/useAuth';
 
@@ -36,6 +37,7 @@ function BrokerSummaryContent({
     () => (summary && accounts ? computeBrokerSummary(summary, settings, accounts) : null),
     [summary, settings, accounts],
   );
+  const project = computation === null ? null : computeProject(settings, computation);
   const missingAvailability = computation?.withoutAvailability ?? [];
   const isReady = computation !== null && missingAvailability.length === 0;
   const name = settings.name.trim() === '' ? username : settings.name.trim();
@@ -114,15 +116,15 @@ function BrokerSummaryContent({
         </div>
       )}
 
-      {summary && accounts && computation && (
+      {summary && accounts && computation && project && (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:items-start print:block">
           <BrokerSettingsPanel
             settings={settings}
             update={update}
             summary={summary}
             accounts={accounts}
-            doubleCountRisk={computation.doubleCountRisk}
-            loansWithoutSchedule={computation.loansWithoutSchedule}
+            computation={computation}
+            project={project}
           />
           {missingAvailability.length > 0 && (
             <div>
@@ -144,7 +146,12 @@ function BrokerSummaryContent({
           {isReady && (
             <div className="space-y-5 print:space-y-0">
               <div className={isChecklistPrint ? 'print:hidden' : undefined}>
-                <BrokerDocument name={name} settings={settings} computation={computation} />
+                <BrokerDocument
+                  name={name}
+                  settings={settings}
+                  computation={computation}
+                  project={project}
+                />
               </div>
               <div className={isChecklistPrint ? undefined : 'print:hidden'}>
                 <DocumentsChecklist computation={computation} onPrint={() => print('checklist')} />
