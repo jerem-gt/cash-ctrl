@@ -13,6 +13,7 @@ import { useBrokerSettings } from '@/features/broker-summary/hooks/useBrokerSett
 import { useBrokerSummary } from '@/features/broker-summary/hooks/useBrokerSummary';
 import { computeBrokerSummary, withDefaultExpenses } from '@/features/broker-summary/lib/calc';
 import { computeProject, projectLabel } from '@/features/broker-summary/lib/project';
+import { forgetLastSave } from '@/features/broker-summary/lib/saves';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useMe } from '@/hooks/useAuth';
 
@@ -21,10 +22,9 @@ function BrokerSummaryContent({
   username,
 }: Readonly<{ userId: number; username: string }>) {
   const { t } = useTranslation('brokerSummary');
-  const { settings: stored, update, reset } = useBrokerSettings(userId);
+  const { settings: stored, isPersisted, update, reset } = useBrokerSettings(userId);
   const [confirmClear, setConfirmClear] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
-  const [lastSaveName, setLastSaveName] = useState('');
   const summaryQuery = useBrokerSummary();
   const accountsQuery = useAccounts();
   const summary = summaryQuery.data;
@@ -72,7 +72,7 @@ function BrokerSummaryContent({
 
   const handleClear = () => {
     reset();
-    setLastSaveName('');
+    forgetLastSave(userId);
     setConfirmClear(false);
   };
 
@@ -104,6 +104,12 @@ function BrokerSummaryContent({
         </div>
         <p className="text-xs text-content-muted">{t('page.local_only')}</p>
       </div>
+
+      {!isPersisted && (
+        <div className="print:hidden">
+          <Alert variant="warning">{t('page.not_persisted')}</Alert>
+        </div>
+      )}
 
       {isError && (
         <div className="print:hidden">
@@ -170,14 +176,8 @@ function BrokerSummaryContent({
         <SavesModal
           userId={userId}
           settings={stored}
-          suggestedName={
-            lastSaveName || projectLabel(t, stored.projectType, project?.price ?? null)
-          }
-          onStored={setLastSaveName}
-          onLoad={(save) => {
-            update(save.settings);
-            setLastSaveName(save.name);
-          }}
+          projectName={projectLabel(t, stored.projectType, project?.price ?? null)}
+          onLoad={update}
           onClose={() => setSavesOpen(false)}
         />
       )}

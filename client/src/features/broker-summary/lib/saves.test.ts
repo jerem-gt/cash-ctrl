@@ -3,7 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { today } from '@/lib/dateUtils';
 import { safeStorage } from '@/lib/safeStorage';
 
-import { deleteSave, loadSaves, savesKey, storeSave } from './saves';
+import {
+  deleteSave,
+  forgetLastSave,
+  lastSaveName,
+  loadSaves,
+  rememberLastSave,
+  savesKey,
+  storeSave,
+} from './saves';
 import { DEFAULT_SETTINGS } from './settings';
 
 const withPrice = (projectPrice: string) => ({ ...DEFAULT_SETTINGS, projectPrice });
@@ -38,6 +46,19 @@ describe('saves', () => {
     expect(names(1)).toEqual(['Appartement']);
   });
 
+  it("retient la dernière sauvegarde utilisée tant qu'elle existe", () => {
+    expect(lastSaveName(1)).toBe('');
+    storeSave(1, 'Maison', DEFAULT_SETTINGS);
+    rememberLastSave(1, 'maison');
+    expect(lastSaveName(1)).toBe('Maison');
+    expect(lastSaveName(2)).toBe('');
+    deleteSave(1, 'Maison');
+    expect(lastSaveName(1)).toBe('');
+    storeSave(1, 'Maison', DEFAULT_SETTINGS);
+    forgetLastSave(1);
+    expect(lastSaveName(1)).toBe('');
+  });
+
   it('ignore les entrées illisibles et assainit les réglages', () => {
     safeStorage.setItem(
       savesKey(1),
@@ -62,6 +83,7 @@ describe('saves', () => {
       throw new DOMException('plein', 'QuotaExceededError');
     });
     expect(storeSave(1, 'Appartement', DEFAULT_SETTINGS)).toBe(false);
+    expect(deleteSave(1, 'Maison')).toBe(false);
     expect(names(1)).toEqual(['Maison']);
   });
 });

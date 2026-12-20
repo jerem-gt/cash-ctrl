@@ -7,11 +7,13 @@ export const safeStorage = {
       return null;
     }
   },
-  setItem(key: string, value: string): void {
+  /** Faux si l'écriture a été refusée (stockage plein ou bloqué). */
+  setItem(key: string, value: string): boolean {
     try {
       localStorage.setItem(key, value);
+      return true;
     } catch {
-      // ignoré volontairement
+      return false;
     }
   },
   removeItem(key: string): void {

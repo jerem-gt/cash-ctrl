@@ -9,7 +9,8 @@
     "local_only": "Ces données restent dans ce navigateur : rien n'est envoyé au serveur.",
     "load_error": "Impossible de charger la synthèse.",
     "availability_missing": "Ces comptes n'ont pas de disponibilité. Renseignez-la dans les réglages de la synthèse, ou une fois pour toutes sur leur type de compte. Le document s'affichera ensuite.",
-    "availability_link": "Ouvrir les Réglages (Types de compte)"
+    "availability_link": "Ouvrir les Réglages (Types de compte)",
+    "not_persisted": "La saisie en cours ne peut pas être conservée : le stockage du navigateur est plein ou bloqué. Elle sera perdue si vous quittez ou rechargez la page."
   },
   "saves": {
     "title": "Sauvegardes",

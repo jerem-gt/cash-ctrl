@@ -9,7 +9,8 @@
     "local_only": "This data stays in this browser: nothing is sent to the server.",
     "load_error": "Unable to load the summary.",
     "availability_missing": "These accounts have no availability. Set it in the summary settings, or once and for all on their account type. The document will then be displayed.",
-    "availability_link": "Open Settings (Account types)"
+    "availability_link": "Open Settings (Account types)",
+    "not_persisted": "The current entries cannot be kept: the browser storage is full or blocked. They will be lost if you leave or reload the page."
   },
   "saves": {
     "title": "Saves",

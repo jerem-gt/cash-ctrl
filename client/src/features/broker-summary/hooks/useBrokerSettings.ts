@@ -12,13 +12,14 @@ import {
 export function useBrokerSettings(userId: number) {
   const [settings, setSettings] = useState<BrokerSettings>(() => loadSettings(userId));
   const latestRef = useRef(settings);
+  const [isPersisted, setIsPersisted] = useState(true);
 
   const update = useCallback(
     (patch: Partial<BrokerSettings>) => {
       const next = { ...latestRef.current, ...patch };
       latestRef.current = next;
       setSettings(next);
-      saveSettings(userId, next);
+      setIsPersisted(saveSettings(userId, next));
     },
     [userId],
   );
@@ -28,7 +29,8 @@ export function useBrokerSettings(userId: number) {
     latestRef.current = next;
     setSettings(next);
     clearSettings(userId);
+    setIsPersisted(true);
   }, [userId]);
 
-  return { settings, update, reset };
+  return { settings, isPersisted, update, reset };
 }

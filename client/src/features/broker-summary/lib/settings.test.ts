@@ -5,6 +5,7 @@ import { safeStorage } from '@/lib/safeStorage';
 import {
   clearSettings,
   DEFAULT_SETTINGS,
+  isSameSettings,
   loadSettings,
   sanitizeSettings,
   saveSettings,
@@ -143,6 +144,26 @@ describe('clearSettings', () => {
     clearSettings(1);
     expect(safeStorage.getItem(storageKey(1))).toBeNull();
     expect(loadSettings(2).name).toBe('Deux');
+  });
+});
+
+describe('isSameSettings', () => {
+  const base = { ...DEFAULT_SETTINGS, incomeLines: [2, 7], excludedAccounts: [1, 3] };
+
+  it("ignore l'ordre des lignes et une assurance vidée", () => {
+    const same = {
+      ...base,
+      incomeLines: [7, 2],
+      excludedAccounts: [3, 1],
+      loanInsurance: { '20': '' },
+    };
+    expect(isSameSettings(base, same)).toBe(true);
+  });
+
+  it('voit toute différence réelle', () => {
+    expect(isSameSettings(base, { ...base, incomeLines: [2] })).toBe(false);
+    expect(isSameSettings(base, { ...base, notes: 'x' })).toBe(false);
+    expect(isSameSettings(base, { ...base, loanInsurance: { '20': '12' } })).toBe(false);
   });
 });
 

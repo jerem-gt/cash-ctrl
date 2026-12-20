@@ -13,46 +13,45 @@ import {
 } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 
-import { type BrokerSave, deleteSave, isSameName, loadSaves, storeSave } from '../lib/saves';
-import { type BrokerSettings, DEFAULT_SETTINGS } from '../lib/settings';
-
-const isSame = (a: BrokerSettings, b: BrokerSettings) => JSON.stringify(a) === JSON.stringify(b);
+import {
+  type BrokerSave,
+  deleteSave,
+  isSameName,
+  lastSaveName,
+  loadSaves,
+  rememberLastSave,
+  storeSave,
+} from '../lib/saves';
+import { type BrokerSettings, DEFAULT_SETTINGS, isSameSettings } from '../lib/settings';
 
 interface Props {
   userId: number;
   settings: BrokerSettings;
-  /** Nom proposé : dernière sauvegarde utilisée, sinon le projet. */
-  suggestedName: string;
-  onStored: (name: string) => void;
-  onLoad: (save: BrokerSave) => void;
+  /** Nom proposé tant qu'aucune sauvegarde n'a servi. */
+  projectName: string;
+  onLoad: (settings: BrokerSettings) => void;
   onClose: () => void;
 }
 
 /** Sauvegardes nommées de la saisie, dans ce navigateur : enregistrer, charger, supprimer. */
-export function SavesModal({
-  userId,
-  settings,
-  suggestedName,
-  onStored,
-  onLoad,
-  onClose,
-}: Readonly<Props>) {
+export function SavesModal({ userId, settings, projectName, onLoad, onClose }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const { t: tc } = useTranslation('common');
   const nameId = useId();
   const [saves, setSaves] = useState(() => loadSaves(userId));
-  const [name, setName] = useState(suggestedName);
+  const [name, setName] = useState(() => lastSaveName(userId) || projectName);
   const [confirm, setConfirm] = useState<{
     action: 'replace' | 'load' | 'delete';
     save: BrokerSave;
   } | null>(null);
   const trimmed = name.trim();
   const isUnsaved =
-    !isSame(settings, DEFAULT_SETTINGS) && !saves.some((s) => isSame(settings, s.settings));
+    !isSameSettings(settings, DEFAULT_SETTINGS) &&
+    !saves.some((s) => isSameSettings(settings, s.settings));
 
   const store = () => {
     if (storeSave(userId, trimmed, settings)) {
-      onStored(trimmed);
+      rememberLastSave(userId, trimmed);
       showToast(t('saves.stored', { name: trimmed }));
     } else {
       showToast(t('saves.write_error'));
@@ -66,14 +65,18 @@ export function SavesModal({
   };
 
   const load = (save: BrokerSave) => {
-    onLoad(save);
+    onLoad(save.settings);
+    rememberLastSave(userId, save.name);
     showToast(t('saves.loaded', { name: save.name }));
     onClose();
   };
 
   const handleSubmit = (e: SubmitEvent) => {
     e.preventDefault();
-    const existing = saves.find((s) => isSameName(s.name, trimmed));
+    // Relu ici : un autre onglet a pu enregistrer entre-temps.
+    const current = loadSaves(userId);
+    setSaves(current);
+    const existing = current.find((s) => isSameName(s.name, trimmed));
     if (existing) setConfirm({ action: 'replace', save: existing });
     else store();
   };

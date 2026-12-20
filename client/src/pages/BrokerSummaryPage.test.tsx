@@ -2,8 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { Toast } from '@/components/ui';
 import { loadSaves, storeSave } from '@/features/broker-summary/lib/saves';
 import { DEFAULT_SETTINGS } from '@/features/broker-summary/lib/settings';
 import { fmtCurrency as formatCurrency } from '@/lib/format';
@@ -21,10 +22,13 @@ const STORAGE_KEY = `cashctrl.brokerSummary.${ME.id}`;
 // Les rubriques fermées restent montées : leurs cases se ciblent avec `hidden: true`.
 async function renderPage() {
   const view = renderWithProviders(
-    <Routes>
-      <Route path="/reports/summary" element={<BrokerSummaryPage />} />
-      <Route path="/reports" element={<p>Page des rapports</p>} />
-    </Routes>,
+    <>
+      <Routes>
+        <Route path="/reports/summary" element={<BrokerSummaryPage />} />
+        <Route path="/reports" element={<p>Page des rapports</p>} />
+      </Routes>
+      <Toast />
+    </>,
     { initialEntries: ['/reports/summary'] },
   );
   const doc = await screen.findByRole('article', { name: 'Synthèse financière' });
@@ -587,6 +591,14 @@ describe('BrokerSummaryPage', () => {
 });
 
 describe('BrokerSummaryPage — sauvegardes', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const toast = () => document.getElementById('toast');
+  const refuseWrites = () =>
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('plein', 'QuotaExceededError');
+    });
+
   async function openSaves(user: UserEvent) {
     await user.click(screen.getByRole('button', { name: 'Sauvegardes' }));
     return within(await screen.findByRole('dialog', { name: 'Sauvegardes' }));
@@ -613,6 +625,7 @@ describe('BrokerSummaryPage — sauvegardes', () => {
     await user.type(nameField, 'Appartement');
     await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
     expect(dialog.getByRole('button', { name: 'Charger Appartement' })).toBeInTheDocument();
+    expect(toast()).toHaveTextContent('« Appartement » enregistrée');
     expect(loadSaves(ME.id)[0]).toMatchObject({
       name: 'Appartement',
       settings: { projectPrice: '280000' },
@@ -639,12 +652,15 @@ describe('BrokerSummaryPage — sauvegardes', () => {
   it('charge directement quand rien ne serait perdu, et propose ensuite le même nom', async () => {
     storeMaison();
     const user = userEvent.setup();
-    const { doc } = await renderPage();
+    const { doc, ...view } = await renderPage();
     const dialog = await openSaves(user);
     await user.click(dialog.getByRole('button', { name: 'Charger Maison' }));
     expect(await doc.findByRole('heading', { name: 'Camille' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(toast()).toHaveTextContent('« Maison » chargée');
     expect(localStorage.getItem(STORAGE_KEY)).toContain('240000');
+    view.unmount();
+    await renderPage();
     const reopened = await openSaves(user);
     expect(reopened.getByLabelText('Nom de la sauvegarde')).toHaveValue('Maison');
   });
@@ -673,6 +689,44 @@ describe('BrokerSummaryPage — sauvegardes', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     expect(saveNames()).toEqual([]);
     expect(screen.getByLabelText('Nom affiché')).toHaveValue('Alex');
+  });
+
+  it('voit une sauvegarde du même nom créée entre-temps dans un autre onglet', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const dialog = await openSaves(user);
+    storeMaison();
+    await user.type(dialog.getByLabelText('Nom de la sauvegarde'), 'Maison');
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Remplacer la sauvegarde ?')).toBeInTheDocument();
+    expect(loadSaves(ME.id)[0].settings.name).toBe('Camille');
+  });
+
+  it("signale l'échec d'un enregistrement puis d'une suppression", async () => {
+    storeMaison();
+    const user = userEvent.setup();
+    await renderPage();
+    const dialog = await openSaves(user);
+    refuseWrites();
+    await user.type(dialog.getByLabelText('Nom de la sauvegarde'), 'Appartement');
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+    expect(toast()).toHaveTextContent(/stockage du navigateur est plein ou bloqué/);
+    expect(dialog.queryByText('Appartement')).not.toBeInTheDocument();
+
+    await user.click(dialog.getByRole('button', { name: 'Supprimer Maison' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    expect(dialog.getByText('Maison')).toBeInTheDocument();
+  });
+
+  it("avertit tant que la saisie en cours n'est pas conservée", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const write = refuseWrites();
+    await fill(user, 'Nom affiché', 'A');
+    expect(screen.getByText(/ne peut pas être conservée/)).toBeInTheDocument();
+    write.mockRestore();
+    await fill(user, 'Nom affiché', 'l');
+    expect(screen.queryByText(/ne peut pas être conservée/)).not.toBeInTheDocument();
   });
 
   it('garde les sauvegardes quand la saisie est effacée', async () => {

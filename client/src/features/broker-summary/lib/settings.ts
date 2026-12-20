@@ -225,8 +225,25 @@ export function loadSettings(userId: number): BrokerSettings {
   }
 }
 
-export function saveSettings(userId: number, settings: BrokerSettings): void {
-  safeStorage.setItem(storageKey(userId), JSON.stringify(settings));
+/** Égalité des choix : ni l'ordre des lignes cochées ni une assurance vidée ne comptent. */
+export function isSameSettings(a: BrokerSettings, b: BrokerSettings): boolean {
+  const canonical = (s: BrokerSettings) =>
+    JSON.stringify({
+      ...s,
+      excludedAccounts: s.excludedAccounts.toSorted((x, y) => x - y),
+      incomeLines: s.incomeLines.toSorted((x, y) => x - y),
+      expenseLines: s.expenseLines.toSorted((x, y) => x - y),
+      endingLines: s.endingLines.toSorted((x, y) => x - y),
+      loanInsurance: Object.fromEntries(
+        Object.entries(s.loanInsurance).filter(([, amount]) => amount !== ''),
+      ),
+    });
+  return canonical(a) === canonical(b);
+}
+
+/** Faux si le navigateur a refusé l'écriture. */
+export function saveSettings(userId: number, settings: BrokerSettings): boolean {
+  return safeStorage.setItem(storageKey(userId), JSON.stringify(settings));
 }
 
 export function clearSettings(userId: number): void {
