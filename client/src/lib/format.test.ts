@@ -9,6 +9,7 @@ import {
   fmtCurrency,
   fmtDate,
   fmtDateShort,
+  fmtPhone,
   fmtWeekday,
   formatNumber,
   monthLabel,
@@ -101,6 +102,19 @@ describe('fmtDateShort', () => {
     expect(result).toContain('25');
     expect(result).not.toContain('2026');
     expect(result).toMatch(/avr/i);
+  });
+});
+
+describe('fmtPhone', () => {
+  it('groupe un numéro français par deux chiffres, quelle que soit la saisie', () => {
+    expect(fmtPhone('0123456789')).toBe('01 23 45 67 89');
+    expect(fmtPhone(' 01.23-45 67 89 ')).toBe('01 23 45 67 89');
+    expect(fmtPhone('+33612345678')).toBe('+33 6 12 34 56 78');
+  });
+
+  it('laisse tout autre format tel que saisi', () => {
+    expect(fmtPhone(' +44 20 7946 0000 ')).toBe('+44 20 7946 0000');
+    expect(fmtPhone('')).toBe('');
   });
 });
 

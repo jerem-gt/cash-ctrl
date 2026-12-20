@@ -62,6 +62,14 @@ export const fmtDate = (s: string) =>
 export const fmtMonthYear = (s: string) =>
   df({ month: 'long', year: 'numeric' }).format(parseLocalDate(s));
 
+/** Numéro français groupé par deux chiffres ; tout autre format est laissé tel que saisi. */
+export function fmtPhone(raw: string): string {
+  const m = /^(0|\+33)(\d)(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(raw.replaceAll(/[\s.-]/g, ''));
+  if (m === null) return raw.trim();
+  const [, prefix, first, ...pairs] = m;
+  return [prefix === '0' ? `0${first}` : `+33 ${first}`, ...pairs].join(' ');
+}
+
 /** Jour de la semaine d'une date ISO (aaaa-mm-jj), null si vide, mal formée ou inexistante. */
 export function fmtWeekday(s: string): { short: string; long: string } | null {
   if (!isRealDate(s)) return null;

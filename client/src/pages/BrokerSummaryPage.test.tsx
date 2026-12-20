@@ -471,7 +471,8 @@ describe('BrokerSummaryPage', () => {
     expect(doc.getByRole('heading', { name: 'Situation' })).toBeInTheDocument();
     expect(doc.getByText(/^\d{2} ans$/)).toBeInTheDocument();
     expect(doc.queryByText(/1990/)).not.toBeInTheDocument();
-    expect(doc.getByText('0600000000 · alex@example.org')).toBeInTheDocument();
+    expect(doc.getByText('06 00 00 00 00')).toBeInTheDocument();
+    expect(doc.getByText('alex@example.org')).toBeInTheDocument();
     expect(doc.getByText('Célibataire')).toBeInTheDocument();
     expect(doc.getByText('0')).toBeInTheDocument();
     expect(doc.getByText('CDI, depuis mars 2021')).toBeInTheDocument();

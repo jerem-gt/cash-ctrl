@@ -1,8 +1,9 @@
+import { Mail, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isRealDate, today } from '@/lib/dateUtils';
-import { fmtCurrency, fmtDate, fmtMonthYear, fmtPercent } from '@/lib/format';
+import { fmtCurrency, fmtDate, fmtMonthYear, fmtPercent, fmtPhone } from '@/lib/format';
 
 import {
   type BrokerComputation,
@@ -196,6 +197,24 @@ function SavingsBar({ parts }: Readonly<{ parts: { amount: number; color: string
   );
 }
 
+/** Coordonnées de l'en-tête, une par ligne, séparées du nom par un filet. */
+function Contact({ phone, email }: Readonly<{ phone: string; email: string }>) {
+  const lines = [
+    { Icon: Phone, value: phone },
+    { Icon: Mail, value: email },
+  ].filter((line) => line.value !== '');
+  return (
+    <ul className="space-y-1.5 border-l-2 border-brand-400 pl-4">
+      {lines.map(({ Icon, value }) => (
+        <li key={value} className="flex items-center gap-2.5">
+          <Icon aria-hidden className="size-3.5 shrink-0 text-brand-200" />
+          <span className="min-w-0 wrap-anywhere">{value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
   const { t } = useTranslation('brokerSummary');
   const text = (label: string, value: string): Fact | null =>
@@ -246,7 +265,8 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
   const taxYear = settings.taxYear.trim();
   const rfr = parseAmount(settings.taxRfr);
   const notes = settings.notes.trim();
-  const contact = [settings.phone.trim(), settings.email.trim()].filter(Boolean).join(' · ');
+  const phone = fmtPhone(settings.phone);
+  const email = settings.email.trim();
   const profileFacts = useProfileFacts(settings);
   const projectFacts = useProjectFacts(settings, project);
 
@@ -280,8 +300,8 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
       <PaperHeader
         eyebrow={t('doc.title')}
         title={name}
-        details={contact}
-        aside={t('doc.as_of', { date: fmtDate(today()) })}
+        details={t('doc.as_of', { date: fmtDate(today()) })}
+        aside={phone === '' && email === '' ? undefined : <Contact phone={phone} email={email} />}
       />
 
       <FactSection title={t('profile.title')} facts={profileFacts} />

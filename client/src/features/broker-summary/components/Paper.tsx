@@ -16,10 +16,10 @@ export function PaperHeader({
   title: string;
   titleId?: string;
   details?: string;
-  aside: ReactNode;
+  aside?: ReactNode;
 }>) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 rounded-xl bg-sidebar-bg px-5 py-5 text-white @xl:px-7 @xl:py-6 print:px-7 print:py-4">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-xl bg-sidebar-bg px-5 py-5 text-white @xl:px-7 @xl:py-6 print:px-7 print:py-4">
       <div className="min-w-0 flex-1 basis-60">
         {eyebrow !== undefined && <p className="mb-1 font-medium text-brand-200">{eyebrow}</p>}
         <h2
@@ -28,11 +28,9 @@ export function PaperHeader({
         >
           {title}
         </h2>
-        {details !== undefined && details !== '' && (
-          <p className="mt-1 wrap-break-word text-brand-100">{details}</p>
-        )}
+        {details !== undefined && <p className="mt-1 text-brand-100">{details}</p>}
       </div>
-      <p className="text-brand-100">{aside}</p>
+      {aside !== undefined && <div className="min-w-0 text-brand-100">{aside}</div>}
     </header>
   );
 }
