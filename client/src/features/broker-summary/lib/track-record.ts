@@ -1,7 +1,7 @@
 import type { Account, BrokerSummary } from '@cashctrl/types';
 
 import { parseOptionalAmount } from '@/lib/amountInput';
-import { today } from '@/lib/dateUtils';
+import { isRealDate, today } from '@/lib/dateUtils';
 
 import { isSavingsPlanLine, lineKey, sum } from './calc';
 import type { BrokerSettings } from './settings';
@@ -14,6 +14,8 @@ const FIRST_CAREER_YEAR = 1940;
 export interface HistoryRow {
   year: string;
   variable: number | null;
+  /** Le variable couvre une année incomplète. */
+  isProrated: boolean;
   savingsPlan: number | null;
 }
 
@@ -40,12 +42,25 @@ export function recordedSavingsPlan(
   return total > 0 ? total : null;
 }
 
+const isProratedYear = (s: BrokerSettings, year: string): boolean =>
+  s.proratedYears.includes(year) && parseOptionalAmount(s.variableHistory[year] ?? '') !== null;
+
+/** Date d'arrivée qui explique un prorata : l'année même ou la précédente, si le variable est versé après coup ; sinon vide. */
+export function prorataStart(rows: HistoryRow[], jobSince: string): string {
+  if (!isRealDate(jobSince)) return '';
+  const arrival = Number(jobSince.slice(0, 4));
+  const explains = (row: HistoryRow) =>
+    row.isProrated && [arrival, arrival + 1].includes(Number(row.year));
+  return rows.some(explains) ? jobSince : '';
+}
+
 /** Trois dernières années où un montant est connu ; une saisie, même nulle, prime sur les transactions. */
 export function buildHistory(summary: BrokerSummary, s: BrokerSettings): HistoryRow[] {
   return historyYears()
     .map((year) => ({
       year,
       variable: parseOptionalAmount(s.variableHistory[year] ?? ''),
+      isProrated: isProratedYear(s, year),
       savingsPlan:
         parseOptionalAmount(s.savingsPlanHistory[year] ?? '') ??
         recordedSavingsPlan(summary, s, year),

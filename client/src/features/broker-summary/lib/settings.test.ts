@@ -35,6 +35,7 @@ describe('loadSettings', () => {
       payslipVariableGross: '6000',
       variableHistory: { '2025': '5800' },
       savingsPlanHistory: { '2025': '1500' },
+      proratedYears: ['2024'],
       accountRates: { '4': '2.5' },
       careerSince: '2008',
       mainBank: 'BNP',
@@ -95,6 +96,9 @@ describe('sanitizeSettings', () => {
     expect(result.taxYear).toBe('2025');
     expect(result.loanInsurance).toEqual({ '20': '15' });
     expect(result.notes).toBe('');
+    expect(sanitizeSettings({ proratedYears: ['2024', '2024', '24', 5] }).proratedYears).toEqual([
+      '2024',
+    ]);
   });
 });
 

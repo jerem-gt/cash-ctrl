@@ -80,6 +80,8 @@ export interface BrokerSettings {
   /** Variable brut et épargne salariale versés, par année. */
   variableHistory: Record<string, string>;
   savingsPlanHistory: Record<string, string>;
+  /** Années dont le variable couvre une période incomplète. */
+  proratedYears: string[];
   taxYear: string;
   taxSalaries: string;
   taxRfr: string;
@@ -128,6 +130,7 @@ export const DEFAULT_SETTINGS: BrokerSettings = {
   payslipVariableGross: '',
   variableHistory: {},
   savingsPlanHistory: {},
+  proratedYears: [],
   taxYear: '',
   taxSalaries: '',
   taxRfr: '',
@@ -167,6 +170,11 @@ function oneOf<T extends string>(v: unknown, allowed: readonly T[]): T | '' {
 function intList(v: unknown): number[] {
   if (!Array.isArray(v)) return [];
   return [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 0))];
+}
+
+function yearList(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.map(yearStr).filter((y) => y.length === 4))];
 }
 
 function kinds(v: unknown): Record<string, Availability> {
@@ -240,6 +248,7 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
     payslipVariableGross: amountStr(raw.payslipVariableGross, d.payslipVariableGross),
     variableHistory: amountMap(raw.variableHistory),
     savingsPlanHistory: amountMap(raw.savingsPlanHistory),
+    proratedYears: yearList(raw.proratedYears),
     taxYear: yearStr(raw.taxYear),
     taxSalaries: amountStr(raw.taxSalaries, d.taxSalaries),
     taxRfr: amountStr(raw.taxRfr, d.taxRfr),
@@ -273,6 +282,7 @@ export function isSameSettings(a: BrokerSettings, b: BrokerSettings): boolean {
       incomeLines: s.incomeLines.toSorted((x, y) => x - y),
       expenseLines: s.expenseLines.toSorted((x, y) => x - y),
       endingLines: s.endingLines.toSorted((x, y) => x - y),
+      proratedYears: s.proratedYears.toSorted((x, y) => x.localeCompare(y)),
       loanInsurance: withoutBlanks(s.loanInsurance),
       accountRates: withoutBlanks(s.accountRates),
       variableHistory: withoutBlanks(s.variableHistory),

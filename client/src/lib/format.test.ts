@@ -6,6 +6,7 @@ import { isSameMonth, isThisMonth, today } from './dateUtils';
 import {
   currentLang,
   fmt,
+  fmtAmount,
   fmtCurrency,
   fmtDate,
   fmtDateShort,
@@ -102,6 +103,13 @@ describe('fmtDateShort', () => {
     expect(result).toContain('25');
     expect(result).not.toContain('2026');
     expect(result).toMatch(/avr/i);
+  });
+});
+
+describe('fmtAmount', () => {
+  it('arrondit un résidu de calcul et garde deux décimales, sans devise', () => {
+    expect(fmtAmount(3421.1000000000004)).toBe('3\u00A0421,10');
+    expect(fmtAmount(462.3)).toBe('462,30');
   });
 });
 

@@ -132,7 +132,10 @@ describe('LoanSimulatorPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Effacer la simulation ?' });
     await user.click(within(dialog).getByRole('button', { name: /Confirmer|Supprimer/ }));
     expect(screen.getByLabelText('Montant à emprunter')).toHaveValue('');
-    expect(screen.getByLabelText('Montant à emprunter')).toHaveAttribute('placeholder', '200000');
+    expect(screen.getByLabelText('Montant à emprunter')).toHaveAttribute(
+      'placeholder',
+      '200\u00A0000,00',
+    );
   });
 
   it('prévient quand les revenus ne se chargent pas ou que la saisie ne peut pas être conservée', async () => {

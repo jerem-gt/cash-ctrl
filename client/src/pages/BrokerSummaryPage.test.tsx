@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Toast } from '@/components/ui';
 import { loadSaves, storeSave } from '@/features/broker-summary/lib/saves';
-import { DEFAULT_SETTINGS } from '@/features/broker-summary/lib/settings';
+import { DEFAULT_SETTINGS, saveSettings } from '@/features/broker-summary/lib/settings';
 import { fmtCurrency as formatCurrency } from '@/lib/format';
 import { ACCOUNTS, BROKER_SUMMARY, INVESTMENT_ACCOUNT, ME } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
@@ -806,7 +806,10 @@ describe('dossier complété', () => {
         HttpResponse.json({
           ...BROKER_SUMMARY,
           income: [...BROKER_SUMMARY.income, PLAN],
-          income_history: [{ subcategory_id: 9, subcategory: 'Participation', year, total: 1500 }],
+          income_history: [
+            { subcategory_id: 9, subcategory: 'Participation', year, total: 1500.1 },
+            { subcategory_id: 9, subcategory: 'Participation', year, total: 0.2 },
+          ],
         }),
       ),
     );
@@ -817,12 +820,33 @@ describe('dossier complété', () => {
     const table = () =>
       within(doc.getByRole('table', { name: 'Variable et épargne salariale par année' }));
     expect(table().getByText('1 500 €')).toBeInTheDocument();
+    expect(screen.getByLabelText(`Participation et intéressement ${year}`)).toHaveAttribute(
+      'placeholder',
+      '1\u00A0500,30',
+    );
     expect(table().queryByText('Variable brut')).not.toBeInTheDocument();
 
     await fill(user, `Participation et intéressement ${year}`, '1700');
     await user.type(screen.getByLabelText(`Variable brut ${year}`), '7000');
     expect(table().getByText('1 700 €')).toBeInTheDocument();
     expect(table().getByText('7 000 €')).toBeInTheDocument();
+  });
+
+  it('mentionne un variable au prorata et sa raison', async () => {
+    saveSettings(ME.id, { ...DEFAULT_SETTINGS, jobSince: `${year}-01-01` });
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    const name = `Variable ${year} au prorata`;
+    expect(screen.queryByRole('checkbox', { name })).not.toBeInTheDocument();
+    await fill(user, `Variable brut ${year}`, '3250');
+    await user.click(screen.getByRole('checkbox', { name }));
+    expect(doc.getByText('(prorata)')).toBeInTheDocument();
+    expect(
+      doc.getByText(`Prorata : année incomplète, arrivée en janvier ${year}.`),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name }));
+    expect(doc.queryByText('(prorata)')).not.toBeInTheDocument();
+    expect(doc.queryByText(/année incomplète/)).not.toBeInTheDocument();
   });
 
   it("affiche l'ouverture et le taux d'un PEL, et garde pour soi la note sur le PER", async () => {

@@ -271,6 +271,10 @@
     "variable": "Gross variable pay",
     "savings_plan": "Profit sharing",
     "variable_for": "Gross variable pay {{year}}",
-    "savings_plan_for": "Profit sharing {{year}}"
+    "savings_plan_for": "Profit sharing {{year}}",
+    "prorated": "Pro rata",
+    "prorated_for": "Variable pay {{year}} pro rata",
+    "prorated_note": "Pro rata: incomplete year.",
+    "prorated_note_since": "Pro rata: incomplete year, joined in {{date}}."
   }
 }

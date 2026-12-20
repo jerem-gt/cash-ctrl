@@ -9,6 +9,7 @@ import {
   careerYears,
   historyYears,
   isRetirementPlan,
+  prorataStart,
   savingsCapacity,
 } from './track-record';
 
@@ -41,8 +42,8 @@ describe('historyYears', () => {
 describe('buildHistory', () => {
   it('reprend la participation retenue, sans le salaire', () => {
     expect(buildHistory(SUMMARY, settings({ incomeLines: [2, 9] }))).toEqual([
-      { year: previous, variable: null, savingsPlan: 1400 },
-      { year: current, variable: null, savingsPlan: 1500 },
+      { year: previous, variable: null, isProrated: false, savingsPlan: 1400 },
+      { year: current, variable: null, isProrated: false, savingsPlan: 1500 },
     ]);
   });
 
@@ -53,9 +54,9 @@ describe('buildHistory', () => {
       savingsPlanHistory: { [current]: '1600' },
     });
     expect(buildHistory(SUMMARY, s)).toEqual([
-      { year: older, variable: 6000, savingsPlan: null },
-      { year: previous, variable: null, savingsPlan: 1400 },
-      { year: current, variable: 7000, savingsPlan: 1600 },
+      { year: older, variable: 6000, isProrated: false, savingsPlan: null },
+      { year: previous, variable: null, isProrated: false, savingsPlan: 1400 },
+      { year: current, variable: 7000, isProrated: false, savingsPlan: 1600 },
     ]);
   });
 
@@ -77,12 +78,37 @@ describe('buildHistory', () => {
     expect(buildHistory(SUMMARY, s).at(-1)).toEqual({
       year: current,
       variable: null,
+      isProrated: false,
       savingsPlan: 0,
     });
   });
 
   it('est vide si la participation proposée est décochée, sans saisie', () => {
     expect(buildHistory(SUMMARY, DEFAULT_SETTINGS)).toEqual([]);
+  });
+});
+
+describe('prorata du variable', () => {
+  const rows = (proratedYears: string[]) =>
+    buildHistory(
+      BROKER_SUMMARY,
+      settings({ variableHistory: { [previous]: '3250', [current]: '6000' }, proratedYears }),
+    );
+
+  it('ne marque que les années cochées dont le variable est saisi', () => {
+    expect(rows([older, previous]).map((r) => [r.year, r.isProrated])).toEqual([
+      [previous, true],
+      [current, false],
+    ]);
+  });
+
+  it("donne la date d'arrivée si elle explique le prorata", () => {
+    const since = (year: string) => `${year}-07-01`;
+    expect(prorataStart(rows([previous]), since(previous))).toBe(since(previous));
+    expect(prorataStart(rows([previous]), since(older))).toBe(since(older));
+    expect(prorataStart(rows([previous]), since(oldest))).toBe('');
+    expect(prorataStart(rows([]), since(previous))).toBe('');
+    expect(prorataStart(rows([previous]), '')).toBe('');
   });
 });
 

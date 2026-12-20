@@ -23,7 +23,7 @@ import {
 } from '@/features/loan-simulator/lib/simulation';
 import { useMe } from '@/hooks/useAuth';
 import { parseOptionalAmount } from '@/lib/amountInput';
-import { fmtCurrency, fmtPercent } from '@/lib/format';
+import { fmtAmount, fmtCurrency, fmtPercent } from '@/lib/format';
 
 function AmountHint({ project }: Readonly<{ project: ProjectComputation }>) {
   const { t } = useTranslation('loanSimulator');
@@ -121,7 +121,7 @@ function LoanSimulatorContent({ userId }: Readonly<{ userId: number }>) {
               id="simulator-amount"
               aria-describedby="simulator-amount-hint"
               value={simulation.amount}
-              placeholder={project.loanAmount ? String(project.loanAmount) : undefined}
+              placeholder={project.loanAmount ? fmtAmount(project.loanAmount) : undefined}
               onChange={(e) => setAmount(e.target.value)}
             />
           </FormGroup>

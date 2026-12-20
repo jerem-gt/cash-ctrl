@@ -27,7 +27,13 @@ import {
 } from '../lib/calc';
 import { ageAt, type ProjectComputation } from '../lib/project';
 import type { BrokerSettings } from '../lib/settings';
-import { buildHistory, careerYears, type HistoryRow, savingsCapacity } from '../lib/track-record';
+import {
+  buildHistory,
+  careerYears,
+  type HistoryRow,
+  prorataStart,
+  savingsCapacity,
+} from '../lib/track-record';
 import { PAPER, PaperHeader } from './Paper';
 
 interface Props {
@@ -93,44 +99,66 @@ function useHomeSavingsDetail(rates: BrokerSettings['accountRates']) {
   };
 }
 
-function IncomeHistory({ rows }: Readonly<{ rows: HistoryRow[] }>) {
+function IncomeHistory({ rows, jobSince }: Readonly<{ rows: HistoryRow[]; jobSince: string }>) {
   const { t } = useTranslation('brokerSummary');
   if (rows.length === 0) return null;
-  const columns = (
+  const kinds = (
     [
       ['variable', t('history.variable')],
       ['savingsPlan', t('history.savings_plan')],
     ] as const
   ).filter(([field]) => rows.some((r) => r[field] !== null));
+  const start = prorataStart(rows, jobSince);
   return (
-    <table className="w-full print:break-inside-avoid">
-      <caption className="pb-1 text-left font-semibold text-content">{t('history.title')}</caption>
-      <thead>
-        <tr>
-          <th className={TH}>{t('history.year')}</th>
-          {columns.map(([field, label]) => (
-            <th key={field} className={THR}>
-              {label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.year} className={ROW}>
-            <th className={`${TD} text-left font-normal tabular-nums`}>{r.year}</th>
-            {columns.map(([field]) => {
-              const value = r[field];
-              return (
-                <td key={field} className={TDR}>
-                  {value === null ? t('doc.no_value') : fmt(value)}
-                </td>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="space-y-1 print:break-inside-avoid">
+      <Scroll>
+        <table className="w-full @max-xl:text-xs @max-xl:[&_td]:pl-2">
+          <caption className="pb-1 text-left font-semibold text-content">
+            {t('history.title')}
+          </caption>
+          <thead>
+            <tr>
+              <td />
+              {rows.map((r) => (
+                <th key={r.year} scope="col" className={`${THR} tabular-nums`}>
+                  {r.year}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {kinds.map(([field, label]) => (
+              <tr key={field} className={ROW}>
+                <th scope="row" className={`${TD} text-left font-normal`}>
+                  {label}
+                </th>
+                {rows.map((r) => {
+                  const value = r[field];
+                  return (
+                    <td key={r.year} className={TDR}>
+                      {value === null ? t('doc.no_value') : fmt(value)}
+                      {field === 'variable' && r.isProrated && (
+                        <span className="block text-xs text-content-muted @xl:inline print:inline">
+                          {' '}
+                          ({t('history.prorated').toLowerCase()})
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Scroll>
+      {rows.some((r) => r.isProrated) && (
+        <p className="text-xs text-content-muted">
+          {start === ''
+            ? t('history.prorated_note')
+            : t('history.prorated_note_since', { date: fmtMonthYear(start) })}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -555,7 +583,7 @@ export function BrokerDocument({
               })}
             </p>
           ))}
-          <IncomeHistory rows={buildHistory(summary, settings)} />
+          <IncomeHistory rows={buildHistory(summary, settings)} jobSince={settings.jobSince} />
           {rfr !== null && (
             <p className="text-content-muted">
               {taxYear === ''

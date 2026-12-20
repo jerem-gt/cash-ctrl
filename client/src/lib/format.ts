@@ -56,6 +56,10 @@ export const fmt = (n: number) =>
 export const fmtCurrency = (n: number, currency = 'EUR') =>
   formatNumber(n, { style: 'currency', currency });
 
+/** Montant sans devise, pour un champ prérempli : 3 421,10. */
+export const fmtAmount = (n: number) =>
+  formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export const fmtDate = (s: string) =>
   df({ day: '2-digit', month: 'short', year: 'numeric' }).format(parseLocalDate(s));
 
