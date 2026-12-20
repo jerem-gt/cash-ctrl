@@ -14,7 +14,7 @@ interface Props {
   project: ProjectComputation;
 }
 
-type AmountField =
+type DecimalField =
   | 'projectPriceMin'
   | 'projectPrice'
   | 'projectSurface'
@@ -22,16 +22,19 @@ type AmountField =
   | 'projectNotaryFees'
   | 'projectDownPayment';
 
-const AMOUNT_FIELDS = [
+const DECIMAL_FIELDS = [
   ['projectPriceMin', 'price_min'],
   ['projectPrice', 'price'],
   ['projectSurface', 'surface'],
   ['projectWorks', 'works'],
   ['projectNotaryFees', 'notary_fees'],
   ['projectDownPayment', 'down_payment'],
-] as const satisfies readonly (readonly [AmountField, string])[];
+] as const satisfies readonly (readonly [DecimalField, string])[];
 
-const HINTED_FIELDS = new Set<string>(['price_min', 'notary_fees']);
+const HINTED_FIELDS: ReadonlySet<(typeof DECIMAL_FIELDS)[number][1]> = new Set([
+  'price_min',
+  'notary_fees',
+]);
 
 type TextField = 'projectLocation' | 'projectDownPaymentSource' | 'projectTimeline';
 
@@ -69,7 +72,7 @@ export function ProjectFields({ settings, update, project }: Readonly<Props>) {
       </FormGroup>
       {textField('projectLocation', 'location')}
       <div className="grid grid-cols-2 items-end gap-3">
-        {AMOUNT_FIELDS.map(([field, key]) => (
+        {DECIMAL_FIELDS.map(([field, key]) => (
           <FormGroup key={field} label={t(`project.${key}`)} htmlFor={`${id}-${key}`}>
             <DecimalInput
               id={`${id}-${key}`}
@@ -96,6 +99,9 @@ export function ProjectFields({ settings, update, project }: Readonly<Props>) {
         />
       </FormGroup>
       {textField('projectTimeline', 'timeline')}
+      {project.isPriceMinIgnored && (
+        <Alert variant="warning">{t('project.price_min_ignored')}</Alert>
+      )}
       {project.shortfall !== null && (
         <Alert variant="warning">
           {t('project.down_payment_too_high', { amount: fmtCurrency(project.shortfall) })}

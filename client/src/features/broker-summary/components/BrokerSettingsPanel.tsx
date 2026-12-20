@@ -238,7 +238,7 @@ export function BrokerSettingsPanel({
   const banks = [...new Set(selectableAccounts(accounts).map((a) => a.bank))].toSorted((a, b) =>
     a.localeCompare(b),
   );
-  const capacity = savingsCapacity(summary);
+  const capacity = savingsCapacity(summary, settings);
 
   return (
     <section
@@ -268,7 +268,7 @@ export function BrokerSettingsPanel({
           summary={
             projectLabel(t, settings.projectType, project.price) || emptyLabel(OTHER_PROJECT_FIELDS)
           }
-          needsCheck={project.shortfall !== null}
+          needsCheck={project.shortfall !== null || project.isPriceMinIgnored}
           {...section('project')}
         >
           <ProjectFields settings={settings} update={update} project={project} />
@@ -356,6 +356,9 @@ export function BrokerSettingsPanel({
             </div>
             <p className="text-xs text-content-muted">{t('settings.tax_rfr_hint')}</p>
           </FieldGroup>
+          {computation.incomeTotal > 0 && computation.affordableWithoutVariable === null && (
+            <p className="text-xs text-content-muted">{t('settings.fixed_payment_hint')}</p>
+          )}
           <IncomeHistoryFields settings={settings} update={update} summary={summary} />
         </SettingsSection>
 

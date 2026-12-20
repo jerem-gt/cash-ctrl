@@ -1,11 +1,14 @@
 import type { Account, BrokerSummary } from '@cashctrl/types';
 
+import { parseOptionalAmount } from '@/lib/amountInput';
 import { today } from '@/lib/dateUtils';
 
-import { isSavingsPlanLine, lineKey, parseAmount } from './calc';
+import { isSavingsPlanLine, lineKey, sum } from './calc';
 import type { BrokerSettings } from './settings';
 
-const HISTORY_YEARS = 3;
+// Une année proposée de plus : en janvier, l'année en cours est encore vide.
+const HISTORY_YEARS = 4;
+const PRINTED_YEARS = 3;
 const FIRST_CAREER_YEAR = 1940;
 
 export interface HistoryRow {
@@ -14,48 +17,49 @@ export interface HistoryRow {
   savingsPlan: number | null;
 }
 
-/** Année en cours et les deux précédentes, de la plus ancienne à la plus récente. */
+/** Année en cours et les trois précédentes, de la plus ancienne à la plus récente. */
 export function historyYears(now = today()): string[] {
   const current = Number(now.slice(0, 4));
   return Array.from({ length: HISTORY_YEARS }, (_, i) => String(current - HISTORY_YEARS + 1 + i));
 }
 
-/** Participation et intéressement retenus et encaissés dans l'année ; null sans transaction. */
+/** Épargne salariale encaissée dans l'année, sauf ligne proposée mais décochée ; null sans transaction. */
 export function recordedSavingsPlan(
   summary: BrokerSummary,
   s: BrokerSettings,
   year: string,
 ): number | null {
-  const keys = new Set(
-    summary.income
-      .filter((l) => s.incomeLines.includes(lineKey(l)) && isSavingsPlanLine(l, s))
-      .map(lineKey),
+  const unchecked = new Set(
+    summary.income.map(lineKey).filter((key) => !s.incomeLines.includes(key)),
   );
-  const total = summary.income_history
-    .filter((h) => h.year === year && keys.has(h.subcategory_id ?? 0))
-    .reduce((acc, h) => acc + h.total, 0);
+  const total = sum(
+    summary.income_history
+      .filter((h) => h.year === year && isSavingsPlanLine(h, s) && !unchecked.has(lineKey(h)))
+      .map((h) => h.total),
+  );
   return total > 0 ? total : null;
 }
 
-/** Années où au moins un montant est connu ; une saisie prime sur les transactions. */
+/** Trois dernières années où un montant est connu ; une saisie, même nulle, prime sur les transactions. */
 export function buildHistory(summary: BrokerSummary, s: BrokerSettings): HistoryRow[] {
   return historyYears()
     .map((year) => ({
       year,
-      variable: parseAmount(s.variableHistory[year] ?? ''),
+      variable: parseOptionalAmount(s.variableHistory[year] ?? ''),
       savingsPlan:
-        parseAmount(s.savingsPlanHistory[year] ?? '') ?? recordedSavingsPlan(summary, s, year),
+        parseOptionalAmount(s.savingsPlanHistory[year] ?? '') ??
+        recordedSavingsPlan(summary, s, year),
     }))
-    .filter((row) => row.variable !== null || row.savingsPlan !== null);
+    .filter((row) => row.variable !== null || row.savingsPlan !== null)
+    .slice(-PRINTED_YEARS);
 }
 
-/** Revenus moins dépenses et mensualités de crédit, par mois ; null sans historique. */
-export function savingsCapacity(summary: BrokerSummary): number | null {
+/** Par mois : revenus hors épargne salariale, moins dépenses et échéances payées ; null sans historique. */
+export function savingsCapacity(summary: BrokerSummary, s: BrokerSettings): number | null {
   if (summary.months === 0) return null;
-  const sum = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
-  const balance =
-    sum(summary.income.map((l) => l.total)) - sum(summary.expense.map((l) => l.total));
-  return balance / summary.months - sum(summary.loans.map((l) => l.monthly_payment));
+  const income = summary.income.filter((l) => !isSavingsPlanLine(l, s));
+  const spent = sum(summary.expense.map((l) => l.total)) + summary.loan_payments;
+  return (sum(income.map((l) => l.total)) - spent) / summary.months;
 }
 
 /** Années d'expérience depuis l'année saisie ; null si elle est incomplète, future ou absurde. */
@@ -65,6 +69,9 @@ export function careerYears(since: string, now = today()): number | null {
   return start >= FIRST_CAREER_YEAR && years > 0 ? years : null;
 }
 
-/** PER individuel ou non, sans confondre avec PERCOL ni avec le mot « per ». */
-export const isRetirementPlan = (a: Account): boolean =>
-  [a.name, a.type].some((label) => /\bPER\b/.test(label));
+/** PER individuel, par son enveloppe ou son nom ; les plans d'entreprise (PERCOL, PERECO) sont écartés. */
+export function isRetirementPlan(a: Account): boolean {
+  const labels = [a.name, a.type];
+  if (labels.some((label) => /\bPERE?CO/i.test(label))) return false;
+  return a.envelope_type === 'per' || labels.some((label) => /\bPER\b/.test(label));
+}

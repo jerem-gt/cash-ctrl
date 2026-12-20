@@ -29,6 +29,8 @@ export function projectLabel(
 export interface ProjectComputation {
   /** Bas de la fourchette ; null s'il n'est pas sous le prix. */
   priceMin: number | null;
+  /** Un minimum est saisi mais ne peut pas former de fourchette. */
+  isPriceMinIgnored: boolean;
   price: number | null;
   works: number | null;
   notaryFees: number | null;
@@ -59,8 +61,10 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
   const usableSavings = roundCents(savings.availableTotal + releasable);
   const uncovered = roundCents((downPayment ?? 0) - Math.max(0, usableSavings));
   const totalCost = price === null ? null : price + (works ?? 0) + (notaryFees ?? 0);
+  const isRange = price !== null && priceMin !== null && priceMin < price;
   return {
-    priceMin: price !== null && priceMin !== null && priceMin < price ? priceMin : null,
+    priceMin: isRange ? priceMin : null,
+    isPriceMinIgnored: priceMin !== null && !isRange,
     price,
     works,
     notaryFees,

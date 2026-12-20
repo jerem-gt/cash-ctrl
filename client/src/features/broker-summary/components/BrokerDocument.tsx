@@ -76,7 +76,7 @@ function Muted({ children }: Readonly<{ children: ReactNode }>) {
   return <p className="text-content-muted">{children}</p>;
 }
 
-/** « ouvert en mars 2015, 2,5 % » pour un PEL ou un CEL ; vide sinon. */
+/** « ouvert en mars 2015, taux de 2,5 % » pour un PEL ou un CEL ; vide sinon. */
 function useHomeSavingsDetail(rates: BrokerSettings['accountRates']) {
   const { t } = useTranslation('brokerSummary');
   return (account: Account): string => {
@@ -96,31 +96,33 @@ function useHomeSavingsDetail(rates: BrokerSettings['accountRates']) {
 function IncomeHistory({ rows }: Readonly<{ rows: HistoryRow[] }>) {
   const { t } = useTranslation('brokerSummary');
   if (rows.length === 0) return null;
-  const columns = [
-    { label: t('history.variable'), values: rows.map((r) => r.variable) },
-    { label: t('history.savings_plan'), values: rows.map((r) => r.savingsPlan) },
-  ].filter((c) => c.values.some((v) => v !== null));
+  const columns = (
+    [
+      ['variable', t('history.variable')],
+      ['savingsPlan', t('history.savings_plan')],
+    ] as const
+  ).filter(([field]) => rows.some((r) => r[field] !== null));
   return (
-    <table className="w-full table-fixed print:break-inside-avoid">
+    <table className="w-full print:break-inside-avoid">
       <caption className="pb-1 text-left font-semibold text-content">{t('history.title')}</caption>
       <thead>
         <tr>
-          <th className={TH} aria-label={t('history.amount')} />
-          {rows.map((r) => (
-            <th key={r.year} className={THR}>
-              {r.year}
+          <th className={TH}>{t('history.year')}</th>
+          {columns.map(([field, label]) => (
+            <th key={field} className={THR}>
+              {label}
             </th>
           ))}
         </tr>
       </thead>
       <tbody>
-        {columns.map((c) => (
-          <tr key={c.label} className={ROW}>
-            <th className={`${TD} text-left font-normal`}>{c.label}</th>
-            {rows.map((r, i) => {
-              const value = c.values[i];
+        {rows.map((r) => (
+          <tr key={r.year} className={ROW}>
+            <th className={`${TD} text-left font-normal tabular-nums`}>{r.year}</th>
+            {columns.map(([field]) => {
+              const value = r[field];
               return (
-                <td key={r.year} className={TDR}>
+                <td key={field} className={TDR}>
                   {value === null ? t('doc.no_value') : fmt(value)}
                 </td>
               );
@@ -293,10 +295,11 @@ function Contact({ phone, email }: Readonly<{ phone: string; email: string }>) {
   );
 }
 
+const textFact = (label: string, value: string): Fact | null =>
+  value.trim() === '' ? null : { label, value: value.trim() };
+
 function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
   const { t } = useTranslation('brokerSummary');
-  const text = (label: string, value: string): Fact | null =>
-    value.trim() === '' ? null : { label, value: value.trim() };
   const age = ageAt(s.birthDate, today());
   const experience = careerYears(s.careerSince);
   const contract = s.contract === '' ? '' : t(`profile.contract_${s.contract}`);
@@ -304,20 +307,23 @@ function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
   const contractSince =
     since === '' ? contract : `${contract}, ${t('profile.since', { date: since })}`;
   return [
-    text(t('profile.age'), age === null ? '' : t('profile.age_value', { count: age })),
-    text(t('profile.family'), s.familyStatus === '' ? '' : t(`profile.family_${s.familyStatus}`)),
-    text(t('profile.children'), s.children),
-    text(t('profile.first_time_buyer'), s.firstTimeBuyer ? t('profile.yes') : ''),
-    text(t('profile.job'), s.job),
-    text(t('profile.employer'), s.employer),
-    contract === ''
-      ? text(t('profile.in_post_since'), since)
-      : text(t('profile.contract'), contractSince),
-    text(
-      t('profile.experience'),
-      experience === null ? '' : t('profile.age_value', { count: experience }),
+    textFact(t('profile.age'), age === null ? '' : t('profile.years_value', { count: age })),
+    textFact(
+      t('profile.family'),
+      s.familyStatus === '' ? '' : t(`profile.family_${s.familyStatus}`),
     ),
-    text(t('profile.main_bank'), s.mainBank),
+    textFact(t('profile.children'), s.children),
+    textFact(t('profile.first_time_buyer'), s.firstTimeBuyer ? t('profile.yes') : ''),
+    textFact(t('profile.job'), s.job),
+    textFact(t('profile.employer'), s.employer),
+    contract === ''
+      ? textFact(t('profile.in_post_since'), since)
+      : textFact(t('profile.contract'), contractSince),
+    textFact(
+      t('profile.experience'),
+      experience === null ? '' : t('profile.years_value', { count: experience }),
+    ),
+    textFact(t('profile.main_bank'), s.mainBank),
   ];
 }
 
@@ -325,8 +331,6 @@ function useProjectFacts(s: BrokerSettings, p: ProjectComputation): (Fact | null
   const { t } = useTranslation('brokerSummary');
   const money = (label: string, amount: number | null, strong = false): Fact | null =>
     amount === null ? null : { label, value: fmtCurrency(amount), strong };
-  const text = (label: string, value: string): Fact | null =>
-    value.trim() === '' ? null : { label, value: value.trim() };
   const surface = parseAmount(s.projectSurface);
   const priceFact: Fact | null =
     p.price === null || p.priceMin === null
@@ -340,7 +344,7 @@ function useProjectFacts(s: BrokerSettings, p: ProjectComputation): (Fact | null
     s.projectType === ''
       ? null
       : { label: t('project.type'), value: t(`project.type_${s.projectType}`) },
-    text(t('project.location'), s.projectLocation),
+    textFact(t('project.location'), s.projectLocation),
     surface === null
       ? null
       : {
@@ -352,12 +356,12 @@ function useProjectFacts(s: BrokerSettings, p: ProjectComputation): (Fact | null
     money(t('project.notary_fees'), p.notaryFees),
     money(t('project.total_cost'), hasExtras ? p.totalCost : null),
     money(t('project.down_payment'), p.downPayment),
-    text(t('project.down_payment_source'), s.projectDownPaymentSource),
+    textFact(t('project.down_payment_source'), s.projectDownPaymentSource),
     money(t('project.loan_amount'), p.loanAmount, true),
     p.years === null || p.years === 0
       ? null
       : { label: t('project.duration'), value: t('project.duration_value', { count: p.years }) },
-    text(t('project.timeline'), s.projectTimeline),
+    textFact(t('project.timeline'), s.projectTimeline),
     money(t('project.savings_after'), p.savingsAfter, true),
   ];
 }
@@ -374,7 +378,7 @@ export function BrokerDocument({
   const taxYear = settings.taxYear.trim();
   const rfr = parseAmount(settings.taxRfr);
   const notes = settings.notes.trim();
-  const capacity = settings.showSavingsCapacity ? savingsCapacity(summary) : null;
+  const capacity = settings.showSavingsCapacity ? savingsCapacity(summary, settings) : null;
   const phone = fmtPhone(settings.phone);
   const email = settings.email.trim();
   const profileFacts = useProfileFacts(settings);

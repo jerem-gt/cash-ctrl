@@ -74,6 +74,15 @@ describe('computeProject', () => {
     expect(project({ projectPriceMin: '250000' }).priceMin).toBeNull();
   });
 
+  it('signale un minimum inutilisable', () => {
+    const ignored = (projectPrice: string, projectPriceMin: string) =>
+      project({ projectPrice, projectPriceMin }).isPriceMinIgnored;
+    expect(ignored('300000', '310000')).toBe(true);
+    expect(ignored('', '250000')).toBe(true);
+    expect(ignored('300000', '250000')).toBe(false);
+    expect(ignored('300000', '')).toBe(false);
+  });
+
   it("n'emprunte jamais un montant négatif", () => {
     expect(project({ projectPrice: '10000', projectDownPayment: '20000' }).loanAmount).toBe(0);
   });

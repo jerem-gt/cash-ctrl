@@ -75,14 +75,16 @@ describe('GET /api/stats/broker-summary', () => {
     expect(body.income).toEqual([]);
     expect(body.expense).toEqual([]);
     expect(body.income_history).toEqual([]);
+    expect(body.loan_payments).toBe(0);
     expect(body.loans).toEqual([]);
   });
 
-  it("totalise les revenus par année civile, sur l'année en cours et les deux précédentes", async () => {
+  it("totalise les revenus par année civile, sur l'année en cours et les trois précédentes", async () => {
     const year = new Date().getFullYear();
     const salary = (amount: number, date: string) =>
       insertTx({ type: 'income', amount, date, subcategoryId: SEED.SUBCAT_SALAIRE });
-    salary(500, `${year - 3}-12-31`);
+    salary(500, `${year - 4}-12-31`);
+    salary(700, `${year - 3}-01-01`);
     salary(1000, `${year - 2}-01-01`);
     salary(2000, `${year - 1}-04-10`);
     salary(200, `${year - 1}-12-31`);
@@ -96,11 +98,19 @@ describe('GET /api/stats/broker-summary', () => {
     });
 
     const { income_history } = await get();
-    expect(income_history).toEqual([
-      { subcategory_id: SEED.SUBCAT_SALAIRE, year: String(year - 2), total: 1000 },
-      { subcategory_id: SEED.SUBCAT_SALAIRE, year: String(year - 1), total: 2200 },
-      { subcategory_id: SEED.SUBCAT_SALAIRE, year: String(year), total: 3000 },
-    ]);
+    expect(income_history).toEqual(
+      [
+        [year - 3, 700],
+        [year - 2, 1000],
+        [year - 1, 2200],
+        [year, 3000],
+      ].map(([y, total]) => ({
+        subcategory_id: SEED.SUBCAT_SALAIRE,
+        subcategory: 'Salaire',
+        year: String(y),
+        total,
+      })),
+    );
   });
 
   it('agrège 12 mois complets par sous-catégorie', async () => {
@@ -386,6 +396,31 @@ describe('GET /api/stats/broker-summary', () => {
     it("compte tout le capital tant qu'aucune échéance n'est payée", async () => {
       const { loans } = await get();
       expect(loans[0].remaining_principal).toBeCloseTo(12000, 2);
+    });
+
+    it('totalise les échéances payées sur la période, même pour un prêt soldé', async () => {
+      insertTx({
+        type: 'income',
+        amount: 1000,
+        date: monthDate(3),
+        subcategoryId: SEED.SUBCAT_SALAIRE,
+      });
+      expect((await get()).loan_payments).toBe(0);
+
+      markPaid(12);
+      const pay = ctx.db.prepare(
+        'UPDATE transactions SET date = ? WHERE id = (SELECT transaction_id FROM loan_installments WHERE id = ?)',
+      );
+      pay.run(monthDate(2), installments[0].id);
+      pay.run(monthDate(1), installments[1].id);
+      pay.run(monthDate(0), installments[2].id);
+
+      const body = await get();
+      expect(body.loans).toEqual([]);
+      expect(body.loan_payments).toBeCloseTo(
+        installments[0].total_amount + installments[1].total_amount,
+        2,
+      );
     });
 
     it('omet un prêt terminé', async () => {

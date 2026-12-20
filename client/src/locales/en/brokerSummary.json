@@ -81,7 +81,7 @@
     "notes": "Free text",
     "notes_placeholder": "Anything that does not fit elsewhere: upcoming change, family support…",
     "double_count": "Warning: a payslip or a tax notice is entered. Tick “Replaced” for the income it already includes (salary, bonuses). Your salary may be counted twice.",
-    "loans_without_schedule": "Missing repayment schedule: {{names}}. This loan does not appear in the document and is not counted in the debt ratio or the net worth.",
+    "loans_without_schedule": "Missing repayment schedule: {{names}}. This loan does not appear in the document and is not counted in the debt ratio, the savings capacity or the net worth.",
     "uncategorized": "Uncategorised",
     "empty": "To fill in",
     "optional": "Optional",
@@ -98,8 +98,9 @@
     "rate_for": "Rate of {{name}}",
     "opening_date_missing": "Enter the opening date on the account.",
     "savings_capacity": "Show my savings capacity ({{amount}} / month)",
-    "savings_capacity_hint": "Income minus expenses and loan payments, averaged over the period. A large one-off expense or income distorts this figure.",
-    "retirement_plan_note": "For you, not printed: PER contributions deducted from your taxes are usually taxed on withdrawal. A PEE or PERCOL normally only bears social charges on gains, so it is often better to start with it. Check with an adviser."
+    "savings_capacity_hint": "Income minus expenses and loan instalments paid, averaged over the period, excluding profit sharing. A large one-off expense or income distorts this figure.",
+    "retirement_plan_note": "For you, not printed: PER contributions deducted from your taxes are usually taxed on withdrawal. A PEE or PERCOL normally only bears social charges on gains, so it is often better to start with it. Check with an adviser.",
+    "fixed_payment_hint": "The affordable payment without variable pay only appears when variable pay is known separately: enter the net monthly salary and variable pay from your payslips. A tax notice or a received salary mixes them."
   },
   "profile": {
     "title": "Situation",
@@ -108,8 +109,8 @@
     "birth_date": "Date of birth",
     "birth_date_hint": "Only your age appears in the document.",
     "age": "Age",
-    "age_value_one": "{{count}} year",
-    "age_value_other": "{{count}} years",
+    "years_value_one": "{{count}} year",
+    "years_value_other": "{{count}} years",
     "family": "Marital status",
     "family_single": "Single",
     "family_cohabiting": "Cohabiting",
@@ -169,7 +170,8 @@
     "down_payment_source": "Paid from",
     "down_payment_source_placeholder": "PEL and life insurance…",
     "timeline": "Timeline",
-    "timeline_placeholder": "Early 2027…"
+    "timeline_placeholder": "Early 2027…",
+    "price_min_ignored": "The minimum price is not printed: it must be lower than the property price, which is also required."
   },
   "doc": {
     "title": "Financial summary",
@@ -264,9 +266,8 @@
   },
   "history": {
     "title": "Variable pay and employee savings by year",
-    "hint": "Optional. Shows that this income comes back every year. Profit sharing is taken from your transactions if selected above; your entry replaces it.",
+    "hint": "Optional. Shows that this income comes back every year; the last three years filled in are printed. Profit sharing is taken from your transactions unless unchecked above; your entry replaces it.",
     "year": "Year",
-    "amount": "Amount",
     "variable": "Gross variable pay",
     "savings_plan": "Profit sharing",
     "variable_for": "Gross variable pay {{year}}",

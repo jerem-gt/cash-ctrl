@@ -764,6 +764,25 @@ describe('dossier complété', () => {
     expect(doc.getByText('250 000 € à 300 000 €')).toBeInTheDocument();
   });
 
+  it('avertit quand le prix minimum ne forme pas une fourchette', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await fill(user, 'Prix du bien', '200000');
+    await user.type(screen.getByLabelText('Prix minimum'), '250000');
+    expect(screen.getByText(/prix minimum n'est pas imprimé/)).toBeInTheDocument();
+    expect(doc.getByText(fmtCurrency(200000))).toBeInTheDocument();
+  });
+
+  it("explique l'absence de mensualité sans le variable avec un avis d'imposition", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await fill(user, 'Salaires déclarés', '36000');
+    expect(screen.getByText(/si le variable est connu à part/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '3000');
+    await user.type(screen.getByLabelText('Variable annuel brut'), '6000');
+    expect(screen.queryByText(/si le variable est connu à part/)).not.toBeInTheDocument();
+  });
+
   it('ajoute la mensualité sans le variable et, sur demande, la capacité d’épargne', async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
@@ -787,7 +806,7 @@ describe('dossier complété', () => {
         HttpResponse.json({
           ...BROKER_SUMMARY,
           income: [...BROKER_SUMMARY.income, PLAN],
-          income_history: [{ subcategory_id: 9, year, total: 1500 }],
+          income_history: [{ subcategory_id: 9, subcategory: 'Participation', year, total: 1500 }],
         }),
       ),
     );

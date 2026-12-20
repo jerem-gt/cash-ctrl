@@ -81,7 +81,7 @@
     "notes": "Texte libre",
     "notes_placeholder": "Ce qui n'entre pas dans les autres rubriques : changement prévu, aide familiale…",
     "double_count": "Attention : un bulletin de paie ou un avis d'imposition est saisi. Cochez « Remplacé » pour les revenus qu'il comprend déjà (salaire, primes). Votre salaire risque d'être compté deux fois.",
-    "loans_without_schedule": "Échéancier manquant : {{names}}. Ce crédit n'apparaît pas dans le document et n'est compté ni dans le taux d'endettement ni dans le patrimoine.",
+    "loans_without_schedule": "Échéancier manquant : {{names}}. Ce crédit n'apparaît pas dans le document et n'est compté ni dans le taux d'endettement, ni dans la capacité d'épargne, ni dans le patrimoine.",
     "uncategorized": "Non catégorisé",
     "empty": "À compléter",
     "optional": "Facultatif",
@@ -98,8 +98,9 @@
     "rate_for": "Taux de {{name}}",
     "opening_date_missing": "Date d'ouverture à renseigner sur le compte.",
     "savings_capacity": "Montrer ma capacité d'épargne ({{amount}} / mois)",
-    "savings_capacity_hint": "Revenus moins dépenses et mensualités de crédit, en moyenne sur la période. Une grosse dépense ou une rentrée exceptionnelle fausse ce chiffre.",
-    "retirement_plan_note": "Pour vous, non imprimé : les versements d'un PER déduits de vos impôts sont en général imposés à la sortie. Un PEE ou un PERCOL ne supporte en principe que les prélèvements sociaux sur les gains : mieux vaut souvent commencer par lui. À confirmer avec un conseiller."
+    "savings_capacity_hint": "Revenus moins dépenses et échéances de crédit payées, en moyenne sur la période, sans la participation ni l'intéressement. Une grosse dépense ou une rentrée exceptionnelle fausse ce chiffre.",
+    "retirement_plan_note": "Pour vous, non imprimé : les versements d'un PER déduits de vos impôts sont en général imposés à la sortie. Un PEE ou un PERCOL ne supporte en principe que les prélèvements sociaux sur les gains : mieux vaut souvent commencer par lui. À confirmer avec un conseiller.",
+    "fixed_payment_hint": "La mensualité possible sans le variable s'affiche seulement si le variable est connu à part : saisissez le net mensuel et le variable du bulletin. Un avis d'imposition ou un salaire encaissé les mélange."
   },
   "profile": {
     "title": "Situation",
@@ -108,8 +109,8 @@
     "birth_date": "Date de naissance",
     "birth_date_hint": "Seul l'âge figure dans le document.",
     "age": "Âge",
-    "age_value_one": "{{count}} an",
-    "age_value_other": "{{count}} ans",
+    "years_value_one": "{{count}} an",
+    "years_value_other": "{{count}} ans",
     "family": "Situation familiale",
     "family_single": "Célibataire",
     "family_cohabiting": "Union libre",
@@ -169,7 +170,8 @@
     "down_payment_source": "Origine de l'apport",
     "down_payment_source_placeholder": "PEL et assurance-vie…",
     "timeline": "Calendrier",
-    "timeline_placeholder": "Début 2027…"
+    "timeline_placeholder": "Début 2027…",
+    "price_min_ignored": "Le prix minimum n'est pas imprimé : il doit être inférieur au prix du bien, à saisir aussi."
   },
   "doc": {
     "title": "Synthèse financière",
@@ -264,9 +266,8 @@
   },
   "history": {
     "title": "Variable et épargne salariale par année",
-    "hint": "Facultatif. Montre que ces revenus reviennent chaque année. La participation est reprise de vos transactions si elle est retenue plus haut ; votre saisie la remplace.",
+    "hint": "Facultatif. Montre que ces revenus reviennent chaque année ; les trois dernières années renseignées sont imprimées. La participation est reprise de vos transactions, sauf si elle est décochée plus haut ; votre saisie la remplace.",
     "year": "Année",
-    "amount": "Montant",
     "variable": "Variable brut",
     "savings_plan": "Participation, intéressement",
     "variable_for": "Variable brut {{year}}",

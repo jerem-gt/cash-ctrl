@@ -16,7 +16,8 @@ import {
 } from './statsSql.js';
 
 const MAX_MONTHS = 12;
-const HISTORY_YEARS = 3;
+// Une de plus que les trois imprimées : en janvier, l'année en cours est encore vide.
+const HISTORY_YEARS = 4;
 
 // Le compte-prêt porte la totalité des intérêts en une seule dépense : hors revenus/charges.
 const EXCLUDE_LOAN_ACCOUNT_TX = 'AND t.account_id NOT IN (SELECT account_id FROM loans)';
@@ -98,7 +99,8 @@ export function createBrokerSummaryRepo(db: Database) {
   function incomeHistory(userId: number, today: Date): BrokerSummaryYear[] {
     return db
       .prepare<unknown[], BrokerSummaryYear>(
-        `SELECT sc.id AS subcategory_id, substr(t.date, 1, 4) AS year,
+        `SELECT sc.id AS subcategory_id, COALESCE(sc.name, '') AS subcategory,
+                substr(t.date, 1, 4) AS year,
                 ${SUM_EFFECTIVE_AMOUNT} AS total
          FROM transactions t
          ${EFFECTIVE_CATEGORY_JOIN}
@@ -109,6 +111,19 @@ export function createBrokerSummaryRepo(db: Database) {
       )
       .all(userId, `${today.getFullYear() - HISTORY_YEARS + 1}-01-01`, dateStr(today))
       .map((r) => ({ ...r, total: toEuros(r.total) }));
+  }
+
+  function loanPayments(userId: number, w: BrokerWindow): number {
+    const row = db
+      .prepare<[number, string, string], { total: number }>(
+        `SELECT COALESCE(SUM(li.total_amount), 0) AS total
+         FROM loan_installments li
+         JOIN loans l ON l.id = li.loan_id
+         JOIN transactions t ON t.id = li.transaction_id
+         WHERE l.user_id = ? AND t.validated = 1 AND t.date >= ? AND t.date <= ?`,
+      )
+      .get(userId, w.from, w.to);
+    return toEuros(row?.total ?? 0);
   }
 
   function loans(userId: number): BrokerSummaryLoan[] {
@@ -164,6 +179,7 @@ export function createBrokerSummaryRepo(db: Database) {
         income: lines(userId, 'income', w),
         expense: lines(userId, 'expense', w),
         income_history: incomeHistory(userId, today),
+        loan_payments: loanPayments(userId, w),
         loans: loans(userId),
       };
     },

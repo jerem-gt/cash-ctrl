@@ -10,8 +10,11 @@ import { accountDisplayBalance } from '@/lib/account';
 
 import type { BrokerSettings } from './settings';
 
+/** Ce qui identifie une ligne, sur la période comme dans l'historique par année. */
+type LineId = Pick<BrokerSummaryLine, 'subcategory_id' | 'subcategory'>;
+
 /** Clé stable d'une ligne : id de sous-catégorie, 0 pour « non catégorisé ». */
-export const lineKey = (line: BrokerSummaryLine): number => line.subcategory_id ?? 0;
+export const lineKey = (line: Pick<LineId, 'subcategory_id'>): number => line.subcategory_id ?? 0;
 
 export const lineName = (line: BrokerSummaryLine, fallback: string): string =>
   line.subcategory === '' ? fallback : line.subcategory;
@@ -156,7 +159,7 @@ export function enteredSalarySource(s: BrokerSettings): 'payslip' | 'tax' | null
 }
 
 /** Versé sur l'épargne salariale : montré à part, hors du total des revenus. */
-export function isSavingsPlanLine(line: BrokerSummaryLine, s: BrokerSettings): boolean {
+export function isSavingsPlanLine(line: LineId, s: BrokerSettings): boolean {
   return s.savingsPlanLines[String(lineKey(line))] ?? SAVINGS_PLAN_RE.test(line.subcategory.trim());
 }
 
@@ -310,7 +313,7 @@ export function groupPlainAccounts(rows: SavingsRow[]): {
   };
 }
 
-const sum = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
+export const sum = (values: number[]) => values.reduce((acc, v) => acc + v, 0);
 
 export function computeBrokerSummary(
   summary: BrokerSummary,
