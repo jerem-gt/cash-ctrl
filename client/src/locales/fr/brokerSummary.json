@@ -93,7 +93,13 @@
     "show_less": "Réduire la liste",
     "partial": "Rempli en partie",
     "clear": "Effacer les réglages",
-    "clear_short": "Effacer"
+    "clear_short": "Effacer",
+    "rate": "Taux (%)",
+    "rate_for": "Taux de {{name}}",
+    "opening_date_missing": "Date d'ouverture à renseigner sur le compte.",
+    "savings_capacity": "Montrer ma capacité d'épargne ({{amount}} / mois)",
+    "savings_capacity_hint": "Revenus moins dépenses et mensualités de crédit, en moyenne sur la période. Une grosse dépense ou une rentrée exceptionnelle fausse ce chiffre.",
+    "retirement_plan_note": "Pour vous, non imprimé : les versements d'un PER déduits de vos impôts sont en général imposés à la sortie. Un PEE ou un PERCOL ne supporte en principe que les prélèvements sociaux sur les gains : mieux vaut souvent commencer par lui. À confirmer avec un conseiller."
   },
   "profile": {
     "title": "Situation",
@@ -127,7 +133,12 @@
     "first_time_buyer_hint": "Vous n'avez pas été propriétaire de votre résidence principale ces deux dernières années.",
     "yes": "Oui",
     "unset": "Non précisé",
-    "in_post_since": "En poste depuis"
+    "in_post_since": "En poste depuis",
+    "career_since": "Dans le métier depuis",
+    "career_placeholder": "Année",
+    "experience": "Expérience",
+    "main_bank": "Banque principale",
+    "main_bank_hint": "Celle où votre salaire est versé."
   },
   "project": {
     "title": "Projet",
@@ -147,7 +158,18 @@
     "total_cost": "Coût total",
     "loan_amount": "Montant à emprunter",
     "savings_after": "Épargne après apport",
-    "down_payment_too_high": "L'apport dépasse de {{amount}} l'épargne disponible et débloquable des comptes inclus."
+    "down_payment_too_high": "L'apport dépasse de {{amount}} l'épargne disponible et débloquable des comptes inclus.",
+    "location": "Secteur",
+    "location_placeholder": "Ville, quartier…",
+    "surface": "Surface (m²)",
+    "surface_fact": "Surface",
+    "price_min": "Prix minimum",
+    "price_min_hint": "Prix minimum : facultatif, pour une fourchette. Les calculs se font sur le prix du bien.",
+    "price_range": "{{min}} à {{max}}",
+    "down_payment_source": "Origine de l'apport",
+    "down_payment_source_placeholder": "PEL et assurance-vie…",
+    "timeline": "Calendrier",
+    "timeline_placeholder": "Début 2027…"
   },
   "doc": {
     "title": "Synthèse financière",
@@ -201,7 +223,7 @@
     "sum_remaining": "Capital restant dû",
     "sum_net_worth": "Patrimoine net",
     "notes_title": "Précisions",
-    "footer": "Montants déclaratifs. Le taux d'endettement et la mensualité possible sont indicatifs. Ce document ne remplace pas les justificatifs.",
+    "footer": "Montants déclaratifs et indicatifs : ce document ne remplace pas les justificatifs.",
     "no_value": "—",
     "grouped_accounts": "{{number}} comptes",
     "wealth_title": "Patrimoine",
@@ -211,7 +233,12 @@
     "sum_rent": "Loyer actuel",
     "sum_ending": "Autres charges qui prendront fin avec l'achat",
     "sum_remaining_income": "Reste à vivre actuel",
-    "sum_affordable": "Mensualité possible à {{rate}} d'endettement, assurance comprise"
+    "sum_affordable": "Mensualité possible à {{rate}} d'endettement, assurance comprise",
+    "opened": "ouvert en {{date}}",
+    "rate": "taux de {{rate}}",
+    "sum_affordable_fixed": "Même calcul sans le variable",
+    "sum_savings_capacity_one": "Capacité d'épargne mensuelle, moyenne sur {{count}} mois",
+    "sum_savings_capacity_other": "Capacité d'épargne mensuelle, moyenne sur {{count}} mois"
   },
   "documents": {
     "title": "Justificatifs à réunir",
@@ -234,5 +261,15 @@
     "project": "Compromis de vente et devis de travaux, une fois le bien trouvé",
     "print": "Imprimer la liste",
     "private_note": "Pense-bête pour vous, non imprimé avec la synthèse."
+  },
+  "history": {
+    "title": "Variable et épargne salariale par année",
+    "hint": "Facultatif. Montre que ces revenus reviennent chaque année. La participation est reprise de vos transactions si elle est retenue plus haut ; votre saisie la remplace.",
+    "year": "Année",
+    "amount": "Montant",
+    "variable": "Variable brut",
+    "savings_plan": "Participation, intéressement",
+    "variable_for": "Variable brut {{year}}",
+    "savings_plan_for": "Participation et intéressement {{year}}"
   }
 }

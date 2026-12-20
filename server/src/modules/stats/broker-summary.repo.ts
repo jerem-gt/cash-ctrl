@@ -1,4 +1,9 @@
-import type { BrokerSummary, BrokerSummaryLine, BrokerSummaryLoan } from '@cashctrl/types';
+import type {
+  BrokerSummary,
+  BrokerSummaryLine,
+  BrokerSummaryLoan,
+  BrokerSummaryYear,
+} from '@cashctrl/types';
 import type { Database } from 'better-sqlite3';
 
 import { dateStr } from '../../lib/dateUtils.js';
@@ -11,6 +16,7 @@ import {
 } from './statsSql.js';
 
 const MAX_MONTHS = 12;
+const HISTORY_YEARS = 3;
 
 // Le compte-prêt porte la totalité des intérêts en une seule dépense : hors revenus/charges.
 const EXCLUDE_LOAN_ACCOUNT_TX = 'AND t.account_id NOT IN (SELECT account_id FROM loans)';
@@ -89,6 +95,22 @@ export function createBrokerSummaryRepo(db: Database) {
       .map((r) => ({ ...r, total: toEuros(r.total) }));
   }
 
+  function incomeHistory(userId: number, today: Date): BrokerSummaryYear[] {
+    return db
+      .prepare<unknown[], BrokerSummaryYear>(
+        `SELECT sc.id AS subcategory_id, substr(t.date, 1, 4) AS year,
+                ${SUM_EFFECTIVE_AMOUNT} AS total
+         FROM transactions t
+         ${EFFECTIVE_CATEGORY_JOIN}
+         WHERE ${BASE_CONDITIONS}
+           AND t.type = 'income' AND t.date >= ? AND t.date <= ?
+         GROUP BY sc.id, year
+         ORDER BY year, sc.id`,
+      )
+      .all(userId, `${today.getFullYear() - HISTORY_YEARS + 1}-01-01`, dateStr(today))
+      .map((r) => ({ ...r, total: toEuros(r.total) }));
+  }
+
   function loans(userId: number): BrokerSummaryLoan[] {
     const rows = db
       .prepare<[number], LoanRow>(
@@ -141,6 +163,7 @@ export function createBrokerSummaryRepo(db: Database) {
         ...w,
         income: lines(userId, 'income', w),
         expense: lines(userId, 'expense', w),
+        income_history: incomeHistory(userId, today),
         loans: loans(userId),
       };
     },

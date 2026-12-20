@@ -740,3 +740,88 @@ describe('BrokerSummaryPage — sauvegardes', () => {
     expect(saveNames()).toEqual(['Maison']);
   });
 });
+
+describe('dossier complété', () => {
+  const PLAN = { ...BROKER_SUMMARY.income[1], subcategory_id: 9, subcategory: 'Participation' };
+  const year = String(new Date().getFullYear());
+
+  it("montre le détail du projet, l'expérience et la banque principale", async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await fill(user, 'Dans le métier depuis', String(Number(year) - 18));
+    await user.selectOptions(screen.getByLabelText('Banque principale'), ACCOUNTS[0].bank);
+    await fill(user, 'Secteur', 'Lyon 3e');
+    await user.type(screen.getByLabelText('Surface (m²)'), '65');
+    await user.type(screen.getByLabelText('Prix minimum'), '250000');
+    await user.type(screen.getByLabelText('Prix du bien'), '300000');
+    await user.type(screen.getByLabelText("Origine de l'apport"), 'PEL');
+    await user.type(screen.getByLabelText('Calendrier'), 'début 2027');
+
+    for (const text of ['18 ans', 'Lyon 3e', '65 m²', 'PEL', 'début 2027']) {
+      expect(doc.getByText(text)).toBeInTheDocument();
+    }
+    expect(doc.getByText('Banque principale').nextSibling).toHaveTextContent(ACCOUNTS[0].bank);
+    expect(doc.getByText('250 000 € à 300 000 €')).toBeInTheDocument();
+  });
+
+  it('ajoute la mensualité sans le variable et, sur demande, la capacité d’épargne', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await fill(user, 'Net mensuel avant impôt', '3000');
+    expect(doc.queryByText('Même calcul sans le variable')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Variable annuel brut'), '6000');
+    expect(doc.getByText('Même calcul sans le variable').nextSibling).toHaveTextContent(
+      fmtCurrency(800),
+    );
+
+    expect(doc.queryByText(/Capacité d'épargne/)).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('checkbox', { name: /Montrer ma capacité d'épargne/, hidden: true }),
+    );
+    expect(doc.getByText(/Capacité d'épargne/).nextSibling).toHaveTextContent(fmtCurrency(1260));
+  });
+
+  it('reprend la participation des transactions et laisse la saisie la remplacer', async () => {
+    server.use(
+      http.get('/api/stats/broker-summary', () =>
+        HttpResponse.json({
+          ...BROKER_SUMMARY,
+          income: [...BROKER_SUMMARY.income, PLAN],
+          income_history: [{ subcategory_id: 9, year, total: 1500 }],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    expect(doc.queryByText('Variable et épargne salariale par année')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Participation', hidden: true }));
+    const table = () =>
+      within(doc.getByRole('table', { name: 'Variable et épargne salariale par année' }));
+    expect(table().getByText('1 500 €')).toBeInTheDocument();
+    expect(table().queryByText('Variable brut')).not.toBeInTheDocument();
+
+    await fill(user, `Participation et intéressement ${year}`, '1700');
+    await user.type(screen.getByLabelText(`Variable brut ${year}`), '7000');
+    expect(table().getByText('1 700 €')).toBeInTheDocument();
+    expect(table().getByText('7 000 €')).toBeInTheDocument();
+  });
+
+  it("affiche l'ouverture et le taux d'un PEL, et garde pour soi la note sur le PER", async () => {
+    server.use(
+      http.get('/api/accounts', () =>
+        HttpResponse.json([
+          { ...ACCOUNTS[0], id: 41, name: 'PEL', opening_date: '2015-03-10' },
+          { ...ACCOUNTS[0], id: 42, name: 'PER Linxea', availability: 'home_purchase' },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    expect(doc.getByText('ouvert en mars 2015')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Taux de PER Linxea')).not.toBeInTheDocument();
+    await fill(user, 'Taux de PEL', '2.5');
+    expect(doc.getByText('ouvert en mars 2015, taux de 2,5 %')).toBeInTheDocument();
+    expect(screen.getByText(/versements d'un PER déduits/)).toBeInTheDocument();
+    expect(doc.queryByText(/versements d'un PER/)).not.toBeInTheDocument();
+  });
+});

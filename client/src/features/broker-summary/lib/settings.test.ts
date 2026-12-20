@@ -33,6 +33,17 @@ describe('loadSettings', () => {
       savingsPlanLines: { '7': true },
       payslipNet: '2500.50',
       payslipVariableGross: '6000',
+      variableHistory: { '2025': '5800' },
+      savingsPlanHistory: { '2025': '1500' },
+      accountRates: { '4': '2.5' },
+      careerSince: '2008',
+      mainBank: 'BNP',
+      projectLocation: 'Lyon',
+      projectSurface: '65',
+      projectPriceMin: '180000',
+      projectDownPaymentSource: 'PEL',
+      projectTimeline: 'début 2027',
+      showSavingsCapacity: true,
       taxRfr: '31000',
       loanInsurance: { '20': '18.4' },
       notes: 'Achat résidence principale',
@@ -156,6 +167,8 @@ describe('isSameSettings', () => {
       incomeLines: [7, 2],
       excludedAccounts: [3, 1],
       loanInsurance: { '20': '' },
+      variableHistory: { '2025': '' },
+      accountRates: { '4': '' },
     };
     expect(isSameSettings(base, same)).toBe(true);
   });

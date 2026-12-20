@@ -6,6 +6,7 @@ import { ACCOUNTS, BROKER_SUMMARY, INVESTMENT_ACCOUNT } from '@/tests/fixtures';
 import {
   computeBrokerSummary,
   groupPlainAccounts,
+  isHomeSavingsPlan,
   monthlyAverage,
   parseAmount,
   savingsKindOf,
@@ -15,6 +16,7 @@ import {
 } from './calc';
 import { type BrokerSettings, DEFAULT_SETTINGS } from './settings';
 
+const NO_LOANS = { ...BROKER_SUMMARY, loans: [] };
 const SALARY_KEY = 2;
 const INTEREST_KEY = 7;
 const RENT_KEY = 5;
@@ -31,6 +33,25 @@ function compute(
 ) {
   return computeBrokerSummary(summary, settings(patch), accounts);
 }
+
+describe('mensualité possible sans le variable', () => {
+  it('retire la part variable du bulletin', () => {
+    const c = compute({ payslipNet: '3000', payslipVariableGross: '6000' }, NO_LOANS);
+    expect(c.affordablePayment).toBeCloseTo(1190);
+    expect(c.affordableWithoutVariable).toBeCloseTo(1050);
+  });
+
+  it('retire aussi une prime encaissée', () => {
+    const income = [{ ...BROKER_SUMMARY.income[0], subcategory_id: 11, subcategory: 'Primes' }];
+    const c = compute({ incomeLines: [11] }, { ...NO_LOANS, income });
+    expect(c.affordablePayment).toBeCloseTo(1050);
+    expect(c.affordableWithoutVariable).toBe(0);
+  });
+
+  it("n'existe pas sans revenu variable", () => {
+    expect(compute({ payslipNet: '3000' }).affordableWithoutVariable).toBeNull();
+  });
+});
 
 describe('monthlyAverage / parseAmount', () => {
   it('divise par le nombre de mois, 0 sans mois', () => {
@@ -396,5 +417,30 @@ describe('withDefaultExpenses', () => {
   it('laisse un choix existant intact, même vide', () => {
     const chosen = settings({ expenseChosen: true });
     expect(withDefaultExpenses(chosen, BROKER_SUMMARY)).toBe(chosen);
+  });
+});
+
+describe('PEL et CEL', () => {
+  const named = (id: number, name: string, type = 'Épargne') => ({
+    ...ACCOUNTS[0],
+    id,
+    name,
+    type,
+    envelope_type: null,
+  });
+
+  it('se reconnaissent au nom ou au type', () => {
+    expect(isHomeSavingsPlan(named(1, 'PEL Crédit Agricole'))).toBe(true);
+    expect(isHomeSavingsPlan(named(1, 'Mon plan', 'Plan épargne logement'))).toBe(true);
+    expect(isHomeSavingsPlan(named(1, 'Livret A'))).toBe(false);
+  });
+
+  it('restent détaillés à côté de comptes du même type', () => {
+    const rows: SavingsRow[] = [named(1, 'PEL'), named(2, 'Livret A'), named(3, 'LDDS')].map(
+      (account) => ({ account, amount: 100, kind: 'available' }),
+    );
+    const { groups, detailed } = groupPlainAccounts(rows);
+    expect(groups).toEqual([{ type: 'Épargne', count: 2, amount: 200 }]);
+    expect(detailed.map((r) => r.account.name)).toEqual(['PEL']);
   });
 });

@@ -10,6 +10,7 @@ import { fmtCurrency, fmtPercent } from '@/lib/format';
 import {
   type BrokerComputation,
   enteredSalarySource,
+  isHomeSavingsPlan,
   isMainHomePurchase,
   isRentLine,
   isReplacedLine,
@@ -23,6 +24,8 @@ import {
 } from '../lib/calc';
 import { type ProjectComputation, projectLabel } from '../lib/project';
 import { type BrokerSettings, DEFAULT_SETTINGS, isYearInput } from '../lib/settings';
+import { isRetirementPlan, savingsCapacity } from '../lib/track-record';
+import { IncomeHistoryFields } from './IncomeHistoryFields';
 import { type LineFlag, LineSelector } from './LineSelector';
 import { ProfileFields } from './ProfileFields';
 import { ProjectFields } from './ProjectFields';
@@ -37,13 +40,20 @@ const OTHER_PROFILE_FIELDS = [
   'children',
   'employer',
   'jobSince',
+  'careerSince',
+  'mainBank',
   'firstTimeBuyer',
 ] as const;
 const OTHER_PROJECT_FIELDS = [
+  'projectLocation',
+  'projectSurface',
+  'projectPriceMin',
   'projectWorks',
   'projectNotaryFees',
   'projectDownPayment',
+  'projectDownPaymentSource',
   'projectYears',
+  'projectTimeline',
 ] as const;
 
 type SectionId = 'profile' | 'project' | 'income' | 'expense' | 'accounts' | 'notes';
@@ -69,6 +79,7 @@ function AccountsSection({
   accounts,
 }: Readonly<Pick<Props, 'settings' | 'update' | 'accounts'>>) {
   const { t } = useTranslation('brokerSummary');
+  const baseId = useId();
   const options = selectableAccounts(accounts);
 
   const toggle = (id: number) => {
@@ -129,6 +140,26 @@ function AccountsSection({
                   </option>
                 ))}
               </Select>
+            )}
+            {included && isHomeSavingsPlan(account) && (
+              <div className="flex w-full flex-wrap items-center gap-2 pl-6 text-xs text-content-muted">
+                <label htmlFor={`${baseId}-rate-${account.id}`}>{t('settings.rate')}</label>
+                <DecimalInput
+                  id={`${baseId}-rate-${account.id}`}
+                  className="w-20!"
+                  aria-label={t('settings.rate_for', { name: account.name })}
+                  value={settings.accountRates[String(account.id)] ?? ''}
+                  onChange={(e) =>
+                    update({
+                      accountRates: {
+                        ...settings.accountRates,
+                        [String(account.id)]: e.target.value,
+                      },
+                    })
+                  }
+                />
+                {account.opening_date === null && <span>{t('settings.opening_date_missing')}</span>}
+              </div>
             )}
           </li>
         );
@@ -204,6 +235,10 @@ export function BrokerSettingsPanel({
     settings.contract === '' ? '' : t(`profile.contract_${settings.contract}`),
   ].filter(Boolean);
   const notes = settings.notes.trim();
+  const banks = [...new Set(selectableAccounts(accounts).map((a) => a.bank))].toSorted((a, b) =>
+    a.localeCompare(b),
+  );
+  const capacity = savingsCapacity(summary);
 
   return (
     <section
@@ -225,7 +260,7 @@ export function BrokerSettingsPanel({
           summary={profileSummary.join(' · ') || emptyLabel(OTHER_PROFILE_FIELDS)}
           {...section('profile')}
         >
-          <ProfileFields settings={settings} update={update} />
+          <ProfileFields settings={settings} update={update} banks={banks} />
         </SettingsSection>
 
         <SettingsSection
@@ -321,6 +356,7 @@ export function BrokerSettingsPanel({
             </div>
             <p className="text-xs text-content-muted">{t('settings.tax_rfr_hint')}</p>
           </FieldGroup>
+          <IncomeHistoryFields settings={settings} update={update} summary={summary} />
         </SettingsSection>
 
         <SettingsSection
@@ -387,6 +423,23 @@ export function BrokerSettingsPanel({
               </div>
             </FieldGroup>
           )}
+          {capacity !== null && (
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm text-content">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 shrink-0 accent-brand-600"
+                  aria-describedby={`${baseId}-capacity-hint`}
+                  checked={settings.showSavingsCapacity}
+                  onChange={(e) => update({ showSavingsCapacity: e.target.checked })}
+                />
+                {t('settings.savings_capacity', { amount: fmtCurrency(capacity) })}
+              </label>
+              <p id={`${baseId}-capacity-hint`} className="text-xs text-content-muted">
+                {t('settings.savings_capacity_hint')}
+              </p>
+            </div>
+          )}
         </SettingsSection>
 
         <SettingsSection
@@ -400,6 +453,9 @@ export function BrokerSettingsPanel({
         >
           <p className="text-xs text-content-muted">{t('settings.accounts_hint')}</p>
           <AccountsSection settings={settings} update={update} accounts={accounts} />
+          {computation.homePurchase.some((r) => isRetirementPlan(r.account)) && (
+            <Alert variant="info">{t('settings.retirement_plan_note')}</Alert>
+          )}
         </SettingsSection>
 
         <SettingsSection

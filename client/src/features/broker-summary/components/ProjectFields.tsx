@@ -14,18 +14,41 @@ interface Props {
   project: ProjectComputation;
 }
 
-type AmountField = 'projectPrice' | 'projectWorks' | 'projectNotaryFees' | 'projectDownPayment';
+type AmountField =
+  | 'projectPriceMin'
+  | 'projectPrice'
+  | 'projectSurface'
+  | 'projectWorks'
+  | 'projectNotaryFees'
+  | 'projectDownPayment';
 
 const AMOUNT_FIELDS = [
+  ['projectPriceMin', 'price_min'],
   ['projectPrice', 'price'],
+  ['projectSurface', 'surface'],
   ['projectWorks', 'works'],
   ['projectNotaryFees', 'notary_fees'],
   ['projectDownPayment', 'down_payment'],
 ] as const satisfies readonly (readonly [AmountField, string])[];
 
+const HINTED_FIELDS = new Set<string>(['price_min', 'notary_fees']);
+
+type TextField = 'projectLocation' | 'projectDownPaymentSource' | 'projectTimeline';
+
 export function ProjectFields({ settings, update, project }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const id = useId();
+  const textField = (field: TextField, key: 'location' | 'down_payment_source' | 'timeline') => (
+    <FormGroup label={t(`project.${key}`)} htmlFor={`${id}-${key}`}>
+      <Input
+        id={`${id}-${key}`}
+        maxLength={80}
+        placeholder={t(`project.${key}_placeholder`)}
+        value={settings[field]}
+        onChange={(e) => update({ [field]: e.target.value })}
+      />
+    </FormGroup>
+  );
   return (
     <div className="space-y-4">
       <FormGroup label={t('project.type')} htmlFor={`${id}-type`}>
@@ -44,21 +67,24 @@ export function ProjectFields({ settings, update, project }: Readonly<Props>) {
           ))}
         </Select>
       </FormGroup>
-      <div className="grid grid-cols-2 gap-3">
+      {textField('projectLocation', 'location')}
+      <div className="grid grid-cols-2 items-end gap-3">
         {AMOUNT_FIELDS.map(([field, key]) => (
           <FormGroup key={field} label={t(`project.${key}`)} htmlFor={`${id}-${key}`}>
             <DecimalInput
               id={`${id}-${key}`}
-              aria-describedby={key === 'notary_fees' ? `${id}-fees-hint` : undefined}
+              aria-describedby={HINTED_FIELDS.has(key) ? `${id}-${key}-hint` : undefined}
               value={settings[field]}
               onChange={(e) => update({ [field]: e.target.value })}
             />
           </FormGroup>
         ))}
       </div>
-      <p id={`${id}-fees-hint`} className="text-xs text-content-muted">
-        {t('project.notary_fees_hint')}
-      </p>
+      <div className="space-y-1 text-xs text-content-muted">
+        <p id={`${id}-price_min-hint`}>{t('project.price_min_hint')}</p>
+        <p id={`${id}-notary_fees-hint`}>{t('project.notary_fees_hint')}</p>
+      </div>
+      {textField('projectDownPaymentSource', 'down_payment_source')}
       <FormGroup label={t('project.years')} htmlFor={`${id}-years`}>
         <Input
           id={`${id}-years`}
@@ -69,6 +95,7 @@ export function ProjectFields({ settings, update, project }: Readonly<Props>) {
           }}
         />
       </FormGroup>
+      {textField('projectTimeline', 'timeline')}
       {project.shortfall !== null && (
         <Alert variant="warning">
           {t('project.down_payment_too_high', { amount: fmtCurrency(project.shortfall) })}

@@ -4,7 +4,7 @@ import { parseOptionalAmount } from '@/lib/amountInput';
 import { isRealDate } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
 
-import { type BrokerComputation, isMainHomePurchase } from './calc';
+import { type BrokerComputation, isMainHomePurchase, parseAmount } from './calc';
 import type { BrokerSettings } from './settings';
 
 /** Âge révolu à la date donnée ; null si la naissance est absente, invalide ou future. */
@@ -27,6 +27,8 @@ export function projectLabel(
 }
 
 export interface ProjectComputation {
+  /** Bas de la fourchette ; null s'il n'est pas sous le prix. */
+  priceMin: number | null;
   price: number | null;
   works: number | null;
   notaryFees: number | null;
@@ -49,6 +51,7 @@ type Savings = Pick<BrokerComputation, 'availableTotal' | 'homePurchaseTotal'>;
 
 export function computeProject(s: BrokerSettings, savings: Savings): ProjectComputation {
   const price = parseOptionalAmount(s.projectPrice);
+  const priceMin = parseAmount(s.projectPriceMin);
   const works = parseOptionalAmount(s.projectWorks);
   const notaryFees = parseOptionalAmount(s.projectNotaryFees);
   const downPayment = parseOptionalAmount(s.projectDownPayment);
@@ -57,6 +60,7 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
   const uncovered = roundCents((downPayment ?? 0) - Math.max(0, usableSavings));
   const totalCost = price === null ? null : price + (works ?? 0) + (notaryFees ?? 0);
   return {
+    priceMin: price !== null && priceMin !== null && priceMin < price ? priceMin : null,
     price,
     works,
     notaryFees,

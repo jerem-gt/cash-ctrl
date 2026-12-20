@@ -792,6 +792,7 @@ export const BROKER_SUMMARY: BrokerSummary = {
       total: 6000,
     },
   ],
+  income_history: [],
   loans: [
     {
       account_id: 20,

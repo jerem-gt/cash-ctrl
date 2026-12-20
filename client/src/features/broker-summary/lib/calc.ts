@@ -112,6 +112,8 @@ export interface BrokerComputation {
   remainingIncome: number | null;
   /** Mensualité, assurance comprise, qui porte l'endettement à MAX_DEBT_RATIO ; null sans revenus. */
   affordablePayment: number | null;
+  /** Même mensualité sans primes ni part variable ; null si aucun revenu variable n'est retenu. */
+  affordableWithoutVariable: number | null;
   savings: SavingsRow[];
   /** Comptes inclus sans disponibilité : le document reste incomplet tant qu'il y en a. */
   withoutAvailability: Account[];
@@ -171,6 +173,9 @@ export function isReplacedLine(line: BrokerSummaryLine, s: BrokerSettings): bool
   if (enteredSalarySource(s) === null || isSavingsPlanLine(line, s)) return false;
   return s.replacedLines[String(lineKey(line))] ?? isCoveredByEntry(line, s);
 }
+
+const isVariableRow = (row: IncomeRow): boolean =>
+  row.source.type === 'variable' || (row.line !== null && isBonusLine(row.line));
 
 function selectedLines(lines: BrokerSummaryLine[], keys: number[]): BrokerSummaryLine[] {
   const set = new Set(keys);
@@ -273,20 +278,24 @@ function findLoansWithoutSchedule(summary: BrokerSummary, accounts: Account[]): 
   );
 }
 
+/** PEL et CEL : leur date d'ouverture et leur taux comptent pour le courtier. */
+export const isHomeSavingsPlan = (a: Account): boolean =>
+  [a.name, a.type].some((label) => /\b[CP]EL\b|[ée]pargne[ -]logement/i.test(label));
+
 export interface AccountGroup {
   type: string;
   count: number;
   amount: number;
 }
 
-/** Regroupe par type les comptes sans enveloppe (courants…) ; un compte seul de son type reste détaillé. */
+/** Regroupe par type les comptes sans enveloppe (courants…) ; un PEL ou un compte seul de son type reste détaillé. */
 export function groupPlainAccounts(rows: SavingsRow[]): {
   groups: AccountGroup[];
   detailed: SavingsRow[];
 } {
   const byType = new Map<string, SavingsRow[]>();
   for (const row of rows) {
-    if (row.account.envelope_type !== null) continue;
+    if (row.account.envelope_type !== null || isHomeSavingsPlan(row.account)) continue;
     byType.set(row.account.type, [...(byType.get(row.account.type) ?? []), row]);
   }
   const grouped = [...byType].filter(([, list]) => list.length > 1);
@@ -341,9 +350,9 @@ export function computeBrokerSummary(
   const hasIncome = incomeTotal > 0;
   const debtRatio = hasIncome ? monthlyCommitments / incomeTotal : null;
   const remainingIncome = hasIncome ? incomeTotal - monthlyCommitments - endingTotal : null;
-  const affordablePayment = hasIncome
-    ? Math.max(0, incomeTotal * MAX_DEBT_RATIO - monthlyCommitments)
-    : null;
+  const affordableWith = (income: number) =>
+    Math.max(0, income * MAX_DEBT_RATIO - monthlyCommitments);
+  const variableTotal = sum(incomeRows.filter(isVariableRow).map((r) => r.monthly));
 
   const { savings, withoutAvailability } = buildSavings(accounts, settings);
   const available = savings.filter((r) => r.kind === 'available');
@@ -367,7 +376,9 @@ export function computeBrokerSummary(
     rentTotal,
     otherEndingTotal,
     remainingIncome,
-    affordablePayment,
+    affordablePayment: hasIncome ? affordableWith(incomeTotal) : null,
+    affordableWithoutVariable:
+      variableTotal > 0 ? affordableWith(incomeTotal - variableTotal) : null,
     savings,
     withoutAvailability,
     available,

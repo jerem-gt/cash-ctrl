@@ -163,6 +163,7 @@ function BrokerSummaryContent({
               <div className={isChecklistPrint ? 'print:hidden' : undefined}>
                 <BrokerDocument
                   name={name}
+                  summary={summary}
                   settings={settings}
                   computation={computation}
                   project={project}

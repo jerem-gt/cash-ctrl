@@ -950,7 +950,8 @@ export function buildOpenApiSpec() {
       '/api/stats/broker-summary': {
         get: {
           tags: ['Stats'],
-          summary: 'Synthèse pour courtier : revenus et charges moyens, prêts en cours',
+          summary:
+            'Synthèse pour courtier : revenus et charges moyens, revenus par année, prêts en cours',
           security: sessionAuth,
           responses: r200(),
         },

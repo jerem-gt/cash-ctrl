@@ -807,11 +807,20 @@ export interface BrokerSummaryLoan {
   end_date: string;
 }
 
+/** Revenu encaissé par sous-catégorie et par année civile. */
+export interface BrokerSummaryYear {
+  subcategory_id: number | null;
+  year: string;
+  total: number;
+}
+
 export interface BrokerSummary {
   from: string;
   to: string;
   months: number;
   income: BrokerSummaryLine[];
   expense: BrokerSummaryLine[];
+  /** Année en cours et les deux précédentes. */
+  income_history: BrokerSummaryYear[];
   loans: BrokerSummaryLoan[];
 }

@@ -93,7 +93,13 @@
     "show_less": "Show fewer lines",
     "partial": "Partly filled in",
     "clear": "Clear settings",
-    "clear_short": "Clear"
+    "clear_short": "Clear",
+    "rate": "Rate (%)",
+    "rate_for": "Rate of {{name}}",
+    "opening_date_missing": "Enter the opening date on the account.",
+    "savings_capacity": "Show my savings capacity ({{amount}} / month)",
+    "savings_capacity_hint": "Income minus expenses and loan payments, averaged over the period. A large one-off expense or income distorts this figure.",
+    "retirement_plan_note": "For you, not printed: PER contributions deducted from your taxes are usually taxed on withdrawal. A PEE or PERCOL normally only bears social charges on gains, so it is often better to start with it. Check with an adviser."
   },
   "profile": {
     "title": "Situation",
@@ -127,7 +133,12 @@
     "first_time_buyer_hint": "You have not owned your main home in the last two years.",
     "yes": "Yes",
     "unset": "Not specified",
-    "in_post_since": "In post since"
+    "in_post_since": "In post since",
+    "career_since": "In this line of work since",
+    "career_placeholder": "Year",
+    "experience": "Experience",
+    "main_bank": "Main bank",
+    "main_bank_hint": "The one your salary is paid into."
   },
   "project": {
     "title": "Project",
@@ -147,7 +158,18 @@
     "total_cost": "Total cost",
     "loan_amount": "Amount to borrow",
     "savings_after": "Savings after payment",
-    "down_payment_too_high": "The down payment exceeds the available and releasable savings of the included accounts by {{amount}}."
+    "down_payment_too_high": "The down payment exceeds the available and releasable savings of the included accounts by {{amount}}.",
+    "location": "Area",
+    "location_placeholder": "Town, district…",
+    "surface": "Floor area (m²)",
+    "surface_fact": "Floor area",
+    "price_min": "Minimum price",
+    "price_min_hint": "Minimum price: optional, for a range. Calculations use the property price.",
+    "price_range": "{{min}}–{{max}}",
+    "down_payment_source": "Paid from",
+    "down_payment_source_placeholder": "PEL and life insurance…",
+    "timeline": "Timeline",
+    "timeline_placeholder": "Early 2027…"
   },
   "doc": {
     "title": "Financial summary",
@@ -201,7 +223,7 @@
     "sum_remaining": "Outstanding principal",
     "sum_net_worth": "Net worth",
     "notes_title": "Further details",
-    "footer": "Self-declared amounts. The debt ratio and the affordable payment are indicative. This document does not replace supporting documents.",
+    "footer": "Self-declared, indicative amounts: this document does not replace the supporting documents.",
     "no_value": "—",
     "grouped_accounts": "{{number}} accounts",
     "wealth_title": "Assets",
@@ -211,7 +233,12 @@
     "sum_rent": "Current rent",
     "sum_ending": "Other expenses ending with the purchase",
     "sum_remaining_income": "Current disposable income",
-    "sum_affordable": "Affordable payment at a {{rate}} debt ratio, insurance included"
+    "sum_affordable": "Affordable payment at a {{rate}} debt ratio, insurance included",
+    "opened": "opened in {{date}}",
+    "rate": "{{rate}} rate",
+    "sum_affordable_fixed": "Same calculation without variable pay",
+    "sum_savings_capacity_one": "Monthly savings capacity, average over {{count}} month",
+    "sum_savings_capacity_other": "Monthly savings capacity, average over {{count}} months"
   },
   "documents": {
     "title": "Supporting documents to gather",
@@ -234,5 +261,15 @@
     "project": "Preliminary sale agreement and quotes for works, once the property is found",
     "print": "Print the list",
     "private_note": "Your own reminder, not printed with the summary."
+  },
+  "history": {
+    "title": "Variable pay and employee savings by year",
+    "hint": "Optional. Shows that this income comes back every year. Profit sharing is taken from your transactions if selected above; your entry replaces it.",
+    "year": "Year",
+    "amount": "Amount",
+    "variable": "Gross variable pay",
+    "savings_plan": "Profit sharing",
+    "variable_for": "Gross variable pay {{year}}",
+    "savings_plan_for": "Profit sharing {{year}}"
   }
 }

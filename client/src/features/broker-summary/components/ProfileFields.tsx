@@ -5,16 +5,20 @@ import { FormGroup, Input, Select } from '@/components/ui';
 import { isCountInput } from '@/lib/amountInput';
 import { today } from '@/lib/dateUtils';
 
-import { type BrokerSettings, CONTRACTS, FAMILY_STATUSES } from '../lib/settings';
+import { type BrokerSettings, CONTRACTS, FAMILY_STATUSES, isYearInput } from '../lib/settings';
 
 interface Props {
   settings: BrokerSettings;
   update: (patch: Partial<BrokerSettings>) => void;
+  /** Banques des comptes de l'utilisateur. */
+  banks: string[];
 }
 
-export function ProfileFields({ settings, update }: Readonly<Props>) {
+export function ProfileFields({ settings, update, banks }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const id = useId();
+  // Une sauvegarde peut citer une banque dont les comptes ont été clôturés depuis.
+  const bankOptions = [...new Set([...banks, settings.mainBank])].filter(Boolean);
   return (
     <div className="space-y-4">
       <FormGroup label={t('settings.name')} htmlFor={`${id}-name`}>
@@ -140,6 +144,42 @@ export function ProfileFields({ settings, update }: Readonly<Props>) {
             value={settings.jobSince}
             onChange={(e) => update({ jobSince: e.target.value })}
           />
+        </FormGroup>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <FormGroup
+          label={t('profile.career_since')}
+          htmlFor={`${id}-career`}
+          minWidthClass="min-w-32"
+        >
+          <Input
+            id={`${id}-career`}
+            inputMode="numeric"
+            maxLength={4}
+            placeholder={t('profile.career_placeholder')}
+            value={settings.careerSince}
+            onChange={(e) => {
+              if (isYearInput(e.target.value)) update({ careerSince: e.target.value });
+            }}
+          />
+        </FormGroup>
+        <FormGroup label={t('profile.main_bank')} htmlFor={`${id}-bank`} minWidthClass="min-w-32">
+          <Select
+            id={`${id}-bank`}
+            aria-describedby={`${id}-bank-hint`}
+            value={settings.mainBank}
+            onChange={(e) => update({ mainBank: e.target.value })}
+          >
+            <option value="">{t('profile.unset')}</option>
+            {bankOptions.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </Select>
+          <p id={`${id}-bank-hint`} className="text-xs text-content-muted">
+            {t('profile.main_bank_hint')}
+          </p>
         </FormGroup>
       </div>
       <div className="space-y-1">

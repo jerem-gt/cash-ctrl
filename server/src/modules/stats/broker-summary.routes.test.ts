@@ -74,7 +74,33 @@ describe('GET /api/stats/broker-summary', () => {
     expect(body.months).toBe(0);
     expect(body.income).toEqual([]);
     expect(body.expense).toEqual([]);
+    expect(body.income_history).toEqual([]);
     expect(body.loans).toEqual([]);
+  });
+
+  it("totalise les revenus par année civile, sur l'année en cours et les deux précédentes", async () => {
+    const year = new Date().getFullYear();
+    const salary = (amount: number, date: string) =>
+      insertTx({ type: 'income', amount, date, subcategoryId: SEED.SUBCAT_SALAIRE });
+    salary(500, `${year - 3}-12-31`);
+    salary(1000, `${year - 2}-01-01`);
+    salary(2000, `${year - 1}-04-10`);
+    salary(200, `${year - 1}-12-31`);
+    salary(3000, `${year}-01-01`);
+    salary(9000, `${year + 1}-01-01`);
+    insertTx({
+      type: 'expense',
+      amount: 70,
+      date: `${year - 1}-04-10`,
+      subcategoryId: SEED.SUBCAT_LOYER,
+    });
+
+    const { income_history } = await get();
+    expect(income_history).toEqual([
+      { subcategory_id: SEED.SUBCAT_SALAIRE, year: String(year - 2), total: 1000 },
+      { subcategory_id: SEED.SUBCAT_SALAIRE, year: String(year - 1), total: 2200 },
+      { subcategory_id: SEED.SUBCAT_SALAIRE, year: String(year), total: 3000 },
+    ]);
   });
 
   it('agrège 12 mois complets par sous-catégorie', async () => {

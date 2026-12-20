@@ -1,14 +1,24 @@
+import type { Account, BrokerSummary } from '@cashctrl/types';
 import { Mail, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isRealDate, today } from '@/lib/dateUtils';
-import { fmtCurrency, fmtDate, fmtMonthYear, fmtPercent, fmtPhone } from '@/lib/format';
+import {
+  fmt,
+  fmtCurrency,
+  fmtDate,
+  fmtMonthYear,
+  fmtPercent,
+  fmtPhone,
+  formatNumber,
+} from '@/lib/format';
 
 import {
   type BrokerComputation,
   groupPlainAccounts,
   type IncomeRow,
+  isHomeSavingsPlan,
   lineName,
   MAX_DEBT_RATIO,
   parseAmount,
@@ -17,10 +27,12 @@ import {
 } from '../lib/calc';
 import { ageAt, type ProjectComputation } from '../lib/project';
 import type { BrokerSettings } from '../lib/settings';
+import { buildHistory, careerYears, type HistoryRow, savingsCapacity } from '../lib/track-record';
 import { PAPER, PaperHeader } from './Paper';
 
 interface Props {
   name: string;
+  summary: BrokerSummary;
   settings: BrokerSettings;
   computation: BrokerComputation;
   project: ProjectComputation;
@@ -64,11 +76,74 @@ function Muted({ children }: Readonly<{ children: ReactNode }>) {
   return <p className="text-content-muted">{children}</p>;
 }
 
+/** « ouvert en mars 2015, 2,5 % » pour un PEL ou un CEL ; vide sinon. */
+function useHomeSavingsDetail(rates: BrokerSettings['accountRates']) {
+  const { t } = useTranslation('brokerSummary');
+  return (account: Account): string => {
+    if (!isHomeSavingsPlan(account)) return '';
+    const rate = parseAmount(rates[String(account.id)] ?? '');
+    return [
+      account.opening_date === null
+        ? ''
+        : t('doc.opened', { date: fmtMonthYear(account.opening_date) }),
+      rate === null ? '' : t('doc.rate', { rate: fmtPercent(rate / 100) }),
+    ]
+      .filter(Boolean)
+      .join(', ');
+  };
+}
+
+function IncomeHistory({ rows }: Readonly<{ rows: HistoryRow[] }>) {
+  const { t } = useTranslation('brokerSummary');
+  if (rows.length === 0) return null;
+  const columns = [
+    { label: t('history.variable'), values: rows.map((r) => r.variable) },
+    { label: t('history.savings_plan'), values: rows.map((r) => r.savingsPlan) },
+  ].filter((c) => c.values.some((v) => v !== null));
+  return (
+    <table className="w-full table-fixed print:break-inside-avoid">
+      <caption className="pb-1 text-left font-semibold text-content">{t('history.title')}</caption>
+      <thead>
+        <tr>
+          <th className={TH} aria-label={t('history.amount')} />
+          {rows.map((r) => (
+            <th key={r.year} className={THR}>
+              {r.year}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {columns.map((c) => (
+          <tr key={c.label} className={ROW}>
+            <th className={`${TD} text-left font-normal`}>{c.label}</th>
+            {rows.map((r, i) => {
+              const value = c.values[i];
+              return (
+                <td key={r.year} className={TDR}>
+                  {value === null ? t('doc.no_value') : fmt(value)}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function SavingsGroup({
   title,
   rows,
   total,
-}: Readonly<{ title: string; rows: SavingsRow[]; total: number }>) {
+  rates,
+}: Readonly<{
+  title: string;
+  rows: SavingsRow[];
+  total: number;
+  rates: BrokerSettings['accountRates'];
+}>) {
+  const detailOf = useHomeSavingsDetail(rates);
   const { t } = useTranslation('brokerSummary');
   if (rows.length === 0) return null;
   const { groups, detailed } = groupPlainAccounts(rows);
@@ -101,6 +176,9 @@ function SavingsGroup({
               <tr key={r.account.id} className={ROW}>
                 <td className={TD}>
                   {r.account.name}
+                  {detailOf(r.account) !== '' && (
+                    <span className="block text-xs text-content-muted">{detailOf(r.account)}</span>
+                  )}
                   <span className={NARROW_DETAIL}>
                     {[r.account.bank, r.account.type].filter(Boolean).join(' · ')}
                   </span>
@@ -130,7 +208,7 @@ function KeyFigure({
 }: Readonly<{ label: string; value: string; highlight?: boolean }>) {
   return (
     <div
-      className={`flex flex-col justify-between gap-2 rounded-xl px-4 py-3.5 print:break-inside-avoid print:py-2.5 ${highlight ? 'bg-brand-700 text-white' : 'bg-brand-50'}`}
+      className={`flex flex-col justify-between gap-2 rounded-xl px-4 py-3.5 print:break-inside-avoid print:gap-1 print:py-2 ${highlight ? 'bg-brand-700 text-white' : 'bg-brand-50'}`}
     >
       <dt className={highlight ? 'text-brand-100' : 'text-content-secondary'}>{label}</dt>
       <dd className="text-2xl font-semibold tabular-nums whitespace-nowrap">{value}</dd>
@@ -144,7 +222,7 @@ function SummaryRow({
   swatch,
 }: Readonly<{ label: string; value: string; swatch?: string }>) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-line-subtle py-2 first:border-t-0 print:break-inside-avoid print:py-1">
+    <div className="flex items-baseline justify-between gap-4 border-t border-line-subtle py-2 first:border-t-0 print:break-inside-avoid print:py-0.5">
       <dt>
         {swatch !== undefined && (
           <span aria-hidden="true" className={`mr-2 inline-block size-2.5 rounded-xs ${swatch}`} />
@@ -168,7 +246,7 @@ function FactSection({ title, facts }: Readonly<{ title: string; facts: (Fact | 
   if (shown.length === 0) return null;
   return (
     <DocSection title={title}>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1 @xl:grid-cols-4 print:grid-cols-5 print:gap-x-4 print:gap-y-2">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1 @xl:grid-cols-4 print:grid-cols-5 print:gap-x-4 print:gap-y-1.5">
         {shown.map((f) => (
           <div key={f.label} className="min-w-0">
             <dt className="text-xs text-content-muted">{f.label}</dt>
@@ -220,6 +298,7 @@ function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
   const text = (label: string, value: string): Fact | null =>
     value.trim() === '' ? null : { label, value: value.trim() };
   const age = ageAt(s.birthDate, today());
+  const experience = careerYears(s.careerSince);
   const contract = s.contract === '' ? '' : t(`profile.contract_${s.contract}`);
   const since = isRealDate(s.jobSince) && s.jobSince <= today() ? fmtMonthYear(s.jobSince) : '';
   const contractSince =
@@ -234,6 +313,11 @@ function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
     contract === ''
       ? text(t('profile.in_post_since'), since)
       : text(t('profile.contract'), contractSince),
+    text(
+      t('profile.experience'),
+      experience === null ? '' : t('profile.age_value', { count: experience }),
+    ),
+    text(t('profile.main_bank'), s.mainBank),
   ];
 }
 
@@ -241,30 +325,56 @@ function useProjectFacts(s: BrokerSettings, p: ProjectComputation): (Fact | null
   const { t } = useTranslation('brokerSummary');
   const money = (label: string, amount: number | null, strong = false): Fact | null =>
     amount === null ? null : { label, value: fmtCurrency(amount), strong };
+  const text = (label: string, value: string): Fact | null =>
+    value.trim() === '' ? null : { label, value: value.trim() };
+  const surface = parseAmount(s.projectSurface);
+  const priceFact: Fact | null =
+    p.price === null || p.priceMin === null
+      ? money(t('project.price'), p.price)
+      : {
+          label: t('project.price'),
+          value: t('project.price_range', { min: fmt(p.priceMin), max: fmt(p.price) }),
+        };
   const hasExtras = (p.works ?? 0) + (p.notaryFees ?? 0) > 0;
   return [
     s.projectType === ''
       ? null
       : { label: t('project.type'), value: t(`project.type_${s.projectType}`) },
-    money(t('project.price'), p.price),
+    text(t('project.location'), s.projectLocation),
+    surface === null
+      ? null
+      : {
+          label: t('project.surface_fact'),
+          value: `${formatNumber(surface, { maximumFractionDigits: 1 })} m²`,
+        },
+    priceFact,
     money(t('project.works'), p.works),
     money(t('project.notary_fees'), p.notaryFees),
     money(t('project.total_cost'), hasExtras ? p.totalCost : null),
     money(t('project.down_payment'), p.downPayment),
+    text(t('project.down_payment_source'), s.projectDownPaymentSource),
     money(t('project.loan_amount'), p.loanAmount, true),
     p.years === null || p.years === 0
       ? null
       : { label: t('project.duration'), value: t('project.duration_value', { count: p.years }) },
+    text(t('project.timeline'), s.projectTimeline),
     money(t('project.savings_after'), p.savingsAfter, true),
   ];
 }
 
-export function BrokerDocument({ name, settings, computation: c, project }: Readonly<Props>) {
+export function BrokerDocument({
+  name,
+  summary,
+  settings,
+  computation: c,
+  project,
+}: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const uncategorized = t('settings.uncategorized');
   const taxYear = settings.taxYear.trim();
   const rfr = parseAmount(settings.taxRfr);
   const notes = settings.notes.trim();
+  const capacity = settings.showSavingsCapacity ? savingsCapacity(summary) : null;
   const phone = fmtPhone(settings.phone);
   const email = settings.email.trim();
   const profileFacts = useProfileFacts(settings);
@@ -336,6 +446,18 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
               value={fmtCurrency(c.affordablePayment)}
             />
           )}
+          {c.affordableWithoutVariable !== null && (
+            <SummaryRow
+              label={t('doc.sum_affordable_fixed')}
+              value={fmtCurrency(c.affordableWithoutVariable)}
+            />
+          )}
+          {capacity !== null && (
+            <SummaryRow
+              label={t('doc.sum_savings_capacity', { count: summary.months })}
+              value={fmtCurrency(capacity)}
+            />
+          )}
         </dl>
       </DocSection>
 
@@ -371,7 +493,7 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
               label={t('doc.sum_remaining')}
               value={fmtCurrency(c.remainingPrincipalTotal)}
             />
-            <div className="mt-1 flex items-baseline justify-between gap-4 rounded-md bg-brand-50 px-3 py-2.5 font-semibold text-brand-800 print:break-inside-avoid">
+            <div className="mt-1 flex items-baseline justify-between gap-4 rounded-md bg-brand-50 px-3 py-2.5 font-semibold text-brand-800 print:break-inside-avoid print:py-1.5">
               <dt>{t('doc.sum_net_worth')}</dt>
               <dd className="shrink-0 text-lg tabular-nums">{fmtCurrency(c.netWorth)}</dd>
             </div>
@@ -387,7 +509,7 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
         </DocSection>
       )}
 
-      <footer className="border-t border-line pt-3 text-xs text-content-muted">
+      <footer className="border-t border-line pt-3 text-xs print:pt-2 text-content-muted">
         {t('doc.footer')}
       </footer>
 
@@ -429,6 +551,7 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
               })}
             </p>
           ))}
+          <IncomeHistory rows={buildHistory(summary, settings)} />
           {rfr !== null && (
             <p className="text-content-muted">
               {taxYear === ''
@@ -525,13 +648,20 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
                 title={t('doc.available')}
                 rows={c.available}
                 total={c.availableTotal}
+                rates={settings.accountRates}
               />
               <SavingsGroup
                 title={t('doc.home_purchase')}
                 rows={c.homePurchase}
                 total={c.homePurchaseTotal}
+                rates={settings.accountRates}
               />
-              <SavingsGroup title={t('doc.locked')} rows={c.locked} total={c.lockedTotal} />
+              <SavingsGroup
+                title={t('doc.locked')}
+                rows={c.locked}
+                total={c.lockedTotal}
+                rates={settings.accountRates}
+              />
             </div>
           )}
         </DocSection>

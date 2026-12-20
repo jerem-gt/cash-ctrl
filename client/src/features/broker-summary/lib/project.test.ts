@@ -68,6 +68,12 @@ describe('computeProject', () => {
     expect(after('rental')).toMatchObject({ savingsAfter: -5000, shortfall: 5000 });
   });
 
+  it('ne garde le bas de la fourchette que sous le prix', () => {
+    expect(project({ projectPrice: '300000', projectPriceMin: '250000' }).priceMin).toBe(250000);
+    expect(project({ projectPrice: '300000', projectPriceMin: '300000' }).priceMin).toBeNull();
+    expect(project({ projectPriceMin: '250000' }).priceMin).toBeNull();
+  });
+
   it("n'emprunte jamais un montant négatif", () => {
     expect(project({ projectPrice: '10000', projectDownPayment: '20000' }).loanAmount).toBe(0);
   });
