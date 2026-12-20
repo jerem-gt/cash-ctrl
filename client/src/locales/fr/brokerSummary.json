@@ -4,13 +4,31 @@
     "subtitle": "Un document à remettre à votre courtier en crédit immobilier",
     "back": "Retour aux rapports",
     "print": "Imprimer / PDF",
-    "clear": "Effacer",
     "clear_title": "Effacer les réglages ?",
-    "clear_body": "Tous les réglages de la synthèse (situation, projet, sélections, montants saisis, texte libre) seront supprimés de ce navigateur.",
+    "clear_body": "Tous les réglages de la synthèse (situation, projet, sélections, montants saisis, texte libre) seront supprimés de ce navigateur. Vos sauvegardes sont conservées.",
     "local_only": "Ces données restent dans ce navigateur : rien n'est envoyé au serveur.",
     "load_error": "Impossible de charger la synthèse.",
     "availability_missing": "Ces comptes n'ont pas de disponibilité. Renseignez-la dans les réglages de la synthèse, ou une fois pour toutes sur leur type de compte. Le document s'affichera ensuite.",
     "availability_link": "Ouvrir les Réglages (Types de compte)"
+  },
+  "saves": {
+    "title": "Sauvegardes",
+    "name": "Nom de la sauvegarde",
+    "limit_browser": "Conservées uniquement dans ce navigateur : elles ne suivent pas sur vos autres appareils et disparaissent si vous effacez les données du site.",
+    "limit_balances": "Elles gardent vos saisies et vos choix, pas les soldes : ceux-ci sont toujours à jour. Pour figer les chiffres, gardez le PDF.",
+    "none": "Aucune sauvegarde.",
+    "load": "Charger",
+    "load_named": "Charger {{name}}",
+    "delete_named": "Supprimer {{name}}",
+    "stored": "« {{name}} » enregistrée",
+    "loaded": "« {{name}} » chargée",
+    "write_error": "Modification impossible : le stockage du navigateur est plein ou bloqué.",
+    "confirm_replace_title": "Remplacer la sauvegarde ?",
+    "confirm_replace_body": "« {{name}} » existe déjà : son contenu sera remplacé par la saisie en cours.",
+    "confirm_load_title": "Charger sans enregistrer ?",
+    "confirm_load_body": "La saisie en cours n'est pas sauvegardée : « {{name}} » va la remplacer.",
+    "confirm_delete_title": "Supprimer la sauvegarde ?",
+    "confirm_delete_body": "« {{name}} » sera supprimée définitivement. La saisie en cours ne change pas."
   },
   "settings": {
     "title": "Réglages",
@@ -71,7 +89,9 @@
     "show_more_one": "Afficher {{count}} autre ligne",
     "show_more_other": "Afficher les {{count}} autres lignes",
     "show_less": "Réduire la liste",
-    "partial": "Rempli en partie"
+    "partial": "Rempli en partie",
+    "clear": "Effacer les réglages",
+    "clear_short": "Effacer"
   },
   "profile": {
     "title": "Situation",

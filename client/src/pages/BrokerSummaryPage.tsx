@@ -1,4 +1,4 @@
-import { ArrowLeft, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, FolderOpen, Printer } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -8,10 +8,11 @@ import { Alert, Button, Card, ConfirmModal, Skeleton } from '@/components/ui';
 import { BrokerDocument } from '@/features/broker-summary/components/BrokerDocument';
 import { BrokerSettingsPanel } from '@/features/broker-summary/components/BrokerSettingsPanel';
 import { DocumentsChecklist } from '@/features/broker-summary/components/DocumentsChecklist';
+import { SavesModal } from '@/features/broker-summary/components/SavesModal';
 import { useBrokerSettings } from '@/features/broker-summary/hooks/useBrokerSettings';
 import { useBrokerSummary } from '@/features/broker-summary/hooks/useBrokerSummary';
 import { computeBrokerSummary, withDefaultExpenses } from '@/features/broker-summary/lib/calc';
-import { computeProject } from '@/features/broker-summary/lib/project';
+import { computeProject, projectLabel } from '@/features/broker-summary/lib/project';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useMe } from '@/hooks/useAuth';
 
@@ -22,6 +23,8 @@ function BrokerSummaryContent({
   const { t } = useTranslation('brokerSummary');
   const { settings: stored, update, reset } = useBrokerSettings(userId);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [savesOpen, setSavesOpen] = useState(false);
+  const [lastSaveName, setLastSaveName] = useState('');
   const summaryQuery = useBrokerSummary();
   const accountsQuery = useAccounts();
   const summary = summaryQuery.data;
@@ -69,6 +72,7 @@ function BrokerSummaryContent({
 
   const handleClear = () => {
     reset();
+    setLastSaveName('');
     setConfirmClear(false);
   };
 
@@ -88,9 +92,9 @@ function BrokerSummaryContent({
             <p className="text-sm text-content-subtle mt-0.5">{t('page.subtitle')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="danger" onClick={() => setConfirmClear(true)}>
-              <Trash2 size={14} className="mr-1.5" />
-              {t('page.clear')}
+            <Button onClick={() => setSavesOpen(true)}>
+              <FolderOpen size={14} className="mr-1.5" />
+              {t('saves.title')}
             </Button>
             <Button variant="primary" onClick={() => print('document')} disabled={!isReady}>
               <Printer size={14} className="mr-1.5" />
@@ -125,6 +129,7 @@ function BrokerSummaryContent({
             accounts={accounts}
             computation={computation}
             project={project}
+            onClear={() => setConfirmClear(true)}
           />
           {missingAvailability.length > 0 && (
             <div>
@@ -159,6 +164,22 @@ function BrokerSummaryContent({
             </div>
           )}
         </div>
+      )}
+
+      {savesOpen && (
+        <SavesModal
+          userId={userId}
+          settings={stored}
+          suggestedName={
+            lastSaveName || projectLabel(t, stored.projectType, project?.price ?? null)
+          }
+          onStored={setLastSaveName}
+          onLoad={(save) => {
+            update(save.settings);
+            setLastSaveName(save.name);
+          }}
+          onClose={() => setSavesOpen(false)}
+        />
       )}
 
       {confirmClear && (

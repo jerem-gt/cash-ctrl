@@ -4,6 +4,8 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { loadSaves, storeSave } from '@/features/broker-summary/lib/saves';
+import { DEFAULT_SETTINGS } from '@/features/broker-summary/lib/settings';
 import { fmtCurrency as formatCurrency } from '@/lib/format';
 import { ACCOUNTS, BROKER_SUMMARY, INVESTMENT_ACCOUNT, ME } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
@@ -289,7 +291,7 @@ describe('BrokerSummaryPage', () => {
     await fill(user, 'Nom affiché', 'Alex');
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Effacer' }));
+    await user.click(screen.getByRole('button', { name: 'Effacer les réglages' }));
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
 
@@ -302,7 +304,7 @@ describe('BrokerSummaryPage', () => {
     const user = userEvent.setup();
     await renderPage();
     await fill(user, 'Nom affiché', 'Alex');
-    await user.click(screen.getByRole('button', { name: 'Effacer' }));
+    await user.click(screen.getByRole('button', { name: 'Effacer les réglages' }));
     await user.click(await screen.findByRole('button', { name: 'Annuler' }));
     expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull();
     expect(screen.getByLabelText('Nom affiché')).toHaveValue('Alex');
@@ -581,5 +583,106 @@ describe('BrokerSummaryPage', () => {
     );
     renderWithProviders(<BrokerSummaryPage />);
     expect(await screen.findByText('Impossible de charger la synthèse.')).toBeInTheDocument();
+  });
+});
+
+describe('BrokerSummaryPage — sauvegardes', () => {
+  async function openSaves(user: UserEvent) {
+    await user.click(screen.getByRole('button', { name: 'Sauvegardes' }));
+    return within(await screen.findByRole('dialog', { name: 'Sauvegardes' }));
+  }
+  const storeMaison = () =>
+    storeSave(ME.id, 'Maison', {
+      ...DEFAULT_SETTINGS,
+      name: 'Camille',
+      projectPrice: '240000',
+    });
+  const saveNames = () => loadSaves(ME.id).map((s) => s.name);
+
+  it('affiche les limites, propose le projet comme nom et enregistre la saisie', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await fill(user, 'Prix du bien', '280000');
+    const dialog = await openSaves(user);
+    expect(dialog.getByText(/uniquement dans ce navigateur/)).toBeInTheDocument();
+    expect(dialog.getByText('Aucune sauvegarde.')).toBeInTheDocument();
+    const nameField = dialog.getByLabelText('Nom de la sauvegarde');
+    expect((nameField as HTMLInputElement).value).toContain('280');
+    await user.clear(nameField);
+    expect(dialog.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    await user.type(nameField, 'Appartement');
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+    expect(dialog.getByRole('button', { name: 'Charger Appartement' })).toBeInTheDocument();
+    expect(loadSaves(ME.id)[0]).toMatchObject({
+      name: 'Appartement',
+      settings: { projectPrice: '280000' },
+    });
+  });
+
+  it('demande confirmation avant de remplacer une sauvegarde du même nom', async () => {
+    storeMaison();
+    const user = userEvent.setup();
+    await renderPage();
+    await fill(user, 'Prix du bien', '300000');
+    const dialog = await openSaves(user);
+    const nameField = dialog.getByLabelText('Nom de la sauvegarde');
+    await user.clear(nameField);
+    await user.type(nameField, 'maison');
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Remplacer la sauvegarde ?')).toBeInTheDocument();
+    expect(loadSaves(ME.id)[0].settings.projectPrice).toBe('240000');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(saveNames()).toEqual(['maison']);
+    expect(loadSaves(ME.id)[0].settings.projectPrice).toBe('300000');
+  });
+
+  it('charge directement quand rien ne serait perdu, et propose ensuite le même nom', async () => {
+    storeMaison();
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    const dialog = await openSaves(user);
+    await user.click(dialog.getByRole('button', { name: 'Charger Maison' }));
+    expect(await doc.findByRole('heading', { name: 'Camille' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(localStorage.getItem(STORAGE_KEY)).toContain('240000');
+    const reopened = await openSaves(user);
+    expect(reopened.getByLabelText('Nom de la sauvegarde')).toHaveValue('Maison');
+  });
+
+  it('demande confirmation avant de charger par-dessus une saisie non sauvegardée', async () => {
+    storeMaison();
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await fill(user, 'Nom affiché', 'Alex');
+    const dialog = await openSaves(user);
+    await user.click(dialog.getByRole('button', { name: 'Charger Maison' }));
+    expect(await screen.findByText('Charger sans enregistrer ?')).toBeInTheDocument();
+    expect(localStorage.getItem(STORAGE_KEY)).toContain('Alex');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await doc.findByRole('heading', { name: 'Camille' })).toBeInTheDocument();
+  });
+
+  it('supprime une sauvegarde après confirmation, sans toucher à la saisie', async () => {
+    storeMaison();
+    const user = userEvent.setup();
+    await renderPage();
+    await fill(user, 'Nom affiché', 'Alex');
+    const dialog = await openSaves(user);
+    await user.click(dialog.getByRole('button', { name: 'Supprimer Maison' }));
+    expect(saveNames()).toEqual(['Maison']);
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    expect(saveNames()).toEqual([]);
+    expect(screen.getByLabelText('Nom affiché')).toHaveValue('Alex');
+  });
+
+  it('garde les sauvegardes quand la saisie est effacée', async () => {
+    storeMaison();
+    const user = userEvent.setup();
+    await renderPage();
+    await fill(user, 'Nom affiché', 'Alex');
+    await user.click(screen.getByRole('button', { name: 'Effacer les réglages' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toBeNull());
+    expect(saveNames()).toEqual(['Maison']);
   });
 });

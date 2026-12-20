@@ -4,13 +4,31 @@
     "subtitle": "A document to hand to your mortgage broker",
     "back": "Back to reports",
     "print": "Print / PDF",
-    "clear": "Clear",
     "clear_title": "Clear settings?",
-    "clear_body": "All summary settings (situation, project, selections, entered amounts, free text) will be deleted from this browser.",
+    "clear_body": "All summary settings (situation, project, selections, entered amounts, free text) will be deleted from this browser. Your saves are kept.",
     "local_only": "This data stays in this browser: nothing is sent to the server.",
     "load_error": "Unable to load the summary.",
     "availability_missing": "These accounts have no availability. Set it in the summary settings, or once and for all on their account type. The document will then be displayed.",
     "availability_link": "Open Settings (Account types)"
+  },
+  "saves": {
+    "title": "Saves",
+    "name": "Save name",
+    "limit_browser": "Kept in this browser only: they do not follow you to your other devices and disappear if you clear the site data.",
+    "limit_balances": "They keep your entries and choices, not the balances, which are always up to date. To freeze the figures, keep the PDF.",
+    "none": "No saves.",
+    "load": "Load",
+    "load_named": "Load {{name}}",
+    "delete_named": "Delete {{name}}",
+    "stored": "“{{name}}” saved",
+    "loaded": "“{{name}}” loaded",
+    "write_error": "Change not saved: the browser storage is full or blocked.",
+    "confirm_replace_title": "Replace the save?",
+    "confirm_replace_body": "“{{name}}” already exists: its content will be replaced by the current entries.",
+    "confirm_load_title": "Load without saving?",
+    "confirm_load_body": "The current entries are not saved: “{{name}}” will replace them.",
+    "confirm_delete_title": "Delete the save?",
+    "confirm_delete_body": "“{{name}}” will be permanently deleted. The current entries do not change."
   },
   "settings": {
     "title": "Settings",
@@ -71,7 +89,9 @@
     "show_more_one": "Show {{count}} more line",
     "show_more_other": "Show {{count}} more lines",
     "show_less": "Show fewer lines",
-    "partial": "Partly filled in"
+    "partial": "Partly filled in",
+    "clear": "Clear settings",
+    "clear_short": "Clear"
   },
   "profile": {
     "title": "Situation",

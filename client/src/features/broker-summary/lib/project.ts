@@ -1,4 +1,7 @@
+import type { TFunction } from 'i18next';
+
 import { isRealDate } from '@/lib/dateUtils';
+import { fmtCurrency } from '@/lib/format';
 
 import { type BrokerComputation, isMainHomePurchase } from './calc';
 import type { BrokerSettings } from './settings';
@@ -15,6 +18,17 @@ export function ageAt(birthDate: string, at: string): number | null {
   const years = Number(at.slice(0, 4)) - Number(birthDate.slice(0, 4));
   const hadBirthday = at.slice(5) >= birthDate.slice(5);
   return hadBirthday ? years : years - 1;
+}
+
+/** Type d'achat et prix, « Résidence principale · 240 000 € » ; vide si rien n'est saisi. */
+export function projectLabel(
+  t: TFunction<'brokerSummary'>,
+  type: BrokerSettings['projectType'],
+  price: number | null,
+): string {
+  const typeLabel = type === '' ? '' : t(`project.type_${type}`);
+  const priceLabel = price === null ? '' : fmtCurrency(price);
+  return [typeLabel, priceLabel].filter(Boolean).join(' · ');
 }
 
 export interface ProjectComputation {
