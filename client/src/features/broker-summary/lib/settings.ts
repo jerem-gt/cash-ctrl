@@ -1,6 +1,7 @@
 import type { Availability } from '@cashctrl/types';
 
 import { isAvailability } from '@/lib/availability';
+import { isRealDate } from '@/lib/dateUtils';
 import { safeStorage } from '@/lib/safeStorage';
 
 export const FAMILY_STATUSES = [
@@ -133,7 +134,7 @@ function countStr(v: unknown): string {
 }
 
 function dateStr(v: unknown): string {
-  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  return typeof v === 'string' && isRealDate(v) ? v : '';
 }
 
 function oneOf<T extends string>(v: unknown, allowed: readonly T[]): T | '' {

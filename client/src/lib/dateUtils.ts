@@ -7,6 +7,11 @@ export function formatLocalDate(d: Date): string {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
+/** Date ISO (aaaa-mm-jj) bien formée et existante. */
+export function isRealDate(s: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && formatLocalDate(parseLocalDate(s)) === s;
+}
+
 // Parse un datetime('now') SQLite (UTC, sans fuseau) ; les chaînes avec fuseau sont inchangées.
 export function parseSqliteUtc(s: string): Date {
   if (/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) return new Date(s);

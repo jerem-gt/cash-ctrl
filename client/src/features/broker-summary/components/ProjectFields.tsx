@@ -25,8 +25,6 @@ const AMOUNT_FIELDS = [
 export function ProjectFields({ settings, update, project }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
   const id = useId();
-  const shortfall =
-    project.savingsAfter !== null && project.savingsAfter < 0 ? -project.savingsAfter : null;
   return (
     <div className="space-y-4">
       <FormGroup label={t('project.type')} htmlFor={`${id}-type`}>
@@ -70,9 +68,9 @@ export function ProjectFields({ settings, update, project }: Readonly<Props>) {
           }}
         />
       </FormGroup>
-      {shortfall !== null && (
+      {project.shortfall !== null && (
         <Alert variant="warning">
-          {t('project.down_payment_too_high', { amount: fmtCurrency(shortfall) })}
+          {t('project.down_payment_too_high', { amount: fmtCurrency(project.shortfall) })}
         </Alert>
       )}
     </div>

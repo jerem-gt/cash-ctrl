@@ -160,6 +160,13 @@ describe('budget', () => {
     expect(c.affordablePayment).toBeCloseTo(800, 8);
   });
 
+  it('sépare le loyer des autres charges qui prennent fin', () => {
+    const both = { expenseLines: [RENT_KEY, FOOD_KEY], endingLines: [RENT_KEY, FOOD_KEY] };
+    expect(compute(both)).toMatchObject({ rentTotal: 1000, otherEndingTotal: 500 });
+    const kept = compute({ expenseLines: [RENT_KEY], endingLines: [] });
+    expect(kept).toMatchObject({ rentTotal: 1000, otherEndingTotal: 0, endingTotal: 0 });
+  });
+
   it('ne propose jamais de mensualité négative', () => {
     expect(compute({ ...base, payslipNet: '500' }).affordablePayment).toBe(0);
   });
@@ -352,6 +359,7 @@ describe('primes et épargne salariale', () => {
   it.each([
     ['Salaire net', 2500],
     ['Traitement', 2500],
+    ['Rémunération', 2500],
     ["Prime d'activité", 2600],
   ])('« %s » avec un bulletin et un variable nul', (name, expected) => {
     const one = { ...BROKER_SUMMARY, income: [named(name, 40, 1200)] };
@@ -375,6 +383,14 @@ describe('withDefaultExpenses', () => {
     const [rent] = BROKER_SUMMARY.expense;
     const english = { ...BROKER_SUMMARY, expense: [{ ...rent, subcategory: 'Rent' }] };
     expect(withDefaultExpenses(settings(), english)).toMatchObject(expected);
+  });
+
+  it("garde le loyer après l'achat d'un autre bien que la résidence principale", () => {
+    const ending = (projectType: BrokerSettings['projectType']) =>
+      withDefaultExpenses(settings({ projectType }), BROKER_SUMMARY).endingLines;
+    expect(ending('main_home')).toEqual([RENT_KEY]);
+    expect(ending('rental')).toEqual([]);
+    expect(ending('second_home')).toEqual([]);
   });
 
   it('laisse un choix existant intact, même vide', () => {

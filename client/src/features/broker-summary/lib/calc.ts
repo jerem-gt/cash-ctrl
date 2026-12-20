@@ -17,7 +17,7 @@ export const lineName = (line: BrokerSummaryLine, fallback: string): string =>
   line.subcategory === '' ? fallback : line.subcategory;
 
 const RENT_RE = /^(?:loyers?|rent)$/i;
-const SALARY_RE = /^(?:salaires?|salary|wages?|paies?|traitements?)\b/i;
+const SALARY_RE = /^(?:salaires?|r[ée]mun[ée]rations?|salary|wages?|paies?|traitements?)\b/i;
 // « Prime d'activité » est une aide sociale, pas une part du salaire.
 const BONUS_RE = /^(?:primes?(?!\s+d['’ ]?activit)|bonus|variables?|part variable)\b/i;
 const SAVINGS_PLAN_RE = /^(?:participation|int[ée]ressement|profit sharing)\b/i;
@@ -30,11 +30,15 @@ export const isSalaryLine = (line: BrokerSummaryLine): boolean =>
 
 const isBonusLine = (line: BrokerSummaryLine): boolean => BONUS_RE.test(line.subcategory.trim());
 
-/** Charges jamais choisies : retient le loyer, marqué « S'arrête » car l'achat y met fin. */
+/** Le loyer prend fin avec l'achat d'une résidence principale, pas d'un autre bien. */
+export const purchaseEndsRent = (s: BrokerSettings): boolean =>
+  s.projectType === '' || s.projectType === 'main_home';
+
+/** Charges jamais choisies : retient le loyer, marqué « S'arrête » si l'achat y met fin. */
 export function withDefaultExpenses(s: BrokerSettings, summary: BrokerSummary): BrokerSettings {
   if (s.expenseChosen) return s;
   const rent = summary.expense.filter(isRentLine).map(lineKey);
-  return { ...s, expenseLines: rent, endingLines: rent };
+  return { ...s, expenseLines: rent, endingLines: purchaseEndsRent(s) ? rent : [] };
 }
 
 /** Montant saisi → nombre strictement positif, sinon null. */
@@ -98,8 +102,12 @@ export interface BrokerComputation {
   monthlyCommitments: number;
   /** null quand les revenus sont nuls. */
   debtRatio: number | null;
-  /** Charges retenues qui prennent fin avec l'achat (loyer). */
+  /** Charges retenues qui prennent fin avec l'achat, loyer compris. */
   endingTotal: number;
+  /** Loyer retenu, qu'il prenne fin ou non. */
+  rentTotal: number;
+  /** Charges qui prennent fin avec l'achat, hors loyer. */
+  otherEndingTotal: number;
   /** Revenus moins toutes les charges actuelles, loyer compris ; null sans revenus. */
   remainingIncome: number | null;
   /** Mensualité, assurance comprise, qui porte l'endettement à MAX_DEBT_RATIO ; null sans revenus. */
@@ -326,6 +334,10 @@ export function computeBrokerSummary(
     sum(loanRows.map((r) => r.loan.monthly_payment + r.insurance)) +
     sum(expenseRows.filter((r) => !r.endsWithProject).map((r) => r.monthly));
   const endingTotal = sum(expenseRows.filter((r) => r.endsWithProject).map((r) => r.monthly));
+  const rentTotal = sum(expenseRows.filter((r) => isRentLine(r.line)).map((r) => r.monthly));
+  const otherEndingTotal = sum(
+    expenseRows.filter((r) => r.endsWithProject && !isRentLine(r.line)).map((r) => r.monthly),
+  );
   const hasIncome = incomeTotal > 0;
   const debtRatio = hasIncome ? monthlyCommitments / incomeTotal : null;
   const remainingIncome = hasIncome ? incomeTotal - monthlyCommitments - endingTotal : null;
@@ -352,6 +364,8 @@ export function computeBrokerSummary(
     monthlyCommitments,
     debtRatio,
     endingTotal,
+    rentTotal,
+    otherEndingTotal,
     remainingIncome,
     affordablePayment,
     savings,

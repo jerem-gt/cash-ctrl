@@ -70,7 +70,8 @@
     "accounts_summary_other": "{{count}} comptes · {{amount}}",
     "show_more_one": "Afficher {{count}} autre ligne",
     "show_more_other": "Afficher les {{count}} autres lignes",
-    "show_less": "Réduire la liste"
+    "show_less": "Réduire la liste",
+    "partial": "Rempli en partie"
   },
   "profile": {
     "title": "Situation",
@@ -103,7 +104,8 @@
     "first_time_buyer": "Primo-accédant",
     "first_time_buyer_hint": "Vous n'avez pas été propriétaire de votre résidence principale ces deux dernières années.",
     "yes": "Oui",
-    "unset": "Non précisé"
+    "unset": "Non précisé",
+    "in_post_since": "En poste depuis"
   },
   "project": {
     "title": "Projet",
@@ -185,7 +187,7 @@
     "source_cashed_salary_one": "encaissé après impôt, moyenne sur {{count}} mois",
     "source_cashed_salary_other": "encaissé après impôt, moyenne sur {{count}} mois",
     "sum_rent": "Loyer actuel",
-    "sum_ending": "Charges qui prendront fin avec l'achat",
+    "sum_ending": "Autres charges qui prendront fin avec l'achat",
     "sum_remaining_income": "Reste à vivre actuel",
     "sum_affordable": "Mensualité possible à {{rate}} d'endettement, assurance comprise"
   },

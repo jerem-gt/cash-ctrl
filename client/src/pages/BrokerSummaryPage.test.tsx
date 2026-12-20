@@ -480,6 +480,22 @@ describe('BrokerSummaryPage', () => {
     expect(doc.getByText('Primo-accédant')).toBeInTheDocument();
   });
 
+  it("n'imprime pas une date d'embauche future et la nomme sans contrat", async () => {
+    const stored = (jobSince: string) =>
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ jobSince }));
+    stored('2099-03-01');
+    const first = await renderPage();
+    expect(first.doc.queryByText(/2099/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Situation Rempli en partie/ })).toBeInTheDocument();
+    first.unmount();
+
+    stored('2021-03-01');
+    const { doc } = await renderPage();
+    expect(doc.getByText('En poste depuis')).toBeInTheDocument();
+    expect(doc.getByText('mars 2021')).toBeInTheDocument();
+    expect(doc.queryByText('Contrat')).not.toBeInTheDocument();
+  });
+
   it("calcule le montant à emprunter et alerte si l'apport dépasse l'épargne", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
@@ -517,7 +533,13 @@ describe('BrokerSummaryPage', () => {
     await user.click(
       screen.getByRole('checkbox', { name: "Supermarché s'arrête avec le projet", hidden: true }),
     );
-    expect(value("Charges qui prendront fin avec l'achat")).toHaveTextContent(fmtCurrency(1500));
+    expect(value("Autres charges qui prendront fin avec l'achat")).toHaveTextContent(
+      fmtCurrency(500),
+    );
+    await user.click(
+      screen.getByRole('checkbox', { name: "Loyer s'arrête avec le projet", hidden: true }),
+    );
+    expect(value('Loyer actuel')).toHaveTextContent(fmtCurrency(1000));
   });
 
   it('replie une longue liste de charges sans cacher une ligne retenue', async () => {

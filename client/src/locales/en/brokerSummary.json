@@ -70,7 +70,8 @@
     "accounts_summary_other": "{{count}} accounts · {{amount}}",
     "show_more_one": "Show {{count}} more line",
     "show_more_other": "Show {{count}} more lines",
-    "show_less": "Show fewer lines"
+    "show_less": "Show fewer lines",
+    "partial": "Partly filled in"
   },
   "profile": {
     "title": "Situation",
@@ -103,7 +104,8 @@
     "first_time_buyer": "First-time buyer",
     "first_time_buyer_hint": "You have not owned your main home in the last two years.",
     "yes": "Yes",
-    "unset": "Not specified"
+    "unset": "Not specified",
+    "in_post_since": "In post since"
   },
   "project": {
     "title": "Project",
@@ -185,7 +187,7 @@
     "source_cashed_salary_one": "received after tax, average over {{count}} month",
     "source_cashed_salary_other": "received after tax, average over {{count}} months",
     "sum_rent": "Current rent",
-    "sum_ending": "Expenses ending with the purchase",
+    "sum_ending": "Other expenses ending with the purchase",
     "sum_remaining_income": "Current disposable income",
     "sum_affordable": "Affordable payment at a {{rate}} debt ratio, insurance included"
   },

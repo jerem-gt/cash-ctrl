@@ -1,7 +1,7 @@
 import type { Lang } from '@/api/client';
 import i18n from '@/i18n';
 
-import { formatLocalDate, parseLocalDate } from './dateUtils';
+import { isRealDate, parseLocalDate } from './dateUtils';
 
 /** Langue de l'interface réduite aux langues supportées (fr par défaut). */
 export function currentLang(): Lang {
@@ -64,9 +64,8 @@ export const fmtMonthYear = (s: string) =>
 
 /** Jour de la semaine d'une date ISO (aaaa-mm-jj), null si vide, mal formée ou inexistante. */
 export function fmtWeekday(s: string): { short: string; long: string } | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  if (!isRealDate(s)) return null;
   const d = parseLocalDate(s);
-  if (formatLocalDate(d) !== s) return null;
   return { short: df({ weekday: 'short' }).format(d), long: df({ weekday: 'long' }).format(d) };
 }
 

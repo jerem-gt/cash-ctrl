@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { addDays, formatLocalDate, parseSqliteUtc, sqliteUtcToLocalDate } from './dateUtils';
+import {
+  addDays,
+  formatLocalDate,
+  isRealDate,
+  parseSqliteUtc,
+  sqliteUtcToLocalDate,
+} from './dateUtils';
 
 describe('parseSqliteUtc', () => {
   it("lit le format SQLite et l'ISO sans fuseau comme de l'UTC", () => {
@@ -33,6 +39,21 @@ describe('fuseau des tests', () => {
 describe('formatLocalDate', () => {
   it('formate en YYYY-MM-DD local avec padding', () => {
     expect(formatLocalDate(new Date(2026, 0, 5))).toBe('2026-01-05');
+  });
+});
+
+describe('isRealDate', () => {
+  it('accepte une date existante, années bissextiles comprises', () => {
+    expect(isRealDate('2024-02-29')).toBe(true);
+  });
+
+  it('refuse une date inexistante, vide ou mal formée', () => {
+    expect(['2026-02-29', '2026-13-01', '', '15/01/1990'].map(isRealDate)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ageAt, computeProject, isRealDate, parseOptionalAmount } from './project';
+import { ageAt, computeProject, parseOptionalAmount } from './project';
 import { type BrokerSettings, DEFAULT_SETTINGS } from './settings';
 
 const SAVINGS = { availableTotal: 30000, homePurchaseTotal: 10000 };
@@ -20,12 +20,7 @@ describe('ageAt', () => {
   });
 });
 
-describe('isRealDate / parseOptionalAmount', () => {
-  it('distingue une vraie date', () => {
-    expect(isRealDate('2024-02-29')).toBe(true);
-    expect(isRealDate('2026-02-29')).toBe(false);
-  });
-
+describe('parseOptionalAmount', () => {
   it('distingue un champ vide de zéro', () => {
     expect(parseOptionalAmount('')).toBeNull();
     expect(parseOptionalAmount('.')).toBeNull();
@@ -54,6 +49,22 @@ describe('computeProject', () => {
     expect(p.totalCost).toBeNull();
     expect(p.loanAmount).toBeNull();
     expect(p.savingsAfter).toBe(-5000);
+    expect(p.shortfall).toBe(5000);
+  });
+
+  it("n'alerte pas quand l'apport égale l'épargne au centime", () => {
+    const savings = { availableTotal: 4028.67 + 2329.07 + 19992.96, homePurchaseTotal: 0 };
+    const p = computeProject({ ...DEFAULT_SETTINGS, projectDownPayment: '26350.70' }, savings);
+    expect(p.savingsAfter).toBe(0);
+    expect(p.shortfall).toBeNull();
+  });
+
+  it('compte une épargne négative comme nulle dans le dépassement', () => {
+    const savings = { availableTotal: -200, homePurchaseTotal: 0 };
+    const shortfall = (projectDownPayment: string) =>
+      computeProject({ ...DEFAULT_SETTINGS, projectDownPayment }, savings).shortfall;
+    expect(shortfall('0')).toBeNull();
+    expect(shortfall('1000')).toBe(1000);
   });
 
   it("n'emprunte jamais un montant négatif", () => {

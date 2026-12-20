@@ -15,16 +15,35 @@ import {
   isSavingsPlanLine,
   lineKey,
   parseAmount,
+  purchaseEndsRent,
   savingsKindOf,
   selectableAccounts,
   VARIABLE_NET_RATE,
 } from '../lib/calc';
 import type { ProjectComputation } from '../lib/project';
-import { type BrokerSettings, isYearInput } from '../lib/settings';
+import { type BrokerSettings, DEFAULT_SETTINGS, isYearInput } from '../lib/settings';
 import { type LineFlag, LineSelector } from './LineSelector';
 import { ProfileFields } from './ProfileFields';
 import { ProjectFields } from './ProjectFields';
 import { FieldGroup, SettingsSection } from './SettingsSection';
+
+/** Champs absents du résumé : leur saisie suffit à ne plus afficher « À compléter ». */
+const OTHER_PROFILE_FIELDS = [
+  'phone',
+  'email',
+  'birthDate',
+  'familyStatus',
+  'children',
+  'employer',
+  'jobSince',
+  'firstTimeBuyer',
+] as const;
+const OTHER_PROJECT_FIELDS = [
+  'projectWorks',
+  'projectNotaryFees',
+  'projectDownPayment',
+  'projectYears',
+] as const;
 
 type SectionId = 'profile' | 'project' | 'income' | 'expense' | 'accounts' | 'notes';
 
@@ -172,8 +191,13 @@ export function BrokerSettingsPanel({
     onToggle: () => setOpenSection((current) => (current === id ? null : id)),
   });
 
+  const emptyLabel = (others: readonly (keyof BrokerSettings)[]) =>
+    others.some((field) => settings[field] !== DEFAULT_SETTINGS[field])
+      ? t('settings.partial')
+      : t('settings.empty');
   const profileSummary = [
     settings.name.trim(),
+    settings.job.trim(),
     settings.contract === '' ? '' : t(`profile.contract_${settings.contract}`),
   ].filter(Boolean);
   const projectSummary = [
@@ -189,7 +213,7 @@ export function BrokerSettingsPanel({
     >
       <SettingsSection
         title={t('profile.title')}
-        summary={profileSummary.join(' · ') || t('settings.empty')}
+        summary={profileSummary.join(' · ') || emptyLabel(OTHER_PROFILE_FIELDS)}
         {...section('profile')}
       >
         <ProfileFields settings={settings} update={update} />
@@ -197,8 +221,8 @@ export function BrokerSettingsPanel({
 
       <SettingsSection
         title={t('project.title')}
-        summary={projectSummary.join(' · ') || t('settings.empty')}
-        needsCheck={project.savingsAfter !== null && project.savingsAfter < 0}
+        summary={projectSummary.join(' · ') || emptyLabel(OTHER_PROJECT_FIELDS)}
+        needsCheck={project.shortfall !== null}
         {...section('project')}
       >
         <ProjectFields settings={settings} update={update} project={project} />
@@ -317,7 +341,9 @@ export function BrokerSettingsPanel({
             },
           ]}
           emptyLabel={t('settings.expense_none')}
-          onToggle={(line, checked) => updateExpense(line, checked, checked && isRentLine(line))}
+          onToggle={(line, checked) =>
+            updateExpense(line, checked, checked && isRentLine(line) && purchaseEndsRent(settings))
+          }
         />
         {summary.loans.length > 0 && (
           <FieldGroup title={t('settings.insurance_title')} hint={t('settings.insurance_hint')}>

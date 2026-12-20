@@ -1,21 +1,20 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { today } from '@/lib/dateUtils';
+import { isRealDate, today } from '@/lib/dateUtils';
 import { fmtCurrency, fmtDate, fmtMonthYear, fmtPercent } from '@/lib/format';
 
 import {
   type BrokerComputation,
   groupPlainAccounts,
   type IncomeRow,
-  isRentLine,
   lineName,
   MAX_DEBT_RATIO,
   parseAmount,
   type SavingsRow,
   VARIABLE_NET_RATE,
 } from '../lib/calc';
-import { ageAt, isRealDate, type ProjectComputation } from '../lib/project';
+import { ageAt, type ProjectComputation } from '../lib/project';
 import type { BrokerSettings } from '../lib/settings';
 import { PAPER, PaperHeader } from './Paper';
 
@@ -202,10 +201,10 @@ function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
   const text = (label: string, value: string): Fact | null =>
     value.trim() === '' ? null : { label, value: value.trim() };
   const age = ageAt(s.birthDate, today());
-  const contract = [
-    s.contract === '' ? '' : t(`profile.contract_${s.contract}`),
-    isRealDate(s.jobSince) ? t('profile.since', { date: fmtMonthYear(s.jobSince) }) : '',
-  ].filter(Boolean);
+  const contract = s.contract === '' ? '' : t(`profile.contract_${s.contract}`);
+  const since = isRealDate(s.jobSince) && s.jobSince <= today() ? fmtMonthYear(s.jobSince) : '';
+  const contractSince =
+    since === '' ? contract : `${contract}, ${t('profile.since', { date: since })}`;
   return [
     text(t('profile.age'), age === null ? '' : t('profile.age_value', { count: age })),
     text(t('profile.family'), s.familyStatus === '' ? '' : t(`profile.family_${s.familyStatus}`)),
@@ -213,7 +212,9 @@ function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
     text(t('profile.first_time_buyer'), s.firstTimeBuyer ? t('profile.yes') : ''),
     text(t('profile.job'), s.job),
     text(t('profile.employer'), s.employer),
-    text(t('profile.contract'), contract.join(', ')),
+    contract === ''
+      ? text(t('profile.in_post_since'), since)
+      : text(t('profile.contract'), contractSince),
   ];
 }
 
@@ -248,7 +249,6 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
   const contact = [settings.phone.trim(), settings.email.trim()].filter(Boolean).join(' · ');
   const profileFacts = useProfileFacts(settings);
   const projectFacts = useProjectFacts(settings, project);
-  const endsOnlyRent = c.expenseRows.every((r) => !r.endsWithProject || isRentLine(r.line));
 
   const incomeName = (row: IncomeRow): string => {
     if (row.line !== null) return lineName(row.line, uncategorized);
@@ -297,24 +297,26 @@ export function BrokerDocument({ name, settings, computation: c, project }: Read
             highlight
           />
         </dl>
-        {c.remainingIncome !== null && c.affordablePayment !== null && (
-          <dl>
-            {c.endingTotal > 0 && (
-              <SummaryRow
-                label={endsOnlyRent ? t('doc.sum_rent') : t('doc.sum_ending')}
-                value={fmtCurrency(c.endingTotal)}
-              />
-            )}
+        <dl className="empty:hidden">
+          {c.rentTotal > 0 && (
+            <SummaryRow label={t('doc.sum_rent')} value={fmtCurrency(c.rentTotal)} />
+          )}
+          {c.otherEndingTotal > 0 && (
+            <SummaryRow label={t('doc.sum_ending')} value={fmtCurrency(c.otherEndingTotal)} />
+          )}
+          {c.remainingIncome !== null && (
             <SummaryRow
               label={t('doc.sum_remaining_income')}
               value={fmtCurrency(c.remainingIncome)}
             />
+          )}
+          {c.affordablePayment !== null && (
             <SummaryRow
               label={t('doc.sum_affordable', { rate: fmtPercent(MAX_DEBT_RATIO) })}
               value={fmtCurrency(c.affordablePayment)}
             />
-          </dl>
-        )}
+          )}
+        </dl>
       </DocSection>
 
       <DocSection title={t('doc.wealth_title')}>

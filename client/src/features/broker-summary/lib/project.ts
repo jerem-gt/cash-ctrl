@@ -1,4 +1,4 @@
-import { formatLocalDate, parseLocalDate } from '@/lib/dateUtils';
+import { isRealDate } from '@/lib/dateUtils';
 
 import type { BrokerComputation } from './calc';
 import type { BrokerSettings } from './settings';
@@ -7,12 +7,6 @@ import type { BrokerSettings } from './settings';
 export function parseOptionalAmount(raw: string): number | null {
   const n = Number.parseFloat(raw);
   return Number.isFinite(n) && n >= 0 ? n : null;
-}
-
-export function isRealDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = parseLocalDate(value);
-  return !Number.isNaN(d.getTime()) && formatLocalDate(d) === value;
 }
 
 /** Âge révolu à la date donnée ; null si la naissance est absente, invalide ou future. */
@@ -35,7 +29,12 @@ export interface ProjectComputation {
   loanAmount: number | null;
   /** Épargne disponible et débloquable moins l'apport ; négative si l'apport la dépasse. */
   savingsAfter: number | null;
+  /** Part de l'apport que l'épargne ne couvre pas ; null si elle suffit. */
+  shortfall: number | null;
 }
+
+/** Arrondi au centime, sans « -0 » : les soldes additionnés laissent un résidu flottant. */
+const roundCents = (n: number) => Math.round(n * 100) / 100 + 0;
 
 type Savings = Pick<BrokerComputation, 'availableTotal' | 'homePurchaseTotal'>;
 
@@ -44,6 +43,8 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
   const works = parseOptionalAmount(s.projectWorks);
   const notaryFees = parseOptionalAmount(s.projectNotaryFees);
   const downPayment = parseOptionalAmount(s.projectDownPayment);
+  const usableSavings = roundCents(savings.availableTotal + savings.homePurchaseTotal);
+  const uncovered = roundCents((downPayment ?? 0) - Math.max(0, usableSavings));
   const totalCost = price === null ? null : price + (works ?? 0) + (notaryFees ?? 0);
   return {
     price,
@@ -54,9 +55,7 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
     totalCost,
     loanAmount:
       totalCost === null || downPayment === null ? null : Math.max(0, totalCost - downPayment),
-    savingsAfter:
-      downPayment === null
-        ? null
-        : savings.availableTotal + savings.homePurchaseTotal - downPayment,
+    savingsAfter: downPayment === null ? null : roundCents(usableSavings - downPayment),
+    shortfall: uncovered > 0 ? uncovered : null,
   };
 }
