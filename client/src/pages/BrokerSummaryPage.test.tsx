@@ -37,15 +37,21 @@ async function renderPage() {
   return { ...view, doc: within(doc) };
 }
 
-/** Saisit dans un champ après avoir ouvert sa rubrique : un champ replié ne reçoit pas le focus. */
-async function fill(user: UserEvent, label: string, value: string) {
+/** Ouvre la rubrique du champ : un champ replié ne reçoit pas le focus. */
+async function openField(user: UserEvent, label: string) {
   const field = screen.getByLabelText(label);
   const panel = field.closest('[hidden]');
   if (panel !== null) {
     const header = document.querySelector(`[aria-controls="${panel.id}"]`);
     await user.click(header as HTMLElement);
   }
-  await user.type(field, value);
+  return field;
+}
+
+/** Colle la valeur d'un coup : la taper redessinerait le document à chaque lettre. */
+async function fill(user: UserEvent, label: string, value: string) {
+  await user.click(await openField(user, label));
+  await user.paste(value);
 }
 
 describe('BrokerSummaryPage', () => {
@@ -468,7 +474,7 @@ describe('BrokerSummaryPage', () => {
     await fill(user, 'Téléphone', '0600000000');
     await fill(user, 'E-mail', 'alex@example.org');
     await user.selectOptions(screen.getByLabelText('Situation familiale'), 'Célibataire');
-    await fill(user, 'Enfants à charge', '0x');
+    await user.type(await openField(user, 'Enfants à charge'), '0x');
     await fill(user, 'Profession', 'Comptable');
     await fill(user, 'Employeur', 'ACME');
     await user.selectOptions(screen.getByLabelText('Contrat'), 'CDI');
@@ -752,11 +758,11 @@ describe('dossier complété', () => {
     await fill(user, 'Dans le métier depuis', String(Number(year) - 18));
     await user.selectOptions(screen.getByLabelText('Banque principale'), ACCOUNTS[0].bank);
     await fill(user, 'Secteur', 'Lyon 3e');
-    await user.type(screen.getByLabelText('Surface (m²)'), '65');
-    await user.type(screen.getByLabelText('Prix minimum'), '250000');
-    await user.type(screen.getByLabelText('Prix du bien'), '300000');
-    await user.type(screen.getByLabelText("Origine de l'apport"), 'PEL');
-    await user.type(screen.getByLabelText('Calendrier'), 'début 2027');
+    await fill(user, 'Surface (m²)', '65');
+    await fill(user, 'Prix minimum', '250000');
+    await fill(user, 'Prix du bien', '300000');
+    await fill(user, "Origine de l'apport", 'PEL');
+    await fill(user, 'Calendrier', 'début 2027');
 
     for (const text of ['18 ans', 'Lyon 3e', '65 m²', 'PEL', 'début 2027']) {
       expect(doc.getByText(text)).toBeInTheDocument();
@@ -769,7 +775,7 @@ describe('dossier complété', () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
     await fill(user, 'Prix du bien', '200000');
-    await user.type(screen.getByLabelText('Prix minimum'), '250000');
+    await fill(user, 'Prix minimum', '250000');
     expect(screen.getByText(/prix minimum n'est pas imprimé/)).toBeInTheDocument();
     expect(doc.getByText(fmt(200000))).toBeInTheDocument();
   });
@@ -779,8 +785,8 @@ describe('dossier complété', () => {
     await renderPage();
     await fill(user, 'Salaires déclarés', '36000');
     expect(screen.getByText(/si le variable est connu à part/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Net mensuel avant impôt'), '3000');
-    await user.type(screen.getByLabelText('Variable annuel brut'), '6000');
+    await fill(user, 'Net mensuel avant impôt', '3000');
+    await fill(user, 'Variable annuel brut', '6000');
     expect(screen.queryByText(/si le variable est connu à part/)).not.toBeInTheDocument();
   });
 
@@ -789,7 +795,7 @@ describe('dossier complété', () => {
     const { doc } = await renderPage();
     await fill(user, 'Net mensuel avant impôt', '3000');
     expect(doc.queryByText('Même calcul sans le variable')).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText('Variable annuel brut'), '6000');
+    await fill(user, 'Variable annuel brut', '6000');
     expect(doc.getByText('Même calcul sans le variable').nextSibling).toHaveTextContent(
       fmtCurrency(800),
     );
@@ -832,7 +838,7 @@ describe('dossier complété', () => {
     expect(table().queryByText('Variable brut')).not.toBeInTheDocument();
 
     await fill(user, `Participation et intéressement ${year}`, '1700');
-    await user.type(screen.getByLabelText(`Variable brut ${year}`), '7000');
+    await fill(user, `Variable brut ${year}`, '7000');
     expect(table().getByText('1 700 €')).toBeInTheDocument();
     expect(table().getByText('7 000 €')).toBeInTheDocument();
   });
