@@ -2,6 +2,7 @@
   "page": {
     "title": "Financial summary",
     "subtitle": "A document to hand to your mortgage broker",
+    "simulate": "Simulate a loan",
     "back": "Back to reports",
     "print": "Print / PDF",
     "clear_title": "Clear settings?",

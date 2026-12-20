@@ -15,6 +15,7 @@ export const routeChunk = {
   '/settings': () => import('@/pages/SettingsPage'),
   '/reports': () => import('@/pages/ReportsPage'),
   '/reports/summary': () => import('@/pages/BrokerSummaryPage'),
+  '/reports/loan-simulator': () => import('@/pages/LoanSimulatorPage'),
   '/admin': () => import('@/pages/AdminPage'),
 } satisfies Record<string, () => Promise<LazyComponentModule>>;
 

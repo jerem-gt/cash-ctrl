@@ -42,6 +42,7 @@ const SettingsPage = lazyLoad(routeChunk['/settings']);
 const ScheduledPage = lazyLoad(routeChunk['/scheduled']);
 const ReportsPage = lazyLoad(routeChunk['/reports']);
 const BrokerSummaryPage = lazyLoad(routeChunk['/reports/summary']);
+const LoanSimulatorPage = lazyLoad(routeChunk['/reports/loan-simulator']);
 const AdminPage = lazyLoad(routeChunk['/admin']);
 const LoginPage = lazyLoad(() =>
   import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })),
@@ -239,6 +240,7 @@ function AppShell() {
               <Route path="/scheduled" element={<ScheduledPage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/reports/summary" element={<BrokerSummaryPage />} />
+              <Route path="/reports/loan-simulator" element={<LoanSimulatorPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route
                 path="/admin"

@@ -1,0 +1,52 @@
+{
+  "page": {
+    "title": "Simulateur de prêt",
+    "subtitle": "Comparez jusqu'à trois offres pour un même montant",
+    "back": "Retour à la synthèse financière",
+    "add_offer": "Ajouter une offre",
+    "clear": "Effacer",
+    "clear_title": "Effacer la simulation ?",
+    "clear_body": "Le montant et toutes les offres saisies seront supprimés de ce navigateur. La synthèse financière n'est pas modifiée.",
+    "local_only": "Ces données restent dans ce navigateur : rien n'est envoyé au serveur.",
+    "not_persisted": "La saisie en cours ne peut pas être conservée : le stockage du navigateur est plein ou bloqué. Elle sera perdue si vous quittez ou rechargez la page.",
+    "load_error": "Impossible de charger vos revenus et vos charges : l'endettement n'est pas calculé.",
+    "no_income": "Retenez vos revenus dans la synthèse pour connaître l'endettement et le montant empruntable.",
+    "no_income_link": "Ouvrir la synthèse"
+  },
+  "amount": {
+    "label": "Montant à emprunter",
+    "hint": "Prix, travaux et frais de notaire, moins l'apport.",
+    "from_project": "Laissé vide, il reprend celui de la synthèse : {{amount}}."
+  },
+  "offer": {
+    "default_name": "Offre {{n}}",
+    "name": "Nom de l'offre",
+    "rate": "Taux hors assurance (%)",
+    "insurance_rate": "Taux d'assurance (%)",
+    "bank_fees": "Frais de dossier",
+    "guarantee_fees": "Frais de garantie",
+    "years": "Durée (années)",
+    "remove": "Retirer {{name}}"
+  },
+  "result": {
+    "incomplete": "Renseignez le montant, le taux et la durée pour voir le résultat.",
+    "payment": "Mensualité",
+    "payment_insurance": "dont {{amount}} d'assurance",
+    "lowest_payment": "Mensualité la plus basse",
+    "lowest_cost": "Coût le plus bas",
+    "interest": "Intérêts",
+    "insurance": "Assurance",
+    "fees": "Frais de dossier et de garantie",
+    "total_cost": "Coût total du crédit",
+    "apr": "TAEG estimé",
+    "debt_ratio": "Endettement avec le projet",
+    "remaining_income": "Reste à vivre après l'achat",
+    "over_max": "L'endettement dépasse {{max}}, le plafond usuel des banques.",
+    "borrowable": "Empruntable à {{max}} d'endettement :"
+  },
+  "notes": {
+    "insurance": "L'assurance est calculée sur le capital de départ, donc constante. Si votre contrat la calcule sur le capital restant dû, son montant baissera avec le temps.",
+    "fees": "Les frais de dossier et de garantie sont supposés payés comptant, en plus de l'apport.",
+    "estimate": "Calcul indicatif à taux fixe, hors prêt à taux zéro, différé ou paliers. Seule l'offre de la banque fait foi."
+  }
+}

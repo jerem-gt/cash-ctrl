@@ -1,0 +1,52 @@
+{
+  "page": {
+    "title": "Loan simulator",
+    "subtitle": "Compare up to three offers for the same amount",
+    "back": "Back to the financial summary",
+    "add_offer": "Add an offer",
+    "clear": "Clear",
+    "clear_title": "Clear the simulation?",
+    "clear_body": "The amount and every offer you entered will be removed from this browser. The financial summary is not changed.",
+    "local_only": "This data stays in this browser: nothing is sent to the server.",
+    "not_persisted": "Your current entries cannot be kept: browser storage is full or blocked. They will be lost if you leave or reload the page.",
+    "load_error": "Your income and expenses could not be loaded: the debt ratio is not calculated.",
+    "no_income": "Select your income in the summary to see the debt ratio and how much you can borrow.",
+    "no_income_link": "Open the summary"
+  },
+  "amount": {
+    "label": "Amount to borrow",
+    "hint": "Price, works and notary fees, minus the down payment.",
+    "from_project": "If left empty, the amount from the summary is used: {{amount}}."
+  },
+  "offer": {
+    "default_name": "Offer {{n}}",
+    "name": "Offer name",
+    "rate": "Rate excl. insurance (%)",
+    "insurance_rate": "Insurance rate (%)",
+    "bank_fees": "Arrangement fees",
+    "guarantee_fees": "Guarantee fees",
+    "years": "Term (years)",
+    "remove": "Remove {{name}}"
+  },
+  "result": {
+    "incomplete": "Enter the amount, rate and term to see the result.",
+    "payment": "Monthly payment",
+    "payment_insurance": "including {{amount}} of insurance",
+    "lowest_payment": "Lowest payment",
+    "lowest_cost": "Lowest cost",
+    "interest": "Interest",
+    "insurance": "Insurance",
+    "fees": "Arrangement and guarantee fees",
+    "total_cost": "Total cost of credit",
+    "apr": "Estimated APR",
+    "debt_ratio": "Debt ratio with the project",
+    "remaining_income": "Income left after the purchase",
+    "over_max": "The debt ratio exceeds {{max}}, the usual limit for banks.",
+    "borrowable": "Borrowable at a {{max}} debt ratio:"
+  },
+  "notes": {
+    "insurance": "Insurance is calculated on the initial capital, so it is constant. If your policy uses the outstanding capital, its amount will fall over time.",
+    "fees": "Arrangement and guarantee fees are assumed to be paid upfront, on top of the down payment.",
+    "estimate": "Indicative fixed-rate calculation, excluding zero-interest, deferred or stepped loans. Only the bank's offer is binding."
+  }
+}

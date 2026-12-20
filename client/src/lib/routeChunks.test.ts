@@ -11,6 +11,7 @@ describe('routeChunk', () => {
       '/accounts/:id',
       '/reports',
       '/reports/summary',
+      '/reports/loan-simulator',
       '/scheduled',
       '/settings',
       '/admin',

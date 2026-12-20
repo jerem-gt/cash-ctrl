@@ -17,6 +17,7 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { useBanks } from '@/hooks/useBanks';
 import { today } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
+import { calcMonthlyPayment } from '@/lib/loanMath';
 
 type Props =
   | { mode: 'create'; onClose: () => void }
@@ -51,13 +52,6 @@ function addMonths(dateStr: string, n: number): string {
   const target = new Date(y, m - 1 + n, 1);
   const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
   return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d, maxDay)).padStart(2, '0')}`;
-}
-
-function calcMonthlyPayment(principal: number, annualRate: number, months: number): number {
-  if (!principal || !months) return 0;
-  if (annualRate === 0) return Math.round((principal / months) * 100) / 100;
-  const r = annualRate / 12;
-  return Math.round(((principal * r * (1 + r) ** months) / ((1 + r) ** months - 1)) * 100) / 100;
 }
 
 const EMPTY_FORM = (today: string): FormState => ({

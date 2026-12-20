@@ -26,6 +26,10 @@ Application de gestion de finances personnelles — multi-comptes, transactions 
 | -------------------------------------------------- |
 | ![Synthèse](./docs/screenshots/broker-summary.png) |
 
+| Simulateur de prêt                                   |
+| ---------------------------------------------------- |
+| ![Simulateur](./docs/screenshots/loan-simulator.png) |
+
 ### 🌗 Thème clair / sombre
 
 L'interface suit la préférence système et se bascule manuellement (Clair / Sombre / Système) depuis les Réglages.
@@ -53,6 +57,7 @@ L'interface suit la préférence système et se bascule manuellement (Clair / So
 | **Simulateur PER**      | Calcul de la déductibilité fiscale (barèmes IR en base)                                                                                                                                                                                                                                                                            |
 | **Rapports**            | Comparaison annuelle revenus/dépenses et performances boursières par année ; catégories et métriques du dashboard cliquables vers les transactions correspondantes                                                                                                                                                                 |
 | **Synthèse courtier**   | Document imprimable / PDF pour un courtier en crédit immobilier : situation, projet et apport, revenus, charges, crédits en cours, épargne, taux d'endettement, reste à vivre et mensualité possible ; liste des justificatifs à réunir, imprimée à part ; réglages et sauvegardes nommées conservés dans le navigateur uniquement |
+| **Simulateur de prêt**  | Comparaison de trois offres au plus : mensualité, coût total, TAEG estimé, endettement et montant empruntable d'après la synthèse courtier                                                                                                                                                                                         |
 | **Catégorisation auto** | Règles LIKE pour affecter automatiquement une catégorie aux transactions                                                                                                                                                                                                                                                           |
 | **Import / Export**     | Import QIF / XHB (Homebank) / CSV (wizard de mapping colonnes) ; export JSON toutes entités                                                                                                                                                                                                                                        |
 | **Sauvegarde**          | Sauvegardes incrémentales automatiques                                                                                                                                                                                                                                                                                             |

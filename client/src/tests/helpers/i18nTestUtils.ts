@@ -7,6 +7,7 @@ export const LAZY_NAMESPACES = [
   'game',
   'insurance',
   'loans',
+  'loanSimulator',
   'portfolio',
   'reports',
   'scheduled',

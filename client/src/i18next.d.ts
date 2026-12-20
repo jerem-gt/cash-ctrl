@@ -9,6 +9,7 @@ import type errorsFr from './locales/fr/errors.json';
 import type gameFr from './locales/fr/game.json';
 import type insuranceFr from './locales/fr/insurance.json';
 import type loansFr from './locales/fr/loans.json';
+import type loanSimulatorFr from './locales/fr/loanSimulator.json';
 import type portfolioFr from './locales/fr/portfolio.json';
 import type reportsFr from './locales/fr/reports.json';
 import type scheduledFr from './locales/fr/scheduled.json';
@@ -37,6 +38,7 @@ declare module 'i18next' {
       search: typeof searchFr;
       game: typeof gameFr;
       brokerSummary: typeof brokerSummaryFr;
+      loanSimulator: typeof loanSimulatorFr;
     };
   }
 }

@@ -1,4 +1,4 @@
-import { ArrowLeft, FolderOpen, Printer } from 'lucide-react';
+import { ArrowLeft, Calculator, FolderOpen, Printer } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +92,13 @@ function BrokerSummaryContent({
             <p className="text-sm text-content-subtle mt-0.5">{t('page.subtitle')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link
+              to="/reports/loan-simulator"
+              className="inline-flex items-center justify-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-content transition-all duration-100 hover:bg-surface-muted"
+            >
+              <Calculator size={14} className="mr-1.5" />
+              {t('page.simulate')}
+            </Link>
             <Button onClick={() => setSavesOpen(true)}>
               <FolderOpen size={14} className="mr-1.5" />
               {t('saves.title')}

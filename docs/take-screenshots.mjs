@@ -111,6 +111,25 @@ async function captureAll(suffix) {
   await page.goto(`${BASE}/reports/summary`);
   await shot(`broker-summary${suffix}`);
 
+  // Simulateur : deux durées pour le projet de la synthèse
+  await page.evaluate(async () => {
+    const me = await (await fetch('/api/auth/me')).json();
+    const user = me.user ?? me;
+    const base = { insuranceRate: '0.25', bankFees: '900', guaranteeFees: '2400' };
+    localStorage.setItem(
+      `cashctrl.loanSimulator.${user.id}`,
+      JSON.stringify({
+        amount: '',
+        offers: [
+          { ...base, name: 'Banque A', rate: '3.35', years: '25' },
+          { ...base, name: 'Banque B', rate: '3.2', years: '20' },
+        ],
+      }),
+    );
+  });
+  await page.goto(`${BASE}/reports/loan-simulator`);
+  await shot(`loan-simulator${suffix}`);
+
   await page.goto(`${BASE}/scheduled`);
   await shot(`scheduled${suffix}`);
 
