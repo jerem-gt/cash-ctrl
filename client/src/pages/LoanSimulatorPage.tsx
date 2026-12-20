@@ -20,6 +20,7 @@ import {
   type Finances,
   lowestIndex,
   MAX_OFFERS,
+  toFinances,
 } from '@/features/loan-simulator/lib/simulation';
 import { useMe } from '@/hooks/useAuth';
 import { parseOptionalAmount } from '@/lib/amountInput';
@@ -57,13 +58,7 @@ function LoanSimulatorContent({ userId }: Readonly<{ userId: number }>) {
 
   const finances = useMemo<Finances | null>(() => {
     if (summary === undefined) return null;
-    const c = computeBrokerSummary(summary, withDefaultExpenses(settings, summary), []);
-    if (c.affordablePayment === null) return null;
-    return {
-      income: c.incomeTotal,
-      commitments: c.monthlyCommitments,
-      affordablePayment: c.affordablePayment,
-    };
+    return toFinances(computeBrokerSummary(summary, withDefaultExpenses(settings, summary), []));
   }, [summary, settings]);
 
   const amount = parseOptionalAmount(simulation.amount) ?? project.loanAmount;

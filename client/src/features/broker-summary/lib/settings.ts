@@ -259,7 +259,9 @@ export function sanitizeSettings(raw: unknown): BrokerSettings {
     payslipVariableGross: amountStr(raw.payslipVariableGross, d.payslipVariableGross),
     variableHistory: amountMap(raw.variableHistory),
     savingsPlanHistory: amountMap(raw.savingsPlanHistory),
-    proratedYears: yearList(raw.proratedYears),
+    proratedYears: yearList(raw.proratedYears).filter(
+      (year) => (amountMap(raw.variableHistory)[year] ?? '') !== '',
+    ),
     taxYear: yearStr(raw.taxYear),
     taxSalaries: amountStr(raw.taxSalaries, d.taxSalaries),
     taxRfr: amountStr(raw.taxRfr, d.taxRfr),

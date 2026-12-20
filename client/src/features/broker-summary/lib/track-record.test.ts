@@ -110,6 +110,12 @@ describe('prorata du variable', () => {
     expect(prorataStart(rows([]), since(previous))).toBe('');
     expect(prorataStart(rows([previous]), '')).toBe('');
   });
+
+  it("tait une date qui n'explique pas toutes les années, ou future", () => {
+    expect(prorataStart(rows([previous, current]), `${current}-01-01`)).toBe('');
+    expect(prorataStart(rows([previous, current]), `${previous}-07-01`)).toBe(`${previous}-07-01`);
+    expect(prorataStart(rows([current]), `${Number(current) + 1}-01-01`)).toBe('');
+  });
 });
 
 describe('savingsCapacity', () => {

@@ -1,6 +1,11 @@
 import type { TFunction } from 'i18next';
 
-import { computeOffer, type OfferResult } from '@/features/loan-simulator/lib/simulation';
+import {
+  computeOffer,
+  emptyOffer,
+  type OfferResult,
+  toFinances,
+} from '@/features/loan-simulator/lib/simulation';
 import { parseOptionalAmount } from '@/lib/amountInput';
 import { isRealDate } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
@@ -73,7 +78,9 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
     years: parseOptionalAmount(s.projectYears),
     totalCost,
     loanAmount:
-      totalCost === null || downPayment === null ? null : Math.max(0, totalCost - downPayment),
+      totalCost === null || downPayment === null
+        ? null
+        : Math.max(0, roundCents(totalCost - downPayment)),
     savingsAfter: downPayment === null ? null : roundCents(usableSavings - downPayment),
     shortfall: uncovered > 0 ? uncovered : null,
   };
@@ -88,23 +95,11 @@ export function computeFinancing(
   c: Budget,
 ): Pick<OfferResult, 'payment' | 'debtRatio'> | null {
   const offer = {
-    id: 1,
-    name: '',
+    ...emptyOffer(1),
     rate: s.projectRate,
-    years: '',
     insuranceRate: s.projectInsuranceRate,
-    bankFees: '',
-    guaranteeFees: '',
   };
-  const finances =
-    c.affordablePayment === null
-      ? null
-      : {
-          income: c.incomeTotal,
-          commitments: c.monthlyCommitments,
-          affordablePayment: c.affordablePayment,
-        };
-  return computeOffer(offer, project.loanAmount, project.years, finances);
+  return computeOffer(offer, project.loanAmount, project.years, toFinances(c));
 }
 
 /** Surfaces saisies, de la plus petite à la plus grande : une ou deux valeurs. */

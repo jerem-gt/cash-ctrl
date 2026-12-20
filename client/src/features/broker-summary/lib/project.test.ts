@@ -36,6 +36,15 @@ describe('computeProject', () => {
     expect(project({ projectPrice: '200000', projectDownPayment: '0' }).loanAmount).toBe(200000);
   });
 
+  it("n'emprunte rien quand l'apport égale le coût au centime", () => {
+    const p = project({
+      projectPrice: '240000.10',
+      projectNotaryFees: '18500.20',
+      projectDownPayment: '258500.30',
+    });
+    expect(p.loanAmount).toBe(0);
+  });
+
   it('ne suppose rien sans prix et signale un apport trop élevé', () => {
     const p = project({ projectDownPayment: '45000' });
     expect(p.totalCost).toBeNull();

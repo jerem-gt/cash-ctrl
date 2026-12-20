@@ -153,7 +153,6 @@
     "notary_fees_hint": "Ordre de grandeur : 7 à 8 % du prix dans l'ancien, 2 à 3 % dans le neuf.",
     "down_payment": "Apport",
     "years": "Durée souhaitée (années)",
-    "duration": "Durée souhaitée",
     "duration_value_one": "{{count}} an",
     "duration_value_other": "{{count}} ans",
     "total_cost": "Coût total",
@@ -165,7 +164,6 @@
     "surface": "Surface (m²)",
     "surface_fact": "Surface",
     "price_min": "Prix minimum",
-    "price_min_hint": "Minimums : facultatifs, pour une fourchette. Les calculs se font sur le prix du bien.",
     "down_payment_source": "Origine de l'apport",
     "down_payment_source_placeholder": "PEL et assurance-vie…",
     "timeline": "Calendrier",
@@ -174,7 +172,6 @@
     "surface_min": "Surface minimum (m²)",
     "rate": "Taux envisagé (%)",
     "insurance_rate": "Taux d'assurance (%)",
-    "rate_hint": "Taux : facultatifs. Avec le taux envisagé, la mensualité et l'endettement après projet sont estimés. L'assurance est comptée sur le capital emprunté.",
     "range": "{{min}} à {{max}}",
     "including_works": "travaux {{amount}}",
     "including_notary_fees": "notaire {{amount}}",
@@ -183,7 +180,11 @@
     "payment": "Mensualité estimée",
     "with_insurance": "assurance comprise",
     "without_insurance": "hors assurance",
-    "debt_ratio": "{{rate}} d'endettement"
+    "debt_ratio": "{{rate}} d'endettement après projet",
+    "insurance_at": "assurance {{rate}}",
+    "loan_terms": "Prêt souhaité",
+    "minimums_hint": "Minimums : facultatifs, pour une fourchette. Les calculs se font sur le prix du bien.",
+    "rates_hint": "Taux : facultatifs. Avec le taux envisagé, la mensualité et l'endettement après projet sont estimés. L'assurance est comptée sur le capital emprunté."
   },
   "doc": {
     "title": "Synthèse financière",

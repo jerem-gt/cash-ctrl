@@ -26,7 +26,7 @@ export interface Simulation {
 
 export type OfferField = Exclude<keyof Offer, 'id'>;
 
-const emptyOffer = (id: number): Offer => ({
+export const emptyOffer = (id: number): Offer => ({
   id,
   name: '',
   rate: '',
@@ -93,6 +93,22 @@ export interface Finances {
   commitments: number;
   affordablePayment: number;
 }
+
+interface Budget {
+  incomeTotal: number;
+  monthlyCommitments: number;
+  affordablePayment: number | null;
+}
+
+/** null sans revenus retenus dans la synthèse. */
+export const toFinances = (b: Budget): Finances | null =>
+  b.affordablePayment === null
+    ? null
+    : {
+        income: b.incomeTotal,
+        commitments: b.monthlyCommitments,
+        affordablePayment: b.affordablePayment,
+      };
 
 export interface OfferResult {
   /** Mensualité, assurance comprise. */

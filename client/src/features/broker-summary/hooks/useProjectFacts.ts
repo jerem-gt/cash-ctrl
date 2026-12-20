@@ -44,18 +44,26 @@ function useCostFacts(p: ProjectComputation): (Fact | null)[] {
   return detail === '' ? [] : [moneyFact(t('project.total_cost'), p.totalCost, detail)];
 }
 
-/** Montant à emprunter avec sa durée et son taux ; la durée seule tant que le montant est inconnu. */
+/** Montant à emprunter, sa durée et ses taux ; les conditions seules tant que le montant est inconnu. */
 function useLoanFact(s: BrokerSettings, p: ProjectComputation): Fact | null {
   const { t } = useTranslation('brokerSummary');
-  const duration = p.years ? t('project.duration_value', { count: p.years }) : '';
-  if (p.loanAmount === null) return textFact(t('project.duration'), duration);
+  const duration = p.years ? t('project.duration_value', { count: p.years }) : null;
   const rate = parseOptionalAmount(s.projectRate);
-  const terms = [
-    duration === '' ? null : t('project.over', { duration }),
+  const insurance = parseAmount(s.projectInsuranceRate);
+  const loan = [
+    duration && t('project.over', { duration }),
     rate === null ? null : t('project.at_rate', { rate: fmtPercent(rate / 100) }),
   ];
-  const detail = p.loanAmount > 0 ? joined(terms, ' ') : '';
-  return strong(moneyFact(t('project.loan_amount'), p.loanAmount, detail));
+  const terms = joined(
+    [
+      joined(loan, ' '),
+      insurance === null ? null : t('project.insurance_at', { rate: fmtPercent(insurance / 100) }),
+    ],
+    ', ',
+  );
+  return p.loanAmount === null
+    ? textFact(t('project.loan_terms'), terms)
+    : strong(moneyFact(t('project.loan_amount'), p.loanAmount, terms));
 }
 
 function usePaymentFact(
@@ -83,8 +91,8 @@ export function useProjectFacts(
 ): (Fact | null)[] {
   const { t } = useTranslation('brokerSummary');
   const costFacts = useCostFacts(p);
-  const loanFact = useLoanFact(s, p);
   const paymentFact = usePaymentFact(s, p, c);
+  const loanFact = useLoanFact(s, p);
   /** Une valeur seule, ou « 50 à 70 ». */
   const range = (values: string[]): string =>
     values.length === 2 ? t('project.range', { min: values[0], max: values[1] }) : values.join('');

@@ -18,6 +18,7 @@ interface Props {
 /** Variable et épargne salariale sur trois ans : prouve au courtier leur régularité. */
 export function IncomeHistoryFields({ settings, update, summary }: Readonly<Props>) {
   const { t } = useTranslation('brokerSummary');
+  const withoutYear = (year: string) => settings.proratedYears.filter((y) => y !== year);
   const cell = (
     field: 'variableHistory' | 'savingsPlanHistory',
     year: string,
@@ -28,11 +29,17 @@ export function IncomeHistoryFields({ settings, update, summary }: Readonly<Prop
       aria-label={label}
       placeholder={recorded === null ? undefined : fmtAmount(recorded)}
       value={settings[field][year] ?? ''}
-      onChange={(e) => update({ [field]: { ...settings[field], [year]: e.target.value } })}
+      onChange={(e) => {
+        const isCleared = field === 'variableHistory' && e.target.value === '';
+        update({
+          [field]: { ...settings[field], [year]: e.target.value },
+          ...(isCleared && { proratedYears: withoutYear(year) }),
+        });
+      }}
     />
   );
   const toggleProrated = (year: string, checked: boolean) => {
-    const others = settings.proratedYears.filter((y) => y !== year);
+    const others = withoutYear(year);
     update({ proratedYears: checked ? [...others, year] : others });
   };
   return (

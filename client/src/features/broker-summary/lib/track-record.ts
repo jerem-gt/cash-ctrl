@@ -45,13 +45,13 @@ export function recordedSavingsPlan(
 const isProratedYear = (s: BrokerSettings, year: string): boolean =>
   s.proratedYears.includes(year) && parseOptionalAmount(s.variableHistory[year] ?? '') !== null;
 
-/** Date d'arrivée qui explique un prorata : l'année même ou la précédente, si le variable est versé après coup ; sinon vide. */
+/** Date d'arrivée, si elle explique chaque prorata : l'année même ou la précédente, le variable étant versé après coup ; sinon vide. */
 export function prorataStart(rows: HistoryRow[], jobSince: string): string {
-  if (!isRealDate(jobSince)) return '';
+  if (!isRealDate(jobSince) || jobSince > today()) return '';
   const arrival = Number(jobSince.slice(0, 4));
-  const explains = (row: HistoryRow) =>
-    row.isProrated && [arrival, arrival + 1].includes(Number(row.year));
-  return rows.some(explains) ? jobSince : '';
+  const prorated = rows.filter((row) => row.isProrated);
+  const isExplained = prorated.every((row) => [arrival, arrival + 1].includes(Number(row.year)));
+  return prorated.length > 0 && isExplained ? jobSince : '';
 }
 
 /** Trois dernières années où un montant est connu ; une saisie, même nulle, prime sur les transactions. */

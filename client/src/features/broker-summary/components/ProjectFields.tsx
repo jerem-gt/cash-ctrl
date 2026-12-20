@@ -42,7 +42,14 @@ const RATE_FIELDS = [
 
 type DecimalKey = (typeof DECIMAL_FIELDS)[number][1] | (typeof RATE_FIELDS)[number][1];
 
-const HINTED_FIELDS: ReadonlySet<DecimalKey> = new Set(['price_min', 'notary_fees', 'rate']);
+/** Aide qui décrit chaque champ, pour les lecteurs d'écran. */
+const HINTS: Partial<Record<DecimalKey, string>> = {
+  price_min: 'minimums',
+  surface_min: 'minimums',
+  notary_fees: 'notary_fees',
+  rate: 'rates',
+  insurance_rate: 'rates',
+};
 
 type TextField = 'projectLocation' | 'projectDownPaymentSource' | 'projectTimeline';
 
@@ -64,7 +71,7 @@ export function ProjectFields({ settings, update, project }: Readonly<Props>) {
     <FormGroup key={field} label={t(`project.${key}`)} htmlFor={`${id}-${key}`}>
       <DecimalInput
         id={`${id}-${key}`}
-        aria-describedby={HINTED_FIELDS.has(key) ? `${id}-${key}-hint` : undefined}
+        aria-describedby={HINTS[key] && `${id}-${HINTS[key]}-hint`}
         value={settings[field]}
         onChange={(e) => update({ [field]: e.target.value })}
       />
@@ -104,9 +111,9 @@ export function ProjectFields({ settings, update, project }: Readonly<Props>) {
         {RATE_FIELDS.map(([field, key]) => decimalField(field, key))}
       </div>
       <div className="space-y-1 text-xs text-content-muted">
-        <p id={`${id}-price_min-hint`}>{t('project.price_min_hint')}</p>
+        <p id={`${id}-minimums-hint`}>{t('project.minimums_hint')}</p>
         <p id={`${id}-notary_fees-hint`}>{t('project.notary_fees_hint')}</p>
-        <p id={`${id}-rate-hint`}>{t('project.rate_hint')}</p>
+        <p id={`${id}-rates-hint`}>{t('project.rates_hint')}</p>
       </div>
       {textField('projectDownPaymentSource', 'down_payment_source')}
       {textField('projectTimeline', 'timeline')}

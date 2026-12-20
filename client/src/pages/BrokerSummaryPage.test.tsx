@@ -859,7 +859,28 @@ describe('dossier complété', () => {
     expect(doc.getByText(/^hors assurance/)).toBeInTheDocument();
     await fill(user, "Taux d'assurance (%)", '0.3');
     expect(doc.getByText(fmt(530))).toBeInTheDocument();
-    expect(doc.getByText(/^assurance comprise/)).toBeInTheDocument();
+    expect(doc.getByText('sur 20 ans à 0 %, assurance 0,3 %')).toBeInTheDocument();
+    expect(doc.getByText('assurance comprise')).toBeInTheDocument();
+    await fill(user, 'Net mensuel avant impôt', '3000');
+    expect(
+      doc.getByText(/^assurance comprise, .*% d'endettement après projet$/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Taux d'assurance (%)")).toHaveAccessibleDescription(/^Taux/);
+  });
+
+  it('garde la durée et les taux sans mensualité à estimer', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await fill(user, 'Prix du bien', '200000');
+    await fill(user, 'Durée souhaitée (années)', '20');
+    await fill(user, 'Taux envisagé (%)', '3.8');
+    await fill(user, "Taux d'assurance (%)", '0.3');
+    const terms = /^sur 20 ans à 3,8\s%, assurance 0,3\s%$/;
+    expect(doc.getByText('Prêt souhaité')).toBeInTheDocument();
+    expect(doc.getByText(terms)).toBeInTheDocument();
+    await fill(user, 'Apport', '200000');
+    expect(doc.getByText('Montant à emprunter')).toBeInTheDocument();
+    expect(doc.getByText(terms)).toBeInTheDocument();
   });
 
   it('mentionne un variable au prorata et sa raison', async () => {
@@ -877,6 +898,11 @@ describe('dossier complété', () => {
     await user.click(screen.getByRole('checkbox', { name }));
     expect(doc.queryByText('(prorata)')).not.toBeInTheDocument();
     expect(doc.queryByText(/période travaillée/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name }));
+    await user.clear(screen.getByLabelText(`Variable brut ${year}`));
+    await fill(user, `Variable brut ${year}`, '3000');
+    expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
   });
 
   it("affiche l'ouverture et le taux d'un PEL, et garde pour soi la note sur le PER", async () => {
