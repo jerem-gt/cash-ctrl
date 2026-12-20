@@ -8,7 +8,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { safeStorage } from '@/lib/safeStorage';
 
 // À incrémenter quand la forme d'une donnée persistée change
-export const PERSIST_BUSTER = '3';
+export const PERSIST_BUSTER = '4';
 
 const hasIdb = typeof indexedDB !== 'undefined';
 const OWNER_KEY = 'cashctrl.cacheOwner';
