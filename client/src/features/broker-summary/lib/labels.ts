@@ -2,16 +2,50 @@ import type { TFunction } from 'i18next';
 
 import { parseOptionalAmount } from '@/lib/amountInput';
 import { isRealDate, today } from '@/lib/dateUtils';
-import { fmt, fmtMonthYear, fmtPercent, formatNumber } from '@/lib/format';
+import { fmt, fmtCurrency, fmtMonthYear, fmtPercent, formatNumber } from '@/lib/format';
 
 import { type IncomeRow, lineName, parseAmount } from './calc';
 import { ageAt, type ProjectComputation, surfaceRange } from './project';
 import type { BrokerSettings } from './settings';
-import { careerYears } from './track-record';
+import { careerYears, type HistoryRow, prorataStart } from './track-record';
 
 type T = TFunction<'brokerSummary'>;
 
 const filled = (parts: string[]): string[] => parts.map((p) => p.trim()).filter(Boolean);
+
+/** « · » entre les seules valeurs renseignées. */
+export const joinParts = (parts: string[]): string => filled(parts).join(' · ');
+
+/** « a à b » pour deux valeurs, sinon la valeur seule ou vide. */
+const rangeLabel = (t: T, values: string[]): string =>
+  values.length === 2 ? t('project.range', { min: values[0], max: values[1] }) : values.join('');
+
+/** Type d'achat et prix, « Résidence principale · 240 000 € » ; vide si rien n'est saisi. */
+export function projectLabel(
+  t: T,
+  type: BrokerSettings['projectType'],
+  price: number | null,
+): string {
+  return joinParts([
+    type === '' ? '' : t(`project.type_${type}`),
+    price === null ? '' : fmtCurrency(price),
+  ]);
+}
+
+/** Explication des années au prorata ; vide s'il n'y en a aucune. */
+export function prorataNote(t: T, rows: HistoryRow[], jobSince: string): string {
+  if (!rows.some((r) => r.isProrated)) return '';
+  const start = prorataStart(rows, jobSince);
+  return start === ''
+    ? t('history.prorated_note')
+    : t('history.prorated_note_since', { date: fmtMonthYear(start) });
+}
+
+/** Phrase du revenu fiscal de référence, montant déjà formaté ; l'année est facultative. */
+export function rfrLabel(t: T, amount: string, taxYear: string): string {
+  const year = taxYear.trim();
+  return year === '' ? t('doc.rfr', { amount }) : t('doc.rfr_year', { amount, year });
+}
 
 /** « CDI depuis mars 2019 », le contrat seul ou la date seule ; une date future est ignorée. */
 function contractPart(t: T, s: BrokerSettings, now: string): string {
@@ -46,30 +80,29 @@ export function profileLines(
     experience === null ? '' : t('header.experience', { count: experience }),
     bank === '' ? '' : t('header.main_bank', { name: bank }),
   ];
-  return { main: filled(main).join(' · '), secondary: filled(secondary).join(' · ') };
+  return { main: joinParts(main), secondary: joinParts(secondary) };
 }
 
 /** « Résidence principale · Lyon · 50 à 70 m² · début 2027 ». */
 export function projectDescription(t: T, s: BrokerSettings): string {
   const surfaces = surfaceRange(s).map((v) => formatNumber(v, { maximumFractionDigits: 1 }));
-  const range =
-    surfaces.length === 2
-      ? t('project.range', { min: surfaces[0], max: surfaces[1] })
-      : surfaces.join('');
-  return filled([
+  const range = rangeLabel(t, surfaces);
+  return joinParts([
     s.projectType === '' ? '' : t(`project.type_${s.projectType}`),
     s.projectLocation,
     range === '' ? '' : `${range} m²`,
     s.projectTimeline,
-  ]).join(' · ');
+  ]);
 }
 
 /** Prix seul ou fourchette ; vide sans prix. */
 export function priceLabel(t: T, p: Pick<ProjectComputation, 'price' | 'priceMin'>): string {
   if (p.price === null) return '';
-  return p.priceMin === null
-    ? fmt(p.price)
-    : t('project.range', { min: fmt(p.priceMin), max: fmt(p.price) });
+  const values = [p.priceMin, p.price].filter((v) => v !== null);
+  return rangeLabel(
+    t,
+    values.map((v) => fmt(v)),
+  );
 }
 
 /** « 20 ans à 3,4 %, assurance 0,3 % », selon ce qui est saisi. */

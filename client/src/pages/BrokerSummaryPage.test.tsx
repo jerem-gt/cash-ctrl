@@ -517,7 +517,11 @@ describe('BrokerSummaryPage', () => {
     const plan = () => doc.queryByRole('heading', { name: 'Plan de financement' });
     await fill(user, 'Prix du bien', '200000');
     await fill(user, 'Frais de notaire', '15000');
-    expect(plan()).not.toBeInTheDocument();
+    // Sans apport : le coût seul, sans financement ni colonne « après l'achat ».
+    expect(plan()).toBeInTheDocument();
+    expect(doc.getByRole('heading', { name: 'Coût du projet' })).toBeInTheDocument();
+    expect(doc.queryByRole('heading', { name: 'Financé par' })).not.toBeInTheDocument();
+    expect(doc.queryByText(/^Prêt \d/)).not.toBeInTheDocument();
     expect(doc.queryByRole('columnheader', { name: "Après l'achat" })).not.toBeInTheDocument();
     await fill(user, 'Apport', '5000');
     await fill(user, "Origine de l'apport", 'PEL');
@@ -539,6 +543,49 @@ describe('BrokerSummaryPage', () => {
     await fill(user, 'Apport', '0');
     expect(screen.getByText(/L'apport dépasse de/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Projet.*À vérifier$/ })).toBeInTheDocument();
+  });
+
+  it('plafonne au coût du projet un apport qui le dépasse', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await fill(user, 'Prix du bien', '5000');
+    await fill(user, 'Apport', '8000');
+    expect(doc.getByText('Apport').nextSibling).toHaveTextContent(fmt(5000));
+    // Coût et ligne « Prix », apport retenu et « Financé par » : jamais 8000.
+    expect(doc.getAllByText(fmt(5000))).toHaveLength(4);
+    expect(doc.queryByText(fmt(8000))).not.toBeInTheDocument();
+    expect(doc.getByText('Apport 100 %')).toBeInTheDocument();
+    expect(cells(doc, 'Épargne totale')).toEqual([fmt(8073.55), fmt(3073.55)]);
+  });
+
+  it('garde le descriptif du projet quand le prix manque', async () => {
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    const plan = () => doc.queryByRole('heading', { name: 'Plan de financement' });
+    await fill(user, 'Apport', '8000');
+    expect(plan()).not.toBeInTheDocument();
+    await fill(user, 'Secteur', 'Lyon 3e');
+    expect(plan()).toBeInTheDocument();
+    expect(doc.getByText('Lyon 3e')).toBeInTheDocument();
+    expect(doc.queryByRole('heading', { name: 'Coût du projet' })).not.toBeInTheDocument();
+  });
+
+  it('ne retire la prime de la phrase mensuelle que si le variable est cité par année', async () => {
+    const bonus = { ...BROKER_SUMMARY.income[1], subcategory: 'Prime', total: 2400 };
+    server.use(
+      http.get('/api/stats/broker-summary', () =>
+        HttpResponse.json({ ...BROKER_SUMMARY, income: [BROKER_SUMMARY.income[0], bonus] }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { doc } = await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: 'Retenir Prime', hidden: true }));
+    const sentence = () => doc.getByText(/^Revenus mensuels retenus/);
+    expect(sentence()).toHaveTextContent(`Prime ${fmt(200)}`);
+
+    await fill(user, `Variable brut ${new Date().getFullYear()}`, '3000');
+    expect(doc.queryByText(/^Revenus mensuels retenus.*Prime/)).not.toBeInTheDocument();
+    expect(doc.getByText(/Variable brut, par année de versement/)).toBeInTheDocument();
   });
 
   it("affiche les charges qui s'arrêtent, le reste à vivre et la mensualité possible", async () => {

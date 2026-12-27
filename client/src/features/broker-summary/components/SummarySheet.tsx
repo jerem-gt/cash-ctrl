@@ -3,13 +3,22 @@ import { Mail, Phone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { today } from '@/lib/dateUtils';
-import { fmt, fmtDate, fmtMonthYear, fmtPercent, fmtPhone } from '@/lib/format';
+import { fmt, fmtDate, fmtPercent, fmtPhone } from '@/lib/format';
 
-import { type BrokerComputation, MAX_DEBT_RATIO, parseAmount } from '../lib/calc';
-import { incomeName, loanTerms, priceLabel, profileLines, projectDescription } from '../lib/labels';
+import { type BrokerComputation, isVariableRow, MAX_DEBT_RATIO, parseAmount } from '../lib/calc';
+import {
+  incomeName,
+  joinParts,
+  loanTerms,
+  priceLabel,
+  profileLines,
+  projectDescription,
+  prorataNote,
+  rfrLabel,
+} from '../lib/labels';
 import { computeAfterPurchase, type ProjectComputation } from '../lib/project';
 import type { BrokerSettings } from '../lib/settings';
-import { buildHistory, prorataStart, savingsCapacity } from '../lib/track-record';
+import { buildHistory, savingsCapacity } from '../lib/track-record';
 import { DocSection, PaperHeader } from './Paper';
 
 interface Props {
@@ -123,33 +132,48 @@ function FundingPlan({
   project: p,
 }: Readonly<{ settings: BrokerSettings; project: ProjectComputation }>) {
   const { t } = useTranslation('brokerSummary');
-  if (p.totalCost === null || p.downPayment === null || p.loanAmount === null) return null;
   const description = projectDescription(t, settings);
+  // Sans prix : le seul descriptif, s'il y en a un.
+  if (p.totalCost === null) {
+    if (description === '') return null;
+    return (
+      <DocSection title={t('plan.title')}>
+        <p>{description}</p>
+      </DocSection>
+    );
+  }
   const cost: Line[] = [{ label: t('project.price'), value: priceLabel(t, p) }];
   if (p.works !== null) cost.push({ label: t('project.works'), value: fmt(p.works) });
   if (p.notaryFees !== null) {
     cost.push({ label: t('project.notary_fees'), value: fmt(p.notaryFees) });
   }
-  const source = settings.projectDownPaymentSource.trim();
-  const terms = loanTerms(t, settings, p.years);
-  const funding: Line[] = [
-    {
-      label: [t('project.down_payment'), source].filter(Boolean).join(' · '),
-      value: fmt(p.downPayment),
-    },
-    { label: [t('plan.loan'), terms].filter(Boolean).join(' · '), value: fmt(p.loanAmount) },
-  ];
+  // Le financement attend l'apport : sans lui, le montant à emprunter est inconnu.
+  let funding: { lines: Line[]; downPayment: number; loan: number } | null = null;
+  if (p.downPayment !== null && p.loanAmount !== null) {
+    const down = joinParts([t('project.down_payment'), settings.projectDownPaymentSource]);
+    const loan = joinParts([t('plan.loan'), loanTerms(t, settings, p.years)]);
+    funding = {
+      lines: [
+        { label: down, value: fmt(p.downPayment) },
+        { label: loan, value: fmt(p.loanAmount) },
+      ],
+      downPayment: p.downPayment,
+      loan: p.loanAmount,
+    };
+  }
   return (
     <DocSection title={t('plan.title')} aside={description === '' ? undefined : description}>
       <div className="grid gap-x-8 gap-y-3 @xl:grid-cols-2 print:grid-cols-2">
         <PlanColumn title={t('plan.cost')} lines={cost} total={p.totalCost} />
-        <PlanColumn
-          title={t('plan.funded_by')}
-          lines={funding}
-          total={p.downPayment + p.loanAmount}
-        />
+        {funding !== null && (
+          <PlanColumn
+            title={t('plan.funded_by')}
+            lines={funding.lines}
+            total={funding.downPayment + funding.loan}
+          />
+        )}
       </div>
-      <FundingBar downPayment={p.downPayment} loan={p.loanAmount} />
+      {funding !== null && <FundingBar downPayment={funding.downPayment} loan={funding.loan} />}
     </DocSection>
   );
 }
@@ -162,10 +186,17 @@ interface Row {
   highlight?: boolean;
 }
 
-const CELL = 'py-1.5 px-2 text-right align-baseline tabular-nums whitespace-nowrap print:py-0.5';
-const HEAD = 'px-2 pb-1 text-right font-medium text-content-muted align-bottom';
+// Marges resserrées en colonne étroite : à 320 px, les montants à 6 chiffres doivent tenir.
+const CELL =
+  'py-1.5 px-1 @xl:px-2 print:px-2 text-right align-baseline tabular-nums whitespace-nowrap print:py-0.5';
+const HEAD = 'px-1 @xl:px-2 print:px-2 pb-1 text-right font-medium text-content-muted align-bottom';
 
-function Budget({ summary, settings, computation: c, project }: Readonly<Omit<Props, 'name'>>) {
+function BudgetTable({
+  summary,
+  settings,
+  computation: c,
+  project,
+}: Readonly<Omit<Props, 'name'>>) {
   const { t } = useTranslation('brokerSummary');
   const after = computeAfterPurchase(settings, project, c);
   const none = t('doc.no_value');
@@ -182,7 +213,7 @@ function Budget({ summary, settings, computation: c, project }: Readonly<Omit<Pr
     // Le loyer n'est nommé que s'il fait partie des charges qui s'arrêtent.
     const hasRent = c.endingTotal > c.otherEndingTotal;
     rows.push({
-      label: hasRent ? t('now.ending_rent') : t('now.ending'),
+      label: hasRent ? t('compare.ending_rent') : t('compare.ending'),
       today: fmt(c.endingTotal),
       after: none,
     });
@@ -192,8 +223,8 @@ function Budget({ summary, settings, computation: c, project }: Readonly<Omit<Pr
     const amount = fmt(after.payment);
     newLoan =
       parseAmount(settings.projectInsuranceRate) === null
-        ? t('now.new_loan_uninsured', { amount })
-        : t('now.new_loan', { amount });
+        ? t('compare.new_loan_uninsured', { amount })
+        : t('compare.new_loan', { amount });
   }
   rows.push(
     {
@@ -233,24 +264,26 @@ function Budget({ summary, settings, computation: c, project }: Readonly<Omit<Pr
   ].filter((e): e is { label: string; value: number } => e.value !== null);
 
   return (
-    <DocSection title={after === null ? t('now.title_today') : t('now.title')}>
+    <DocSection title={after === null ? t('compare.title_today') : t('compare.title')}>
       <table className="w-full @max-xl:text-xs">
         <thead>
           <tr>
             <td />
             <th scope="col" className={HEAD}>
-              {t('now.today')}
+              {t('compare.today')}
             </th>
             {after !== null && (
               <th scope="col" className={`${HEAD} rounded-t-md bg-brand-50 pt-1`}>
-                {t('now.after')}
+                {t('compare.after')}
               </th>
             )}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
-            const size = r.highlight ? 'text-base font-semibold text-brand-800' : '';
+            const size = r.highlight
+              ? '@xl:text-base print:text-base font-semibold text-brand-800'
+              : '';
             return (
               <tr key={r.label} className="border-t border-line-subtle print:break-inside-avoid">
                 <th
@@ -296,38 +329,27 @@ function Revenue({
   const { t } = useTranslation('brokerSummary');
   const history = buildHistory(summary, settings);
   const rfr = parseAmount(settings.taxRfr);
-  const taxYear = settings.taxYear.trim();
   const sentences: string[] = [];
-  // Le variable se lit par année ci-dessous ; sa mensualisation et l'épargne salariale restent en page 2.
-  const monthlyRows = c.incomeRows.filter((r) => r.source.type !== 'variable');
-  if (monthlyRows.length > 0) {
-    const lines = monthlyRows.map((r) => `${incomeName(t, r)} ${fmt(r.monthly)}`).join(', ');
-    sentences.push(t('revenue.monthly', { lines }));
-  }
   const values = history.flatMap((row) => {
     if (row.variable === null) return [];
     const args = { amount: fmt(row.variable), year: row.year };
     return [row.isProrated ? t('revenue.value_prorated', args) : t('revenue.value', args)];
   });
+  // Variable et primes ne quittent la phrase mensuelle que s'ils sont cités par année.
+  const monthlyRows =
+    values.length > 0 ? c.incomeRows.filter((r) => !isVariableRow(r)) : c.incomeRows;
+  if (monthlyRows.length > 0) {
+    const lines = monthlyRows.map((r) => `${incomeName(t, r)} ${fmt(r.monthly)}`).join(', ');
+    sentences.push(t('revenue.monthly', { lines }));
+  }
   if (values.length > 0) {
     sentences.push(
       t('revenue.history', { label: t('history.variable'), values: values.join(', ') }),
     );
   }
-  if (history.some((r) => r.isProrated)) {
-    const start = prorataStart(history, settings.jobSince);
-    sentences.push(
-      start === ''
-        ? t('history.prorated_note')
-        : t('history.prorated_note_since', { date: fmtMonthYear(start) }),
-    );
-  }
-  if (rfr !== null) {
-    const amount = fmt(rfr);
-    sentences.push(
-      taxYear === '' ? t('doc.rfr', { amount }) : t('doc.rfr_year', { amount, year: taxYear }),
-    );
-  }
+  const note = prorataNote(t, history, settings.jobSince);
+  if (note !== '') sentences.push(note);
+  if (rfr !== null) sentences.push(rfrLabel(t, fmt(rfr), settings.taxYear));
   if (sentences.length === 0) return null;
   return (
     <DocSection title={t('revenue.title')}>
@@ -347,7 +369,12 @@ export function SummarySheet({ name, summary, settings, computation, project }: 
     <>
       <Header name={name} settings={settings} />
       <FundingPlan settings={settings} project={project} />
-      <Budget summary={summary} settings={settings} computation={computation} project={project} />
+      <BudgetTable
+        summary={summary}
+        settings={settings}
+        computation={computation}
+        project={project}
+      />
       <Revenue summary={summary} settings={settings} computation={computation} />
       {settings.notes.trim() !== '' && (
         <DocSection title={t('doc.notes_title')}>

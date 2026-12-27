@@ -1,5 +1,3 @@
-import type { TFunction } from 'i18next';
-
 import {
   computeOffer,
   emptyOffer,
@@ -8,7 +6,6 @@ import {
 } from '@/features/loan-simulator/lib/simulation';
 import { parseOptionalAmount } from '@/lib/amountInput';
 import { isRealDate } from '@/lib/dateUtils';
-import { fmtCurrency } from '@/lib/format';
 
 import { type BrokerComputation, isMainHomePurchase, parseAmount } from './calc';
 import type { BrokerSettings } from './settings';
@@ -21,17 +18,6 @@ export function ageAt(birthDate: string, at: string): number | null {
   return hadBirthday ? years : years - 1;
 }
 
-/** Type d'achat et prix, « Résidence principale · 240 000 € » ; vide si rien n'est saisi. */
-export function projectLabel(
-  t: TFunction<'brokerSummary'>,
-  type: BrokerSettings['projectType'],
-  price: number | null,
-): string {
-  const typeLabel = type === '' ? '' : t(`project.type_${type}`);
-  const priceLabel = price === null ? '' : fmtCurrency(price);
-  return [typeLabel, priceLabel].filter(Boolean).join(' · ');
-}
-
 export interface ProjectComputation {
   /** Bas de la fourchette ; null s'il n'est pas sous le prix. */
   priceMin: number | null;
@@ -40,15 +26,14 @@ export interface ProjectComputation {
   price: number | null;
   works: number | null;
   notaryFees: number | null;
+  /** Apport retenu, plafonné au coût total quand il est connu. */
   downPayment: number | null;
   years: number | null;
   /** Prix, travaux et frais ; null tant que le prix est inconnu. */
   totalCost: number | null;
   /** null tant que le prix ou l'apport est inconnu. */
   loanAmount: number | null;
-  /** Épargne mobilisable pour ce type d'achat moins l'apport ; négative si l'apport la dépasse. */
-  savingsAfter: number | null;
-  /** Part de l'apport que l'épargne ne couvre pas ; null si elle suffit. */
+  /** Part de l'apport saisi que l'épargne mobilisable ne couvre pas ; null si elle suffit. */
   shortfall: number | null;
 }
 
@@ -62,11 +47,15 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
   const priceMin = parseAmount(s.projectPriceMin);
   const works = parseOptionalAmount(s.projectWorks);
   const notaryFees = parseOptionalAmount(s.projectNotaryFees);
-  const downPayment = parseOptionalAmount(s.projectDownPayment);
+  const enteredDownPayment = parseOptionalAmount(s.projectDownPayment);
   const releasable = isMainHomePurchase(s) ? savings.homePurchaseTotal : 0;
   const usableSavings = roundCents(savings.availableTotal + releasable);
-  const uncovered = roundCents((downPayment ?? 0) - Math.max(0, usableSavings));
-  const totalCost = price === null ? null : price + (works ?? 0) + (notaryFees ?? 0);
+  const uncovered = roundCents((enteredDownPayment ?? 0) - Math.max(0, usableSavings));
+  const totalCost = price === null ? null : roundCents(price + (works ?? 0) + (notaryFees ?? 0));
+  const downPayment =
+    totalCost === null || enteredDownPayment === null
+      ? enteredDownPayment
+      : Math.min(enteredDownPayment, totalCost);
   const isRange = price !== null && priceMin !== null && priceMin < price;
   return {
     priceMin: isRange ? priceMin : null,
@@ -78,10 +67,7 @@ export function computeProject(s: BrokerSettings, savings: Savings): ProjectComp
     years: parseOptionalAmount(s.projectYears),
     totalCost,
     loanAmount:
-      totalCost === null || downPayment === null
-        ? null
-        : Math.max(0, roundCents(totalCost - downPayment)),
-    savingsAfter: downPayment === null ? null : roundCents(usableSavings - downPayment),
+      totalCost === null || downPayment === null ? null : roundCents(totalCost - downPayment),
     shortfall: uncovered > 0 ? uncovered : null,
   };
 }
@@ -109,7 +95,7 @@ export interface AfterPurchase {
   commitments: number | null;
   debtRatio: number | null;
   remainingIncome: number | null;
-  /** Épargne totale moins l'apport, à la différence de savingsAfter. */
+  /** Épargne totale moins l'apport retenu. */
   savings: number;
 }
 
@@ -127,9 +113,9 @@ export function computeAfterPurchase(
   if (project.loanAmount === 0) {
     return {
       payment: 0,
-      commitments: c.monthlyCommitments,
+      commitments: roundCents(c.monthlyCommitments),
       debtRatio: c.debtRatio,
-      remainingIncome: c.incomeTotal > 0 ? c.incomeTotal - c.monthlyCommitments : null,
+      remainingIncome: c.incomeTotal > 0 ? roundCents(c.incomeTotal - c.monthlyCommitments) : null,
       savings,
     };
   }
@@ -139,10 +125,10 @@ export function computeAfterPurchase(
   }
   const { payment, debtRatio, remainingIncome } = financing;
   return {
-    payment,
-    commitments: c.monthlyCommitments + payment,
+    payment: roundCents(payment),
+    commitments: roundCents(c.monthlyCommitments + payment),
     debtRatio,
-    remainingIncome,
+    remainingIncome: remainingIncome === null ? null : roundCents(remainingIncome),
     savings,
   };
 }

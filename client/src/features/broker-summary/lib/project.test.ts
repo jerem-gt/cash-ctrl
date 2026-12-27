@@ -27,14 +27,14 @@ describe('ageAt', () => {
 });
 
 describe('computeProject', () => {
-  it('additionne le coût, déduit l’apport et garde l’épargne restante', () => {
+  it('additionne le coût et déduit l’apport', () => {
     const p = project({
       projectPrice: '200000',
       projectWorks: '10000',
       projectNotaryFees: '15000',
       projectDownPayment: '25000',
     });
-    expect(p).toMatchObject({ totalCost: 225000, loanAmount: 200000, savingsAfter: 15000 });
+    expect(p).toMatchObject({ totalCost: 225000, loanAmount: 200000, shortfall: null });
   });
 
   it("attend l'apport avant de donner un montant à emprunter, zéro compris", () => {
@@ -55,14 +55,13 @@ describe('computeProject', () => {
     const p = project({ projectDownPayment: '45000' });
     expect(p.totalCost).toBeNull();
     expect(p.loanAmount).toBeNull();
-    expect(p.savingsAfter).toBe(-5000);
+    expect(p.downPayment).toBe(45000);
     expect(p.shortfall).toBe(5000);
   });
 
   it("n'alerte pas quand l'apport égale l'épargne au centime", () => {
     const savings = { availableTotal: 4028.67 + 2329.07 + 19992.96, homePurchaseTotal: 0 };
     const p = computeProject({ ...DEFAULT_SETTINGS, projectDownPayment: '26350.70' }, savings);
-    expect(p.savingsAfter).toBe(0);
     expect(p.shortfall).toBeNull();
   });
 
@@ -75,12 +74,12 @@ describe('computeProject', () => {
   });
 
   it("ne compte l'épargne débloquable que pour une résidence principale", () => {
-    const after = (projectType: BrokerSettings['projectType']) =>
-      project({ projectType, projectDownPayment: '35000' });
-    expect(after('')).toMatchObject({ savingsAfter: 5000, shortfall: null });
-    expect(after('main_home')).toMatchObject({ savingsAfter: 5000, shortfall: null });
-    expect(after('second_home')).toMatchObject({ savingsAfter: -5000, shortfall: 5000 });
-    expect(after('rental')).toMatchObject({ savingsAfter: -5000, shortfall: 5000 });
+    const shortfall = (projectType: BrokerSettings['projectType']) =>
+      project({ projectType, projectDownPayment: '35000' }).shortfall;
+    expect(shortfall('')).toBeNull();
+    expect(shortfall('main_home')).toBeNull();
+    expect(shortfall('second_home')).toBe(5000);
+    expect(shortfall('rental')).toBe(5000);
   });
 
   it('ne garde le bas de la fourchette que sous le prix', () => {
@@ -98,8 +97,9 @@ describe('computeProject', () => {
     expect(ignored('300000', '')).toBe(false);
   });
 
-  it("n'emprunte jamais un montant négatif", () => {
-    expect(project({ projectPrice: '10000', projectDownPayment: '20000' }).loanAmount).toBe(0);
+  it("plafonne l'apport retenu au coût total, sans taire le dépassement de l'épargne", () => {
+    const p = project({ projectPrice: '10000', projectDownPayment: '45000' });
+    expect(p).toMatchObject({ downPayment: 10000, loanAmount: 0, shortfall: 5000 });
   });
 });
 
@@ -153,6 +153,23 @@ describe('computeAfterPurchase', () => {
     expect(result?.remainingIncome).toBeCloseTo(2383.33, 2);
     expect(result?.debtRatio).toBeCloseTo(616.67 / 3000, 4);
     expect(result?.savings).toBeCloseTo(3073.55, 2);
+  });
+
+  it("ne retire de l'épargne que l'apport plafonné au coût", () => {
+    const plan = project({ projectPrice: '5000', projectDownPayment: '8000' });
+    expect(computeAfterPurchase(DEFAULT_SETTINGS, plan, BEFORE)?.savings).toBeCloseTo(3073.55, 2);
+  });
+
+  it('arrondit au centime tous les montants', () => {
+    const budget = { ...BEFORE, incomeTotal: 3000.1, monthlyCommitments: 200.2 };
+    expect(after({ projectRate: '0' }, PLAN, budget)).toMatchObject({
+      payment: 416.67,
+      commitments: 616.87,
+      remainingIncome: 2383.23,
+    });
+    // Comparaison textuelle : 3000,1 − 200,2 vaut 2799,9000000000005 sans arrondi.
+    const cash = after({}, { ...PLAN, loanAmount: 0 }, budget);
+    expect(String(cash?.remainingIncome)).toBe('2799.9');
   });
 
   it('garde la seule épargne sans taux', () => {

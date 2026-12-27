@@ -14,10 +14,10 @@ import {
   type SavingsRow,
   VARIABLE_NET_RATE,
 } from '../lib/calc';
-import { incomeName } from '../lib/labels';
+import { incomeName, prorataNote, rfrLabel } from '../lib/labels';
 import type { ProjectComputation } from '../lib/project';
 import type { BrokerSettings } from '../lib/settings';
-import { buildHistory, type HistoryRow, prorataStart } from '../lib/track-record';
+import { buildHistory, type HistoryRow } from '../lib/track-record';
 import { DocSection, PAPER } from './Paper';
 import { SummarySheet } from './SummarySheet';
 
@@ -76,7 +76,7 @@ function IncomeHistory({ rows, jobSince }: Readonly<{ rows: HistoryRow[]; jobSin
       ['savingsPlan', t('history.savings_plan')],
     ] as const
   ).filter(([field]) => rows.some((r) => r[field] !== null));
-  const start = prorataStart(rows, jobSince);
+  const note = prorataNote(t, rows, jobSince);
   return (
     <div className="space-y-1 print:break-inside-avoid">
       <Scroll>
@@ -119,13 +119,7 @@ function IncomeHistory({ rows, jobSince }: Readonly<{ rows: HistoryRow[]; jobSin
           </tbody>
         </table>
       </Scroll>
-      {rows.some((r) => r.isProrated) && (
-        <p className="text-xs text-content-muted">
-          {start === ''
-            ? t('history.prorated_note')
-            : t('history.prorated_note_since', { date: fmtMonthYear(start) })}
-        </p>
-      )}
+      {note !== '' && <p className="text-xs text-content-muted">{note}</p>}
     </div>
   );
 }
@@ -295,11 +289,7 @@ export function BrokerDocument({
           ))}
           <IncomeHistory rows={buildHistory(summary, settings)} jobSince={settings.jobSince} />
           {rfr !== null && (
-            <p className="text-content-muted">
-              {taxYear === ''
-                ? t('doc.rfr', { amount: fmtCurrency(rfr) })
-                : t('doc.rfr_year', { amount: fmtCurrency(rfr), year: taxYear })}
-            </p>
+            <p className="text-content-muted">{rfrLabel(t, fmtCurrency(rfr), settings.taxYear)}</p>
           )}
         </DocSection>
 

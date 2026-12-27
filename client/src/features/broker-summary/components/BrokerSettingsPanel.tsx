@@ -22,7 +22,8 @@ import {
   selectableAccounts,
   VARIABLE_NET_RATE,
 } from '../lib/calc';
-import { type ProjectComputation, projectLabel } from '../lib/project';
+import { projectLabel } from '../lib/labels';
+import type { ProjectComputation } from '../lib/project';
 import { type BrokerSettings, DEFAULT_SETTINGS, isYearInput } from '../lib/settings';
 import { isRetirementPlan, savingsCapacity } from '../lib/track-record';
 import { IncomeHistoryFields } from './IncomeHistoryFields';

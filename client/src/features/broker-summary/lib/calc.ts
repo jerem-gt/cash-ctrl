@@ -177,7 +177,8 @@ export function isReplacedLine(line: BrokerSummaryLine, s: BrokerSettings): bool
   return s.replacedLines[String(lineKey(line))] ?? isCoveredByEntry(line, s);
 }
 
-const isVariableRow = (row: IncomeRow): boolean =>
+/** Variable saisi ou ligne encaissée reconnue comme prime. */
+export const isVariableRow = (row: IncomeRow): boolean =>
   row.source.type === 'variable' || (row.line !== null && isBonusLine(row.line));
 
 function selectedLines(lines: BrokerSummaryLine[], keys: number[]): BrokerSummaryLine[] {
