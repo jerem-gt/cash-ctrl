@@ -10,12 +10,15 @@ export function PaperHeader({
   title,
   titleId,
   details,
+  note,
   aside,
 }: Readonly<{
   eyebrow?: string;
   title: string;
   titleId?: string;
   details?: string;
+  /** Seconde ligne, plus discrète. */
+  note?: string;
   aside?: ReactNode;
 }>) {
   return (
@@ -29,8 +32,28 @@ export function PaperHeader({
           {title}
         </h2>
         {details !== undefined && <p className="mt-1 text-brand-100">{details}</p>}
+        {note !== undefined && <p className="mt-0.5 text-xs text-brand-200">{note}</p>}
       </div>
       {aside !== undefined && <div className="min-w-0 text-brand-100">{aside}</div>}
     </header>
+  );
+}
+
+export function DocSection({
+  title,
+  aside,
+  splittable = false,
+  children,
+}: Readonly<{ title: string; aside?: string; splittable?: boolean; children: ReactNode }>) {
+  return (
+    <section
+      className={`space-y-2.5 print:space-y-1.5 ${splittable ? '' : 'print:break-inside-avoid'}`}
+    >
+      <div className="print:break-after-avoid flex flex-wrap items-baseline justify-between gap-x-4 border-b-2 border-brand-600 pb-1.5">
+        <h3 className="text-base font-semibold tracking-tight text-brand-800">{title}</h3>
+        {aside !== undefined && <p className="min-w-0 text-content-muted">{aside}</p>}
+      </div>
+      {children}
+    </section>
   );
 }

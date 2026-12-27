@@ -93,13 +93,58 @@ export function computeFinancing(
   s: BrokerSettings,
   project: Pick<ProjectComputation, 'loanAmount' | 'years'>,
   c: Budget,
-): Pick<OfferResult, 'payment' | 'debtRatio'> | null {
+): Pick<OfferResult, 'payment' | 'debtRatio' | 'remainingIncome'> | null {
   const offer = {
     ...emptyOffer(1),
     rate: s.projectRate,
     insuranceRate: s.projectInsuranceRate,
   };
   return computeOffer(offer, project.loanAmount, project.years, toFinances(c));
+}
+
+export interface AfterPurchase {
+  /** Mensualité du nouveau prêt ; null sans durée ou taux. */
+  payment: number | null;
+  /** Charges conservées plus la nouvelle mensualité. */
+  commitments: number | null;
+  debtRatio: number | null;
+  remainingIncome: number | null;
+  /** Épargne totale moins l'apport, à la différence de savingsAfter. */
+  savings: number;
+}
+
+type Situation = Budget & Pick<BrokerComputation, 'debtRatio' | 'savingsTotal'>;
+
+/** Budget une fois le bien acheté ; null tant que le montant à emprunter est inconnu. */
+export function computeAfterPurchase(
+  s: BrokerSettings,
+  project: Pick<ProjectComputation, 'loanAmount' | 'downPayment' | 'years'>,
+  c: Situation,
+): AfterPurchase | null {
+  if (project.loanAmount === null || project.downPayment === null) return null;
+  const savings = roundCents(c.savingsTotal - project.downPayment);
+  // Achat sans prêt : aucune mensualité ne s'ajoute.
+  if (project.loanAmount === 0) {
+    return {
+      payment: 0,
+      commitments: c.monthlyCommitments,
+      debtRatio: c.debtRatio,
+      remainingIncome: c.incomeTotal > 0 ? c.incomeTotal - c.monthlyCommitments : null,
+      savings,
+    };
+  }
+  const financing = computeFinancing(s, project, c);
+  if (financing === null) {
+    return { payment: null, commitments: null, debtRatio: null, remainingIncome: null, savings };
+  }
+  const { payment, debtRatio, remainingIncome } = financing;
+  return {
+    payment,
+    commitments: c.monthlyCommitments + payment,
+    debtRatio,
+    remainingIncome,
+    savings,
+  };
 }
 
 /** Surfaces saisies, de la plus petite à la plus grande : une ou deux valeurs. */

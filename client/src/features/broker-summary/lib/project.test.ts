@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { ageAt, computeFinancing, computeProject, surfaceRange } from './project';
+import {
+  ageAt,
+  computeAfterPurchase,
+  computeFinancing,
+  computeProject,
+  surfaceRange,
+} from './project';
 import { type BrokerSettings, DEFAULT_SETTINGS } from './settings';
 
 const SAVINGS = { availableTotal: 30000, homePurchaseTotal: 10000 };
@@ -125,6 +131,55 @@ describe('computeFinancing', () => {
     const budget = { incomeTotal: 0, monthlyCommitments: 0, affordablePayment: null };
     const result = computeFinancing({ ...DEFAULT_SETTINGS, projectRate: '0' }, PROJECT, budget);
     expect(result).toMatchObject({ payment: 500, debtRatio: null });
+  });
+});
+
+describe('computeAfterPurchase', () => {
+  const PLAN = { loanAmount: 100000, downPayment: 5000, years: 20 };
+  const BEFORE = {
+    incomeTotal: 3000,
+    monthlyCommitments: 200,
+    affordablePayment: 850,
+    debtRatio: 200 / 3000,
+    savingsTotal: 8073.55,
+  };
+  const after = (patch: Partial<BrokerSettings>, plan = PLAN, budget = BEFORE) =>
+    computeAfterPurchase({ ...DEFAULT_SETTINGS, ...patch }, plan, budget);
+
+  it("ajoute la mensualité et retire l'apport de l'épargne totale", () => {
+    const result = after({ projectRate: '0' });
+    expect(result?.payment).toBeCloseTo(416.67, 2);
+    expect(result?.commitments).toBeCloseTo(616.67, 2);
+    expect(result?.remainingIncome).toBeCloseTo(2383.33, 2);
+    expect(result?.debtRatio).toBeCloseTo(616.67 / 3000, 4);
+    expect(result?.savings).toBeCloseTo(3073.55, 2);
+  });
+
+  it('garde la seule épargne sans taux', () => {
+    expect(after({})).toEqual({
+      payment: null,
+      commitments: null,
+      debtRatio: null,
+      remainingIncome: null,
+      savings: 3073.55,
+    });
+  });
+
+  it("n'ajoute aucune mensualité quand rien n'est emprunté", () => {
+    expect(after({}, { ...PLAN, loanAmount: 0 })).toMatchObject({
+      payment: 0,
+      commitments: 200,
+      remainingIncome: 2800,
+    });
+  });
+
+  it("attend le montant à emprunter et l'apport", () => {
+    expect(
+      computeAfterPurchase(DEFAULT_SETTINGS, { ...PLAN, loanAmount: null }, BEFORE),
+    ).toBeNull();
+    expect(
+      computeAfterPurchase(DEFAULT_SETTINGS, { ...PLAN, downPayment: null }, BEFORE),
+    ).toBeNull();
   });
 });
 

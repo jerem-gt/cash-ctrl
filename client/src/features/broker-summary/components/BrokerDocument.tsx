@@ -1,33 +1,25 @@
 import type { Account, BrokerSummary } from '@cashctrl/types';
-import { Mail, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isRealDate, today } from '@/lib/dateUtils';
-import { fmt, fmtCurrency, fmtDate, fmtMonthYear, fmtPercent, fmtPhone } from '@/lib/format';
+import { fmt, fmtCurrency, fmtDate, fmtMonthYear, fmtPercent } from '@/lib/format';
 
-import { type Fact, textFact, useProjectFacts } from '../hooks/useProjectFacts';
 import {
   type BrokerComputation,
   groupPlainAccounts,
   type IncomeRow,
   isHomeSavingsPlan,
   lineName,
-  MAX_DEBT_RATIO,
   parseAmount,
   type SavingsRow,
   VARIABLE_NET_RATE,
 } from '../lib/calc';
-import { ageAt, type ProjectComputation } from '../lib/project';
+import { incomeName } from '../lib/labels';
+import type { ProjectComputation } from '../lib/project';
 import type { BrokerSettings } from '../lib/settings';
-import {
-  buildHistory,
-  careerYears,
-  type HistoryRow,
-  prorataStart,
-  savingsCapacity,
-} from '../lib/track-record';
-import { PAPER, PaperHeader } from './Paper';
+import { buildHistory, type HistoryRow, prorataStart } from '../lib/track-record';
+import { DocSection, PAPER } from './Paper';
+import { SummarySheet } from './SummarySheet';
 
 interface Props {
   name: string;
@@ -49,23 +41,6 @@ const TOTAL_ROW =
 // Selon la largeur du document (et non de l'écran) : colonnes secondaires, ou détail sous le nom.
 const WIDE = 'hidden @xl:table-cell print:table-cell';
 const NARROW_DETAIL = 'block text-xs text-content-muted @xl:hidden print:hidden';
-
-function DocSection({
-  title,
-  splittable = false,
-  children,
-}: Readonly<{ title: string; splittable?: boolean; children: ReactNode }>) {
-  return (
-    <section
-      className={`space-y-2.5 print:space-y-1.5 ${splittable ? '' : 'print:break-inside-avoid'}`}
-    >
-      <h3 className="print:break-after-avoid border-b-2 border-brand-600 pb-1.5 text-base font-semibold tracking-tight text-brand-800">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
 
 function Scroll({ children }: Readonly<{ children: ReactNode }>) {
   return <div className="overflow-x-auto print:overflow-visible">{children}</div>;
@@ -240,126 +215,6 @@ function SavingsGroup({
   );
 }
 
-function KeyFigure({
-  label,
-  value,
-  highlight = false,
-}: Readonly<{ label: string; value: string; highlight?: boolean }>) {
-  return (
-    <div
-      className={`flex flex-col justify-between gap-2 rounded-xl px-4 py-3.5 print:break-inside-avoid print:gap-1 print:py-2 ${highlight ? 'bg-brand-700 text-white' : 'bg-brand-50'}`}
-    >
-      <dt className={highlight ? 'text-brand-100' : 'text-content-secondary'}>{label}</dt>
-      <dd className="text-2xl font-semibold tabular-nums whitespace-nowrap">{value}</dd>
-    </div>
-  );
-}
-
-function SummaryRow({
-  label,
-  value,
-  swatch,
-}: Readonly<{ label: string; value: string; swatch?: string }>) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-line-subtle py-2 first:border-t-0 print:break-inside-avoid print:py-0.5">
-      <dt>
-        {swatch !== undefined && (
-          <span aria-hidden="true" className={`mr-2 inline-block size-2.5 rounded-xs ${swatch}`} />
-        )}
-        {label}
-      </dt>
-      <dd className="shrink-0 text-right tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-/** Faits courts en grille ; rien ne s'imprime quand aucun n'est renseigné. */
-function FactSection({ title, facts }: Readonly<{ title: string; facts: (Fact | null)[] }>) {
-  const shown = facts.filter((f) => f !== null);
-  if (shown.length === 0) return null;
-  return (
-    <DocSection title={title}>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1 @xl:grid-cols-4 print:grid-cols-5 print:gap-x-4 print:gap-y-1.5">
-        {shown.map((f) => (
-          <div key={f.label} className="min-w-0">
-            <dt className="text-xs text-content-muted">{f.label}</dt>
-            <dd
-              className={`wrap-break-word ${f.strong === true ? 'font-semibold text-brand-800' : 'font-medium'}`}
-            >
-              {f.value}
-              {f.detail !== undefined && f.detail !== '' && (
-                <span className="block text-xs font-normal text-content-muted print:text-[0.65rem]/snug">
-                  {f.detail}
-                </span>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </DocSection>
-  );
-}
-
-/** Répartition de l'épargne ; omise si un montant est négatif ou s'il n'y a qu'une part. */
-function SavingsBar({ parts }: Readonly<{ parts: { amount: number; color: string }[] }>) {
-  const shown = parts.filter((p) => p.amount !== 0);
-  if (shown.length < 2 || shown.some((p) => p.amount < 0)) return null;
-  return (
-    <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
-      {shown.map((p) => (
-        <div key={p.color} className={p.color} style={{ flexGrow: p.amount, flexBasis: 0 }} />
-      ))}
-    </div>
-  );
-}
-
-/** Coordonnées de l'en-tête, une par ligne, séparées du nom par un filet. */
-function Contact({ phone, email }: Readonly<{ phone: string; email: string }>) {
-  const lines = [
-    { Icon: Phone, value: phone },
-    { Icon: Mail, value: email },
-  ].filter((line) => line.value !== '');
-  return (
-    <ul className="space-y-1.5 border-l-2 border-brand-400 pl-4">
-      {lines.map(({ Icon, value }) => (
-        <li key={value} className="flex items-center gap-2.5">
-          <Icon aria-hidden className="size-3.5 shrink-0 text-brand-200" />
-          <span className="min-w-0 wrap-anywhere">{value}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function useProfileFacts(s: BrokerSettings): (Fact | null)[] {
-  const { t } = useTranslation('brokerSummary');
-  const age = ageAt(s.birthDate, today());
-  const experience = careerYears(s.careerSince);
-  const contract = s.contract === '' ? '' : t(`profile.contract_${s.contract}`);
-  const since = isRealDate(s.jobSince) && s.jobSince <= today() ? fmtMonthYear(s.jobSince) : '';
-  const contractSince =
-    since === '' ? contract : `${contract}, ${t('profile.since', { date: since })}`;
-  return [
-    textFact(t('profile.age'), age === null ? '' : t('profile.years_value', { count: age })),
-    textFact(
-      t('profile.family'),
-      s.familyStatus === '' ? '' : t(`profile.family_${s.familyStatus}`),
-    ),
-    textFact(t('profile.children'), s.children),
-    textFact(t('profile.first_time_buyer'), s.firstTimeBuyer ? t('profile.yes') : ''),
-    textFact(t('profile.job'), s.job),
-    textFact(t('profile.employer'), s.employer),
-    contract === ''
-      ? textFact(t('profile.in_post_since'), since)
-      : textFact(t('profile.contract'), contractSince),
-    textFact(
-      t('profile.experience'),
-      experience === null ? '' : t('profile.years_value', { count: experience }),
-    ),
-    textFact(t('profile.main_bank'), s.mainBank),
-  ];
-}
-
 export function BrokerDocument({
   name,
   summary,
@@ -371,19 +226,6 @@ export function BrokerDocument({
   const uncategorized = t('settings.uncategorized');
   const taxYear = settings.taxYear.trim();
   const rfr = parseAmount(settings.taxRfr);
-  const notes = settings.notes.trim();
-  const capacity = settings.showSavingsCapacity ? savingsCapacity(summary, settings) : null;
-  const phone = fmtPhone(settings.phone);
-  const email = settings.email.trim();
-  const profileFacts = useProfileFacts(settings);
-  const projectFacts = useProjectFacts(settings, project, c);
-
-  const incomeName = (row: IncomeRow): string => {
-    if (row.line !== null) return lineName(row.line, uncategorized);
-    if (row.source.type === 'payslip') return t('doc.salary_payslip');
-    if (row.source.type === 'variable') return t('doc.salary_variable');
-    return t('doc.salary_tax');
-  };
 
   const sourceLabel = (row: IncomeRow): string => {
     if (row.source.type === 'payslip') return t('doc.source_payslip');
@@ -405,111 +247,13 @@ export function BrokerDocument({
 
   return (
     <article aria-label={t('doc.title')} className={PAPER}>
-      <PaperHeader
-        eyebrow={t('doc.title')}
-        title={name}
-        details={t('doc.as_of', { date: fmtDate(today()) })}
-        aside={phone === '' && email === '' ? undefined : <Contact phone={phone} email={email} />}
+      <SummarySheet
+        name={name}
+        summary={summary}
+        settings={settings}
+        computation={c}
+        project={project}
       />
-
-      <FactSection title={t('profile.title')} facts={profileFacts} />
-      <FactSection title={t('project.title')} facts={projectFacts} />
-
-      <DocSection title={t('doc.summary_title')}>
-        <dl className="grid gap-2.5 pt-1 @xl:grid-cols-3 print:grid-cols-3">
-          <KeyFigure label={t('doc.sum_income')} value={fmtCurrency(c.incomeTotal)} />
-          <KeyFigure label={t('doc.sum_commitments')} value={fmtCurrency(c.monthlyCommitments)} />
-          <KeyFigure
-            label={t('doc.sum_debt_ratio')}
-            value={c.debtRatio === null ? t('doc.no_value') : fmtPercent(c.debtRatio)}
-            highlight
-          />
-        </dl>
-        <dl className="empty:hidden">
-          {c.rentTotal > 0 && (
-            <SummaryRow label={t('doc.sum_rent')} value={fmtCurrency(c.rentTotal)} />
-          )}
-          {c.otherEndingTotal > 0 && (
-            <SummaryRow label={t('doc.sum_ending')} value={fmtCurrency(c.otherEndingTotal)} />
-          )}
-          {c.remainingIncome !== null && (
-            <SummaryRow
-              label={t('doc.sum_remaining_income')}
-              value={fmtCurrency(c.remainingIncome)}
-            />
-          )}
-          {c.affordablePayment !== null && (
-            <SummaryRow
-              label={t('doc.sum_affordable', { rate: fmtPercent(MAX_DEBT_RATIO) })}
-              value={fmtCurrency(c.affordablePayment)}
-            />
-          )}
-          {c.affordableWithoutVariable !== null && (
-            <SummaryRow
-              label={t('doc.sum_affordable_fixed')}
-              value={fmtCurrency(c.affordableWithoutVariable)}
-            />
-          )}
-          {capacity !== null && (
-            <SummaryRow
-              label={t('doc.sum_savings_capacity', { count: summary.months })}
-              value={fmtCurrency(capacity)}
-            />
-          )}
-        </dl>
-      </DocSection>
-
-      <DocSection title={t('doc.wealth_title')}>
-        <div className="space-y-2 pt-1">
-          <SavingsBar
-            parts={[
-              { amount: c.availableTotal, color: 'bg-brand-600' },
-              { amount: c.homePurchaseTotal, color: 'bg-brand-400' },
-              { amount: c.lockedTotal, color: 'bg-brand-200' },
-            ]}
-          />
-          <dl>
-            <SummaryRow
-              label={t('doc.sum_available')}
-              value={fmtCurrency(c.availableTotal)}
-              swatch="bg-brand-600"
-            />
-            {c.homePurchase.length > 0 && (
-              <SummaryRow
-                label={t('doc.sum_home_purchase')}
-                value={fmtCurrency(c.homePurchaseTotal)}
-                swatch="bg-brand-400"
-              />
-            )}
-            <SummaryRow
-              label={t('doc.sum_locked')}
-              value={fmtCurrency(c.lockedTotal)}
-              swatch="bg-brand-200"
-            />
-            <SummaryRow label={t('doc.sum_savings')} value={fmtCurrency(c.savingsTotal)} />
-            <SummaryRow
-              label={t('doc.sum_remaining')}
-              value={fmtCurrency(c.remainingPrincipalTotal)}
-            />
-            <div className="mt-1 flex items-baseline justify-between gap-4 rounded-md bg-brand-50 px-3 py-2.5 font-semibold text-brand-800 print:break-inside-avoid print:py-1.5">
-              <dt>{t('doc.sum_net_worth')}</dt>
-              <dd className="shrink-0 text-lg tabular-nums">{fmtCurrency(c.netWorth)}</dd>
-            </div>
-          </dl>
-        </div>
-      </DocSection>
-
-      {notes !== '' && (
-        <DocSection title={t('doc.notes_title')}>
-          <p className="max-w-prose leading-relaxed whitespace-pre-wrap wrap-break-word">
-            {settings.notes}
-          </p>
-        </DocSection>
-      )}
-
-      <footer className="border-t border-line pt-3 text-xs print:pt-2 text-content-muted">
-        {t('doc.footer')}
-      </footer>
 
       {/* Page 2 : le détail des chiffres de la synthèse. */}
       <div className="space-y-6 print:break-before-page print:space-y-3">
@@ -526,7 +270,7 @@ export function BrokerDocument({
                 <tbody>
                   {c.incomeRows.map((row) => (
                     <tr key={row.id} className={PLAIN_ROW}>
-                      <td className={TD}>{incomeName(row)}</td>
+                      <td className={TD}>{incomeName(t, row)}</td>
                       <td className={`${TD} text-content-muted`}>{sourceLabel(row)}</td>
                       <td className={TDR}>{fmtCurrency(row.monthly)}</td>
                     </tr>

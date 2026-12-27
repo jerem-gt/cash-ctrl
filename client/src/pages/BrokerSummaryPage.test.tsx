@@ -48,6 +48,14 @@ async function openField(user: UserEvent, label: string) {
   return field;
 }
 
+/** Cellules « Aujourd'hui » puis « Après l'achat » d'une ligne du tableau. */
+function cells(doc: ReturnType<typeof within>, label: string) {
+  const row = doc.getByRole('rowheader', { name: label }).closest('tr');
+  return within(row as HTMLElement)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent.replaceAll(/\s/g, ' '));
+}
+
 /** Colle la valeur d'un coup : la taper redessinerait le document à chaque lettre. */
 async function fill(user: UserEvent, label: string, value: string) {
   await user.click(await openField(user, label));
@@ -58,7 +66,7 @@ describe('BrokerSummaryPage', () => {
   it("affiche le nom d'utilisateur par défaut, les prêts en cours et les sections vides", async () => {
     const { doc } = await renderPage();
     expect(doc.getByRole('heading', { name: 'test' })).toBeInTheDocument();
-    expect(doc.getByText(/Arrêté au/)).toBeInTheDocument();
+    expect(doc.getByText(/arrêtée au/)).toBeInTheDocument();
     expect(doc.getByText('Aucun revenu retenu.')).toBeInTheDocument();
     expect(doc.getByText(/Prêt auto/)).toBeInTheDocument();
     expect(doc.getAllByText(fmtCurrency(5000)).length).toBeGreaterThan(0);
@@ -198,9 +206,7 @@ describe('BrokerSummaryPage', () => {
 
   it('affiche « — » pour le taux quand les revenus sont nuls', async () => {
     const { doc } = await renderPage();
-    const row = doc.getByText("Taux d'endettement actuel, hors projet").closest('div');
-    expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByText('—')).toBeInTheDocument();
+    expect(cells(doc, "Taux d'endettement")).toEqual(['—']);
   });
 
   it("exclut un compte d'épargne du document et mémorise l'exclusion", async () => {
@@ -230,7 +236,6 @@ describe('BrokerSummaryPage', () => {
       "Débloquable pour l'achat",
       'Bloquée',
     ]);
-    expect(doc.getByText("Épargne débloquable pour l'achat")).toBeInTheDocument();
     expect(screen.getByLabelText('Disponibilité de PEE')).toHaveDisplayValue(
       "Débloquable pour l'achat (type)",
     );
@@ -272,7 +277,7 @@ describe('BrokerSummaryPage', () => {
   it('calcule le patrimoine net : épargne moins capital restant dû', async () => {
     const { doc } = await renderPage();
     // 1500 + 500 + 6073,55 − 5000
-    expect(doc.getByText(fmtCurrency(3073.55))).toBeInTheDocument();
+    expect(doc.getByText('Patrimoine net').nextSibling).toHaveTextContent(fmt(3073.55));
   });
 
   it('rend le texte libre comme du texte, sans HTML', async () => {
@@ -332,8 +337,7 @@ describe('BrokerSummaryPage', () => {
   it('place la synthèse avant le détail, sans justificatifs ni nom de l’application', async () => {
     const { doc } = await renderPage();
     expect(doc.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      'Budget mensuel',
-      'Patrimoine',
+      'Situation actuelle',
       'Revenus mensuels',
       'Charges fixes mensuelles',
       'Crédits en cours',
@@ -440,9 +444,10 @@ describe('BrokerSummaryPage', () => {
     expect(doc.getByText('moyenne sur 12 mois')).toBeInTheDocument();
 
     await fill(user, 'Revenu fiscal de référence', '31000');
-    expect(doc.getByText(/^Revenu fiscal de référence :/)).toBeInTheDocument();
+    // En phrase sur la page 1, puis avec le détail des revenus.
+    expect(doc.getAllByText(/^Revenu fiscal de référence :/)).toHaveLength(2);
     await fill(user, 'Année des revenus', '2025');
-    expect(doc.getByText(/^Revenu fiscal de référence \(revenus 2025\) :/)).toBeInTheDocument();
+    expect(doc.getAllByText(/^Revenu fiscal de référence \(revenus 2025\) :/)).toHaveLength(2);
   });
 
   it('ouvre une seule rubrique à la fois et résume les autres', async () => {
@@ -465,10 +470,10 @@ describe('BrokerSummaryPage', () => {
     expect(screen.getByLabelText('Prix du bien')).not.toBeVisible();
   });
 
-  it('imprime la situation, sans la date de naissance ni les champs vides', async () => {
+  it("résume la situation dans l'en-tête, sans date de naissance ni séparateur orphelin", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    expect(doc.queryByRole('heading', { name: 'Situation' })).not.toBeInTheDocument();
+    expect(doc.queryByText(/enfant/)).not.toBeInTheDocument();
 
     await fill(user, 'Date de naissance', '1990-01-15');
     await fill(user, 'Téléphone', '0600000000');
@@ -481,17 +486,15 @@ describe('BrokerSummaryPage', () => {
     await fill(user, 'En poste depuis le', '2021-03-01');
     await user.click(screen.getByRole('checkbox', { name: 'Primo-accédant' }));
 
-    expect(doc.getByRole('heading', { name: 'Situation' })).toBeInTheDocument();
-    expect(doc.getByText(/^\d{2} ans$/)).toBeInTheDocument();
+    expect(
+      doc.getByText(
+        /^\d{2} ans · Célibataire · primo-accédant · Comptable · CDI depuis mars 2021$/,
+      ),
+    ).toBeInTheDocument();
+    expect(doc.getByText('ACME')).toBeInTheDocument();
     expect(doc.queryByText(/1990/)).not.toBeInTheDocument();
     expect(doc.getByText('06 00 00 00 00')).toBeInTheDocument();
     expect(doc.getByText('alex@example.org')).toBeInTheDocument();
-    expect(doc.getByText('Célibataire')).toBeInTheDocument();
-    expect(doc.getByText('0')).toBeInTheDocument();
-    expect(doc.getByText('CDI, depuis mars 2021')).toBeInTheDocument();
-    expect(doc.getByText('Comptable')).toBeInTheDocument();
-    expect(doc.getByText('ACME')).toBeInTheDocument();
-    expect(doc.getByText('Primo-accédant')).toBeInTheDocument();
   });
 
   it("n'imprime pas une date d'embauche future et la nomme sans contrat", async () => {
@@ -505,24 +508,32 @@ describe('BrokerSummaryPage', () => {
 
     stored('2021-03-01');
     const { doc } = await renderPage();
-    expect(doc.getByText('En poste depuis')).toBeInTheDocument();
-    expect(doc.getByText('mars 2021')).toBeInTheDocument();
-    expect(doc.queryByText('Contrat')).not.toBeInTheDocument();
+    expect(doc.getByText('En poste depuis mars 2021')).toBeInTheDocument();
   });
 
-  it("calcule le montant à emprunter et alerte si l'apport dépasse l'épargne", async () => {
+  it("affiche le plan de financement et ses totaux, et alerte si l'apport dépasse l'épargne", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
+    const plan = () => doc.queryByRole('heading', { name: 'Plan de financement' });
     await fill(user, 'Prix du bien', '200000');
     await fill(user, 'Frais de notaire', '15000');
-    expect(doc.queryByText('Montant à emprunter')).not.toBeInTheDocument();
+    expect(plan()).not.toBeInTheDocument();
+    expect(doc.queryByRole('columnheader', { name: "Après l'achat" })).not.toBeInTheDocument();
     await fill(user, 'Apport', '5000');
+    await fill(user, "Origine de l'apport", 'PEL');
     await fill(user, 'Durée souhaitée (années)', '25');
-    expect(doc.getByText(fmt(215000))).toBeInTheDocument();
-    expect(doc.getByText(fmt(210000))).toBeInTheDocument();
-    expect(doc.getByText('sur 25 ans')).toBeInTheDocument();
-    // 8073,55 d'épargne − 5000
-    expect(doc.getByText(fmt(3073.55))).toBeInTheDocument();
+    expect(plan()).toBeInTheDocument();
+    expect(doc.getByText('Apport · PEL').nextSibling).toHaveTextContent(fmt(5000));
+    expect(doc.getByText('Prêt · 25 ans').nextSibling).toHaveTextContent(fmt(210000));
+    // Coût du projet, puis apport et prêt.
+    expect(doc.getAllByText(fmt(215000))).toHaveLength(2);
+    expect(doc.getByText('Apport 2 %')).toBeInTheDocument();
+    expect(doc.getByText('Prêt 98 %')).toBeInTheDocument();
+    // Sans taux : ni mensualité, ni endettement, ni reste à vivre après ; 8073,55 − 5000 reste.
+    expect(cells(doc, "Taux d'endettement")).toEqual(['—', '—']);
+    expect(cells(doc, 'Mensualités, assurances et charges retenues')[1]).toBe('—');
+    expect(cells(doc, 'Reste à vivre')[1]).toBe('—');
+    expect(cells(doc, 'Épargne totale')).toEqual([fmt(8073.55), fmt(3073.55)]);
     expect(screen.queryByText(/L'apport dépasse/)).not.toBeInTheDocument();
 
     await fill(user, 'Apport', '0');
@@ -530,30 +541,28 @@ describe('BrokerSummaryPage', () => {
     expect(screen.getByRole('button', { name: /^Projet.*À vérifier$/ })).toBeInTheDocument();
   });
 
-  it('affiche le loyer actuel, le reste à vivre et la mensualité possible', async () => {
+  it("affiche les charges qui s'arrêtent, le reste à vivre et la mensualité possible", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
-    expect(doc.queryByText('Reste à vivre actuel')).not.toBeInTheDocument();
+    expect(cells(doc, 'Reste à vivre')).toEqual(['—']);
     await fill(user, 'Net mensuel avant impôt', '2500');
-    const value = (label: string) => doc.getByText(label).closest('div')?.lastElementChild;
-    expect(value('Loyer actuel')).toHaveTextContent(fmtCurrency(1000));
-    expect(value('Reste à vivre actuel')).toHaveTextContent(fmtCurrency(1250));
+    expect(cells(doc, "Loyer et charges qui s'arrêtent avec l'achat")).toEqual([fmt(1000)]);
+    expect(cells(doc, 'Reste à vivre')).toEqual([fmt(1250)]);
     // 2500 × 35 % − 250
-    expect(value("Mensualité possible à 35 % d'endettement, assurance comprise")).toHaveTextContent(
-      fmtCurrency(625),
-    );
+    expect(
+      doc.getByText("Mensualité possible à 35 % d'endettement, assurance comprise").nextSibling,
+    ).toHaveTextContent(fmt(625));
 
     await user.click(screen.getByRole('checkbox', { name: 'Retenir Supermarché', hidden: true }));
     await user.click(
       screen.getByRole('checkbox', { name: "Supermarché s'arrête avec le projet", hidden: true }),
     );
-    expect(value("Autres charges qui prendront fin avec l'achat")).toHaveTextContent(
-      fmtCurrency(500),
-    );
     await user.click(
       screen.getByRole('checkbox', { name: "Loyer s'arrête avec le projet", hidden: true }),
     );
-    expect(value('Loyer actuel')).toHaveTextContent(fmtCurrency(1000));
+    // Le loyer conservé rejoint les charges et n'est plus nommé.
+    expect(cells(doc, "Charges qui s'arrêtent avec l'achat")).toEqual([fmt(500)]);
+    expect(cells(doc, 'Mensualités, assurances et charges retenues')).toEqual([fmt(1250)]);
   });
 
   it('replie une longue liste de charges sans cacher une ligne retenue', async () => {
@@ -752,7 +761,7 @@ describe('dossier complété', () => {
   const PLAN = { ...BROKER_SUMMARY.income[1], subcategory_id: 9, subcategory: 'Participation' };
   const year = String(new Date().getFullYear());
 
-  it("montre le détail du projet, l'expérience et la banque principale", async () => {
+  it("montre la description du projet, l'expérience et la banque principale", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
     await fill(user, 'Dans le métier depuis', String(Number(year) - 18));
@@ -763,12 +772,15 @@ describe('dossier complété', () => {
     await fill(user, 'Prix du bien', '300000');
     await fill(user, "Origine de l'apport", 'PEL');
     await fill(user, 'Calendrier', 'début 2027');
+    await fill(user, 'Apport', '30000');
 
-    for (const text of ['18 ans', 'Lyon 3e', '65 m²', 'PEL', 'début 2027']) {
-      expect(doc.getByText(text)).toBeInTheDocument();
-    }
-    expect(doc.getByText('Banque principale').nextSibling).toHaveTextContent(ACCOUNTS[0].bank);
-    expect(doc.getByText('250 000 € à 300 000 €')).toBeInTheDocument();
+    expect(doc.getByText('Lyon 3e · 65 m² · début 2027')).toBeInTheDocument();
+    expect(
+      doc.getByText(`18 ans d'expérience · banque principale : ${ACCOUNTS[0].bank}`),
+    ).toBeInTheDocument();
+    expect(doc.getByText('Prix du bien').nextSibling).toHaveTextContent(
+      `${fmt(250000)} à ${fmt(300000)}`,
+    );
   });
 
   it('avertit quand le prix minimum ne forme pas une fourchette', async () => {
@@ -777,7 +789,8 @@ describe('dossier complété', () => {
     await fill(user, 'Prix du bien', '200000');
     await fill(user, 'Prix minimum', '250000');
     expect(screen.getByText(/prix minimum n'est pas imprimé/)).toBeInTheDocument();
-    expect(doc.getByText(fmt(200000))).toBeInTheDocument();
+    await fill(user, 'Apport', '1000');
+    expect(doc.getByText('Prix du bien').nextSibling?.textContent).not.toContain('à');
   });
 
   it("explique l'absence de mensualité sans le variable avec un avis d'imposition", async () => {
@@ -796,15 +809,13 @@ describe('dossier complété', () => {
     await fill(user, 'Net mensuel avant impôt', '3000');
     expect(doc.queryByText('Même calcul sans le variable')).not.toBeInTheDocument();
     await fill(user, 'Variable annuel brut', '6000');
-    expect(doc.getByText('Même calcul sans le variable').nextSibling).toHaveTextContent(
-      fmtCurrency(800),
-    );
+    expect(doc.getByText('Même calcul sans le variable').nextSibling).toHaveTextContent(fmt(800));
 
     expect(doc.queryByText(/Capacité d'épargne/)).not.toBeInTheDocument();
     await user.click(
       screen.getByRole('checkbox', { name: /Montrer ma capacité d'épargne/, hidden: true }),
     );
-    expect(doc.getByText(/Capacité d'épargne/).nextSibling).toHaveTextContent(fmtCurrency(1260));
+    expect(doc.getByText(/Capacité d'épargne/).nextSibling).toHaveTextContent(fmt(1260));
   });
 
   it('reprend la participation des transactions et laisse la saisie la remplacer', async () => {
@@ -843,7 +854,7 @@ describe('dossier complété', () => {
     expect(table().getByText('7 000 €')).toBeInTheDocument();
   });
 
-  it('regroupe le coût, le prêt et la mensualité estimée avec leur détail', async () => {
+  it("compare la mensualité, l'endettement, le reste à vivre et l'épargne après l'achat", async () => {
     const user = userEvent.setup();
     const { doc } = await renderPage();
     const entries = {
@@ -853,40 +864,28 @@ describe('dossier complété', () => {
       'Frais de notaire': '10000',
       Apport: '20000',
       'Durée souhaitée (années)': '20',
+      'Net mensuel avant impôt': '3000',
+      'Taux envisagé (%)': '0',
     };
     for (const [label, value] of Object.entries(entries)) await fill(user, label, value);
     expect(doc.getByText('50 à 70 m²')).toBeInTheDocument();
-    expect(doc.getByText(`notaire ${fmt(10000)}`)).toBeInTheDocument();
-    expect(doc.getByText('sur 20 ans')).toBeInTheDocument();
-    expect(doc.queryByText('Mensualité estimée')).not.toBeInTheDocument();
+    // 120 000 € sur 240 mois ; 250 € d'échéance en cours, loyer de 1 000 € qui s'arrête.
+    expect(cells(doc, 'Mensualités, assurances et charges retenues')).toEqual([
+      fmt(250),
+      `${fmt(750)}dont nouveau prêt ${fmt(500)}, hors assurance`,
+    ]);
+    expect(cells(doc, "Taux d'endettement")).toEqual(['8,33 %', '25 %']);
+    expect(cells(doc, 'Reste à vivre')).toEqual([fmt(1750), fmt(2250)]);
+    expect(cells(doc, "Loyer et charges qui s'arrêtent avec l'achat")).toEqual([fmt(1000), '—']);
+    // 8073,55 − 20 000
+    expect(cells(doc, 'Épargne totale')[1]).toBe(fmt(-11926.45));
 
-    await fill(user, 'Taux envisagé (%)', '0');
-    expect(doc.getByText('Mensualité estimée')).toBeInTheDocument();
-    expect(doc.getByText(/^hors assurance/)).toBeInTheDocument();
     await fill(user, "Taux d'assurance (%)", '0.3');
-    expect(doc.getByText(fmt(530))).toBeInTheDocument();
-    expect(doc.getByText('sur 20 ans à 0 %, assurance 0,3 %')).toBeInTheDocument();
-    expect(doc.getByText('assurance comprise')).toBeInTheDocument();
-    await fill(user, 'Net mensuel avant impôt', '3000');
-    expect(
-      doc.getByText(/^assurance comprise, .*% d'endettement après projet$/),
-    ).toBeInTheDocument();
+    expect(doc.getByText(/^Prêt · 20 ans à 0\s%, assurance 0,3\s%$/)).toBeInTheDocument();
+    expect(cells(doc, 'Mensualités, assurances et charges retenues')[1]).toBe(
+      `${fmt(780)}dont nouveau prêt ${fmt(530)}`,
+    );
     expect(screen.getByLabelText("Taux d'assurance (%)")).toHaveAccessibleDescription(/^Taux/);
-  });
-
-  it('garde la durée et les taux sans mensualité à estimer', async () => {
-    const user = userEvent.setup();
-    const { doc } = await renderPage();
-    await fill(user, 'Prix du bien', '200000');
-    await fill(user, 'Durée souhaitée (années)', '20');
-    await fill(user, 'Taux envisagé (%)', '3.8');
-    await fill(user, "Taux d'assurance (%)", '0.3');
-    const terms = /^sur 20 ans à 3,8\s%, assurance 0,3\s%$/;
-    expect(doc.getByText('Prêt souhaité')).toBeInTheDocument();
-    expect(doc.getByText(terms)).toBeInTheDocument();
-    await fill(user, 'Apport', '200000');
-    expect(doc.getByText('Montant à emprunter')).toBeInTheDocument();
-    expect(doc.getByText(terms)).toBeInTheDocument();
   });
 
   it('mentionne une année au prorata et sa raison', async () => {
@@ -898,9 +897,13 @@ describe('dossier complété', () => {
     await fill(user, `Variable brut ${year}`, '3250');
     await user.click(screen.getByRole('checkbox', { name }));
     expect(doc.getByText('(prorata)')).toBeInTheDocument();
+    // Sous le tableau de la page 2 et dans la phrase de la page 1.
     expect(
-      doc.getByText(`Prorata : période travaillée incomplète, arrivée en janvier ${year}.`),
-    ).toBeInTheDocument();
+      doc.getAllByText(`Prorata : période travaillée incomplète, arrivée en janvier ${year}.`),
+    ).toHaveLength(2);
+    expect(doc.getByText(/Variable brut, par année de versement/)).toHaveTextContent(
+      `${fmt(3250)} en ${year} (prorata).`,
+    );
     await user.click(screen.getByRole('checkbox', { name }));
     expect(doc.queryByText('(prorata)')).not.toBeInTheDocument();
     expect(doc.queryByText(/période travaillée/)).not.toBeInTheDocument();
