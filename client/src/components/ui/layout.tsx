@@ -160,7 +160,7 @@ export function Tabs({
           type="button"
           key={tab.key}
           onClick={() => onChange(tab.key)}
-          className={`flex-1 ${s.button} transition-all duration-150 font-medium ${
+          className={`flex-1 whitespace-nowrap ${s.button} transition-all duration-150 font-medium ${
             active === tab.key ? s.active : s.inactive
           }`}
         >
