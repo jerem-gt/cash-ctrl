@@ -2,8 +2,9 @@ import type { InsuranceSupportView } from '@cashctrl/types';
 import { type SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, DateField, DecimalInput, ModalFrame, showToast } from '@/components/ui';
+import { Button, DateField, DecimalInput, FormGroup, ModalFrame, showToast } from '@/components/ui';
 import { useRevalorisation } from '@/features/insurance/hooks/useInsurance';
+import { useNewValuePair } from '@/features/insurance/hooks/useNewValuePair';
 import { today } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
 
@@ -16,9 +17,10 @@ interface Props {
 export function InsuranceRevalorisationModal({ accountId, support, onClose }: Readonly<Props>) {
   const { t } = useTranslation('insurance');
   const { t: tc } = useTranslation('common');
-  const [amount, setAmount] = useState('');
+  const { amount, newValue, onAmountChange, onNewValueChange } = useNewValuePair(support.value);
   const [date, setDate] = useState(today);
   const revalorisation = useRevalorisation(accountId);
+  const isNumber = !Number.isNaN(Number.parseFloat(amount));
 
   const handleSubmit = (e: SubmitEvent) => {
     e.preventDefault();
@@ -44,23 +46,30 @@ export function InsuranceRevalorisationModal({ accountId, support, onClose }: Re
       onClose={revalorisation.isPending ? undefined : onClose}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="reval-amount"
-            className="text-[11px] font-medium uppercase tracking-wider text-content-subtle"
-          >
-            {t('revalorisation_modal.amount_label')}
-          </label>
+        <FormGroup label={t('revalorisation_modal.new_value_label')} htmlFor="reval-new-value">
+          <DecimalInput
+            id="reval-new-value"
+            value={newValue}
+            onChange={(e) => onNewValueChange(e.target.value)}
+            autoFocus
+          />
+          <p className="text-[10px] text-content-subtle mt-1">
+            {t('revalorisation_modal.new_value_hint')}
+          </p>
+        </FormGroup>
+
+        <FormGroup label={t('revalorisation_modal.amount_label')} htmlFor="reval-amount">
           <DecimalInput
             id="reval-amount"
             allowNegative
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => onAmountChange(e.target.value)}
             required
-            autoFocus
           />
-          <p className="text-[10px] text-content-subtle">{t('revalorisation_modal.amount_hint')}</p>
-        </div>
+          <p className="text-[10px] text-content-subtle mt-1">
+            {t('revalorisation_modal.amount_hint')}
+          </p>
+        </FormGroup>
 
         <DateField id="reval-date" value={date} onChange={setDate} required />
 
@@ -68,7 +77,7 @@ export function InsuranceRevalorisationModal({ accountId, support, onClose }: Re
           <Button type="button" onClick={onClose} disabled={revalorisation.isPending}>
             {tc('cancel')}
           </Button>
-          <Button variant="primary" type="submit" disabled={!amount || revalorisation.isPending}>
+          <Button variant="primary" type="submit" disabled={!isNumber || revalorisation.isPending}>
             {revalorisation.isPending ? tc('loading') : tc('save')}
           </Button>
         </div>

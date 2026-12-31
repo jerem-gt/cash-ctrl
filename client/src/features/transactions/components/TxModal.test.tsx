@@ -414,6 +414,18 @@ describe('TxModal — suggestions fréquentes', () => {
     );
   });
 
+  it('garde le montant du nouveau solde et recalcule ce solde au clic sur une suggestion', async () => {
+    useFrequent();
+    const user = userEvent.setup();
+    renderWithProviders(<TxModal {...createProps} fixedAccountId={1} />);
+    await user.type(screen.getByLabelText(/nouveau solde/i), '1450');
+    expect(screen.getByPlaceholderText('0,00')).toHaveValue('50.00');
+
+    await user.click(await screen.findByRole('button', { name: /Remboursement/ }));
+    expect(screen.getByPlaceholderText('0,00')).toHaveValue('50.00');
+    expect(screen.getByLabelText(/nouveau solde/i)).toHaveValue('1550.00');
+  });
+
   it('applique le type de la suggestion', async () => {
     useFrequent();
     const user = userEvent.setup();
@@ -494,5 +506,14 @@ describe('TxModal — inversion du sens d’un transfert', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(body).toMatchObject({ from_account_id: ACCOUNTS[1].id, to_account_id: 1 });
+  });
+
+  it('propose le nouveau solde en création, pas en modification', () => {
+    const { unmount } = renderWithProviders(<TxModal {...createProps} fixedAccountId={1} />);
+    expect(screen.getByLabelText(/nouveau solde/i)).toBeInTheDocument();
+    unmount();
+
+    renderWithProviders(<TxModal {...editProps} fixedAccountId={1} />);
+    expect(screen.queryByLabelText(/nouveau solde/i)).not.toBeInTheDocument();
   });
 });

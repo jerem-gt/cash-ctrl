@@ -102,6 +102,8 @@
     "expense": "Expense",
     "income": "Income",
     "amount": "Amount (€)",
+    "new_balance": "New balance (€)",
+    "current_balance": "Current balance: {{value}}",
     "description": "Description",
     "category": "Category",
     "subcategory": "Sub-category",

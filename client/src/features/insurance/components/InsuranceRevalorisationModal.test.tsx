@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import { InsuranceRevalorisationModal } from '@/features/insurance/components/InsuranceRevalorisationModal';
-import { INSURANCE_POSITIONS } from '@/tests/fixtures';
+import { INSURANCE_OPERATIONS, INSURANCE_POSITIONS } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
 
@@ -65,6 +65,43 @@ describe('InsuranceRevalorisationModal', () => {
       expect(document.getElementById('toast')?.textContent).toContain('Revalorisation enregistrée'),
     );
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('calcule la plus/moins-value depuis la nouvelle valeur', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByLabelText(/nouvelle valeur/i), '1100,05');
+    expect(screen.getByLabelText(/plus\/moins-value/i)).toHaveValue('26.50');
+
+    await user.clear(screen.getByLabelText(/nouvelle valeur/i));
+    await user.type(screen.getByLabelText(/nouvelle valeur/i), '1000');
+    expect(screen.getByLabelText(/plus\/moins-value/i)).toHaveValue('-73.55');
+  });
+
+  it('calcule la nouvelle valeur depuis la plus/moins-value', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByLabelText(/plus\/moins-value/i), '26.45');
+    expect(screen.getByLabelText(/nouvelle valeur/i)).toHaveValue('1100.00');
+  });
+
+  it('soumet la plus/moins-value calculée depuis la nouvelle valeur', async () => {
+    let body: unknown;
+    server.use(
+      http.post('/api/insurance/:accountId/revalorisation', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ operation: INSURANCE_OPERATIONS[0] }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByLabelText(/nouvelle valeur/i), '1200');
+    await user.click(screen.getByRole('button', { name: /enregistrer/i }));
+
+    await waitFor(() => expect(body).toMatchObject({ support_id: SUPPORT.id, amount: 126.45 }));
   });
 
   it('désactive le bouton Enregistrer si le montant est vide', () => {

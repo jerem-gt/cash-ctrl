@@ -1,11 +1,13 @@
 import type { Account, Subcategory } from '@cashctrl/types';
-import type { Ref } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DecimalInput, FormGroup, Input, Select } from '@/components/ui';
 import { AccountSelect } from '@/features/accounts/components/AccountSelect';
 import { TransferAccountsRow } from '@/features/transactions/components/TransferAccountsRow';
 import { useMatchCategorizationRule } from '@/hooks/useCategorizationRules';
+import { fmtCurrency } from '@/lib/format';
+import { addEuros } from '@/lib/money';
 import { transferLabel } from '@/lib/transfer-label';
 
 export interface TxCoreState {
@@ -33,7 +35,32 @@ interface Props {
   hideCategories?: boolean;
   fieldErrors?: Set<string>;
   amountRef?: Ref<HTMLInputElement>;
+  /** Affiche le champ « Nouveau solde » qui calcule le montant depuis le solde du compte. */
+  showNewBalance?: boolean;
 }
+
+// Comptes dont la valeur réelle est dans les supports ou les lignes, pas dans le solde.
+const VALUED_ELSEWHERE = new Set(['investment', 'life_insurance', 'per']);
+
+// Solde du compte après la transaction saisie, '' si le montant n'est pas un nombre.
+function balanceAfter(amount: string, type: TxCoreState['type'], balance: number): string {
+  const n = Number.parseFloat(amount);
+  if (Number.isNaN(n)) return '';
+  return addEuros(balance, type === 'income' ? n : -n).toFixed(2);
+}
+
+// Montant et type qui mènent du solde actuel au nouveau solde saisi ; type inchangé si écart nul.
+function fromNewBalance(newBalance: string, balance: number): Partial<TxCoreState> {
+  const n = Number.parseFloat(newBalance);
+  if (Number.isNaN(n)) return { amount: '' };
+  const delta = addEuros(n, -balance);
+  const amount = Math.abs(delta).toFixed(2);
+  if (delta === 0) return { amount };
+  return { type: delta > 0 ? 'income' : 'expense', amount };
+}
+
+// Délai sans frappe avant d'appliquer le type déduit du nouveau solde (évite le clignotement).
+const TYPE_DELAY_MS = 400;
 
 export function TxCoreFields({
   value,
@@ -47,8 +74,23 @@ export function TxCoreFields({
   hideCategories,
   fieldErrors,
   amountRef,
+  showNewBalance = false,
 }: Readonly<Props>) {
   const { t } = useTranslation('transactions');
+  const [newBalanceDraft, setNewBalanceDraft] = useState<string | null>(null);
+  const pendingTypeRef = useRef<{
+    type: TxCoreState['type'];
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  useEffect(() => () => clearTimeout(pendingTypeRef.current?.timer), []);
+
+  const flushPendingType = () => {
+    const pending = pendingTypeRef.current;
+    if (pending === null) return;
+    clearTimeout(pending.timer);
+    pendingTypeRef.current = null;
+    onChange({ type: pending.type });
+  };
   const { data: matchedRule } = useMatchCategorizationRule(isTransfer ? '' : value.description);
 
   const matchedSubcategory = matchedRule
@@ -74,6 +116,17 @@ export function TxCoreFields({
     fixedAccountId == null || isTransfer
       ? accounts.find((a) => String(a.id) === value.account_id)
       : accounts.find((a) => a.id === fixedAccountId);
+
+  const newBalanceAccount =
+    showNewBalance &&
+    !isTransfer &&
+    !hideCategories &&
+    !VALUED_ELSEWHERE.has(sourceAccount?.envelope_type ?? '')
+      ? sourceAccount
+      : undefined;
+  const newBalance = newBalanceAccount
+    ? (newBalanceDraft ?? balanceAfter(value.amount, value.type, newBalanceAccount.balance))
+    : '';
 
   const handleSourceChange = (v: string) => {
     if (isTransfer) {
@@ -121,6 +174,38 @@ export function TxCoreFields({
             error={fieldErrors?.has('amount')}
           />
         </FormGroup>
+        {newBalanceAccount && (
+          <FormGroup label={t('tx_core.new_balance')} htmlFor="tx-new-balance">
+            <DecimalInput
+              id="tx-new-balance"
+              allowNegative
+              value={newBalance}
+              onChange={(e) => {
+                setNewBalanceDraft(e.target.value);
+                const { type, ...patch } = fromNewBalance(
+                  e.target.value,
+                  newBalanceAccount.balance,
+                );
+                onChange(patch);
+                clearTimeout(pendingTypeRef.current?.timer);
+                pendingTypeRef.current =
+                  type === undefined
+                    ? null
+                    : { type, timer: globalThis.setTimeout(flushPendingType, TYPE_DELAY_MS) };
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') flushPendingType();
+              }}
+              onBlur={() => {
+                flushPendingType();
+                setNewBalanceDraft(null);
+              }}
+            />
+            <p className="text-[10px] text-content-subtle mt-1">
+              {t('tx_core.current_balance', { value: fmtCurrency(newBalanceAccount.balance) })}
+            </p>
+          </FormGroup>
+        )}
         <FormGroup label={t('tx_core.description')} className="min-w-48">
           <Input
             type="text"

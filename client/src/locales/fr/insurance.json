@@ -64,6 +64,8 @@
   },
   "interets_modal": {
     "title": "Intérêts — {{support}}",
+    "new_value_label": "Nouvelle valeur (€)",
+    "new_value_hint": "Les intérêts en sont déduits par différence avec le solde",
     "amount_label": "Montant des intérêts (€)",
     "current_balance": "Solde actuel :",
     "success": "Intérêts enregistrés ✓"
@@ -71,6 +73,8 @@
   "revalorisation_modal": {
     "title": "Revalorisation — {{support}}",
     "subtitle": "Valeur actuelle : {{value}}",
+    "new_value_label": "Nouvelle valeur (€)",
+    "new_value_hint": "Le montant ci-dessous est calculé depuis la valeur actuelle",
     "amount_label": "Plus/moins-value (€)",
     "amount_hint": "Positif = gain, négatif = perte (frais inclus)",
     "success": "Revalorisation enregistrée ✓"

@@ -1,9 +1,10 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ACCOUNTS, CATEGORIES, PAYMENT_METHODS } from '@/tests/fixtures';
+import { ACCOUNTS, CATEGORIES, INVESTMENT_ACCOUNT, PAYMENT_METHODS } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
 
@@ -202,5 +203,150 @@ describe('TxCoreFields', () => {
     await user.click(triggers[0]);
     await user.click(await screen.findByRole('option', { name: /Compte test/i }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ account_id: '1' }));
+  });
+
+  describe('nouveau solde', () => {
+    // Compte test : solde 1 500 €.
+    function Harness({
+      onChange,
+      initial = defaultValue,
+      lockAccount = true,
+    }: Readonly<{
+      onChange: (patch: Partial<TxCoreState>) => void;
+      initial?: TxCoreState;
+      lockAccount?: boolean;
+    }>) {
+      const [value, setValue] = useState(initial);
+      return (
+        <TxCoreFields
+          {...defaultProps}
+          value={value}
+          fixedAccountId={lockAccount ? 1 : undefined}
+          showNewBalance
+          onChange={(patch) => {
+            setValue((v) => ({ ...v, ...patch }));
+            onChange(patch);
+          }}
+        />
+      );
+    }
+
+    it('masque le champ sans showNewBalance', () => {
+      renderWithProviders(<TxCoreFields {...defaultProps} fixedAccountId={1} />);
+      expect(screen.queryByLabelText(/nouveau solde/i)).not.toBeInTheDocument();
+    });
+
+    it('masque le champ en ventilation et en transfert', () => {
+      const { rerender } = renderWithProviders(
+        <TxCoreFields {...defaultProps} fixedAccountId={1} showNewBalance hideCategories />,
+      );
+      expect(screen.queryByLabelText(/nouveau solde/i)).not.toBeInTheDocument();
+      rerender(<TxCoreFields {...defaultProps} fixedAccountId={1} showNewBalance isTransfer />);
+      expect(screen.queryByLabelText(/nouveau solde/i)).not.toBeInTheDocument();
+    });
+
+    it('affiche le solde actuel du compte', () => {
+      renderWithProviders(<Harness onChange={vi.fn()} />);
+      expect(screen.getByText(/solde actuel : 1\s*500/i)).toBeInTheDocument();
+    });
+
+    it("un solde plus haut donne un revenu du montant de l'écart, une fois la frappe finie", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      renderWithProviders(<Harness onChange={onChange} />);
+
+      await user.type(screen.getByLabelText(/nouveau solde/i), '1623,40');
+      expect(screen.getByPlaceholderText('0,00')).toHaveValue('123.40');
+      expect(screen.getByDisplayValue('Dépense')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByDisplayValue('Revenu')).toBeInTheDocument());
+      // Les soldes intermédiaires (1, 16, 162…) ne font jamais basculer le type.
+      expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'expense' }));
+    });
+
+    it("un solde plus bas donne une dépense du montant de l'écart", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      renderWithProviders(<Harness onChange={onChange} />);
+
+      await user.type(screen.getByLabelText(/nouveau solde/i), '1450');
+      expect(screen.getByPlaceholderText('0,00')).toHaveValue('50.00');
+      await waitFor(() =>
+        expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ type: 'expense' })),
+      );
+      expect(screen.getByDisplayValue('Dépense')).toBeInTheDocument();
+    });
+
+    it('applique le type sans attendre sur Entrée', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<Harness onChange={vi.fn()} />);
+
+      await user.type(screen.getByLabelText(/nouveau solde/i), '1623{Enter}');
+      expect(screen.getByDisplayValue('Revenu')).toBeInTheDocument();
+    });
+
+    it('applique le type sans attendre en quittant le champ', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<Harness onChange={vi.fn()} />);
+
+      await user.type(screen.getByLabelText(/nouveau solde/i), '1623');
+      await user.tab();
+      expect(screen.getByDisplayValue('Revenu')).toBeInTheDocument();
+    });
+
+    it('le montant saisi met à jour le nouveau solde', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<Harness onChange={vi.fn()} />);
+
+      await user.type(screen.getByPlaceholderText('0,00'), '200');
+      expect(screen.getByLabelText(/nouveau solde/i)).toHaveValue('1300.00');
+    });
+
+    it('met le nouveau solde en forme en quittant le champ', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<Harness onChange={vi.fn()} />);
+
+      await user.type(screen.getByLabelText(/nouveau solde/i), '1623,4');
+      expect(screen.getByLabelText(/nouveau solde/i)).toHaveValue('1623.4');
+      await user.tab();
+      expect(screen.getByLabelText(/nouveau solde/i)).toHaveValue('1623.40');
+    });
+
+    it('un solde inchangé donne un montant nul sans changer le type', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      renderWithProviders(<Harness onChange={onChange} />);
+
+      await user.type(screen.getByLabelText(/nouveau solde/i), '1500');
+      await user.tab();
+      expect(screen.getByPlaceholderText('0,00')).toHaveValue('0.00');
+      expect(onChange).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: expect.anything() }),
+      );
+      expect(onChange).toHaveBeenLastCalledWith({ amount: '0.00' });
+    });
+
+    it('recalcule le nouveau solde au changement de compte', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <Harness
+          onChange={vi.fn()}
+          lockAccount={false}
+          initial={{ ...defaultValue, account_id: '1', amount: '100' }}
+        />,
+      );
+      expect(screen.getByLabelText(/nouveau solde/i)).toHaveValue('1400.00');
+
+      await user.click(document.getElementById('source-account-select') as HTMLElement);
+      await user.click(await screen.findByRole('option', { name: /Livret A/i }));
+      expect(screen.getByLabelText(/nouveau solde/i)).toHaveValue('400.00');
+    });
+
+    it.each([10, 3])('masque le champ sur un compte AV ou bourse (compte %i)', (id) => {
+      const accounts = [...ACCOUNTS, INVESTMENT_ACCOUNT];
+      renderWithProviders(
+        <TxCoreFields {...defaultProps} accounts={accounts} fixedAccountId={id} showNewBalance />,
+      );
+      expect(screen.queryByLabelText(/nouveau solde/i)).not.toBeInTheDocument();
+    });
   });
 });

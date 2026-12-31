@@ -298,6 +298,7 @@ export function TxModal(props: Readonly<Props>) {
         )}
 
         <TxFormBody
+          showNewBalance={!isEdit}
           isTransferEdit={isTransferEdit}
           isTransferCreate={isTransferCreate}
           isVentilated={isVentilated}

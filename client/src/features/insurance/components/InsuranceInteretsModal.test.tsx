@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import { InsuranceInteretsModal } from '@/features/insurance/components/InsuranceInteretsModal';
-import { INSURANCE_POSITIONS } from '@/tests/fixtures';
+import { INSURANCE_OPERATIONS, INSURANCE_POSITIONS } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
 
@@ -32,6 +32,48 @@ describe('InsuranceInteretsModal', () => {
     renderModal();
     expect(screen.getByLabelText(/montant des intérêts/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/date/i)).toBeInTheDocument();
+  });
+
+  it('calcule les intérêts depuis la nouvelle valeur', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByLabelText(/nouvelle valeur/i), '5123,45');
+    expect(screen.getByLabelText(/montant des intérêts/i)).toHaveValue('123.45');
+  });
+
+  it('calcule la nouvelle valeur depuis les intérêts', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByLabelText(/montant des intérêts/i), '80');
+    expect(screen.getByLabelText(/nouvelle valeur/i)).toHaveValue('5080.00');
+  });
+
+  it('soumet les intérêts calculés depuis la nouvelle valeur', async () => {
+    let body: unknown;
+    server.use(
+      http.post('/api/insurance/:accountId/interets', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ operation: INSURANCE_OPERATIONS[0] }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByLabelText(/nouvelle valeur/i), '5123,45');
+    await user.click(screen.getByRole('button', { name: /enregistrer/i }));
+
+    await waitFor(() => expect(body).toMatchObject({ support_id: SUPPORT.id, amount: 123.45 }));
+  });
+
+  it('désactive le bouton Enregistrer si la nouvelle valeur est inférieure au solde', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.type(screen.getByLabelText(/nouvelle valeur/i), '4900');
+    expect(screen.getByLabelText(/montant des intérêts/i)).toHaveValue('-100.00');
+    expect(screen.getByRole('button', { name: /enregistrer/i })).toBeDisabled();
   });
 
   it('désactive le bouton Enregistrer si le montant est vide', () => {

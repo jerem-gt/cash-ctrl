@@ -64,6 +64,8 @@
   },
   "interets_modal": {
     "title": "Interest — {{support}}",
+    "new_value_label": "New value (€)",
+    "new_value_hint": "Interest is derived from it as the difference with the balance",
     "amount_label": "Interest amount (€)",
     "current_balance": "Current balance:",
     "success": "Interest recorded ✓"
@@ -71,6 +73,8 @@
   "revalorisation_modal": {
     "title": "Revaluation — {{support}}",
     "subtitle": "Current value: {{value}}",
+    "new_value_label": "New value (€)",
+    "new_value_hint": "The amount below is computed from the current value",
     "amount_label": "Capital gain/loss (€)",
     "amount_hint": "Positive = gain, negative = loss (fees included)",
     "success": "Revaluation recorded ✓"

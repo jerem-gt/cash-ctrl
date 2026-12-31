@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, DateField, DecimalInput, FormGroup, ModalFrame, showToast } from '@/components/ui';
 import { useInterets } from '@/features/insurance/hooks/useInsurance';
+import { useNewValuePair } from '@/features/insurance/hooks/useNewValuePair';
 import { today } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
 
@@ -16,9 +17,10 @@ interface Props {
 export function InsuranceInteretsModal({ accountId, support, onClose }: Readonly<Props>) {
   const { t } = useTranslation('insurance');
   const { t: tc } = useTranslation('common');
-  const [amount, setAmount] = useState('');
+  const { amount, newValue, onAmountChange, onNewValueChange } = useNewValuePair(support.value);
   const [date, setDate] = useState(today);
   const interets = useInterets(accountId);
+  const isPositive = Number.parseFloat(amount) > 0;
 
   const handleSubmit = (e: SubmitEvent) => {
     e.preventDefault();
@@ -39,13 +41,24 @@ export function InsuranceInteretsModal({ accountId, support, onClose }: Readonly
       onClose={interets.isPending ? undefined : onClose}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <FormGroup label={t('interets_modal.new_value_label')} htmlFor="interets-new-value">
+          <DecimalInput
+            id="interets-new-value"
+            value={newValue}
+            onChange={(e) => onNewValueChange(e.target.value)}
+            autoFocus
+          />
+          <p className="text-[10px] text-content-subtle mt-1">
+            {t('interets_modal.new_value_hint')}
+          </p>
+        </FormGroup>
+
         <FormGroup label={t('interets_modal.amount_label')} htmlFor="interets-amount">
           <DecimalInput
             id="interets-amount"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => onAmountChange(e.target.value)}
             required
-            autoFocus
           />
           <p className="text-[10px] text-content-subtle mt-1">
             {t('interets_modal.current_balance')} {fmtCurrency(support.value)}
@@ -58,7 +71,7 @@ export function InsuranceInteretsModal({ accountId, support, onClose }: Readonly
           <Button type="button" onClick={onClose} disabled={interets.isPending}>
             {tc('cancel')}
           </Button>
-          <Button variant="primary" type="submit" disabled={!amount || interets.isPending}>
+          <Button variant="primary" type="submit" disabled={!isPositive || interets.isPending}>
             {interets.isPending ? tc('loading') : tc('save')}
           </Button>
         </div>

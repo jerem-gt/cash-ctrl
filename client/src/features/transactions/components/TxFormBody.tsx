@@ -22,6 +22,7 @@ interface Props {
   fixedAccountId: number | undefined;
   fieldErrors?: Set<string>;
   amountRef?: Ref<HTMLInputElement>;
+  showNewBalance?: boolean;
 }
 
 export function TxFormBody({
@@ -40,6 +41,7 @@ export function TxFormBody({
   fixedAccountId,
   fieldErrors,
   amountRef,
+  showNewBalance,
 }: Readonly<Props>) {
   const { t } = useTranslation('transactions');
 
@@ -68,6 +70,7 @@ export function TxFormBody({
         hideCategories={isVentilated}
         fieldErrors={fieldErrors}
         amountRef={amountRef}
+        showNewBalance={showNewBalance}
       />
       {!isTransferCreate && (
         <>

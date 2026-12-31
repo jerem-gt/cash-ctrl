@@ -102,6 +102,8 @@
     "expense": "Dépense",
     "income": "Revenu",
     "amount": "Montant (€)",
+    "new_balance": "Nouveau solde (€)",
+    "current_balance": "Solde actuel : {{value}}",
     "description": "Description",
     "category": "Catégorie",
     "subcategory": "Sous-catégorie",
