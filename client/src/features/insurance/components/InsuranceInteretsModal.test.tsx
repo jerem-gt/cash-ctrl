@@ -34,6 +34,16 @@ describe('InsuranceInteretsModal', () => {
     expect(screen.getByLabelText(/date/i)).toBeInTheDocument();
   });
 
+  it.each([
+    ['le 31/12 précédent en janvier', new Date(2027, 0, 1, 0, 30), '2026-12-31'],
+    ["le 31/12 précédent jusqu'au 31 mars", new Date(2027, 2, 31, 23, 30), '2026-12-31'],
+    ['la date du jour à partir du 1er avril', new Date(2027, 3, 1, 0, 30), '2027-04-01'],
+  ])('propose %s', (_cas, now, expected) => {
+    vi.useFakeTimers({ toFake: ['Date'], now });
+    renderModal();
+    expect(document.getElementById('interets-date')).toHaveValue(expected);
+  });
+
   it('calcule les intérêts depuis la nouvelle valeur', async () => {
     const user = userEvent.setup();
     renderModal();

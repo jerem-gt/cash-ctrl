@@ -8,6 +8,12 @@ import { useNewValuePair } from '@/features/insurance/hooks/useNewValuePair';
 import { today } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
 
+// Les intérêts d'une année sont publiés au premier trimestre suivant : on propose alors le 31/12
+function defaultInterestDate(): string {
+  const now = new Date();
+  return now.getMonth() < 3 ? `${now.getFullYear() - 1}-12-31` : today();
+}
+
 interface Props {
   accountId: number;
   support: InsuranceSupportView;
@@ -18,7 +24,7 @@ export function InsuranceInteretsModal({ accountId, support, onClose }: Readonly
   const { t } = useTranslation('insurance');
   const { t: tc } = useTranslation('common');
   const { amount, newValue, onAmountChange, onNewValueChange } = useNewValuePair(support.value);
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(defaultInterestDate);
   const interets = useInterets(accountId);
   const isPositive = Number.parseFloat(amount) > 0;
 
