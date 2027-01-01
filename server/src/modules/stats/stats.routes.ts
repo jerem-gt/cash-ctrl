@@ -8,7 +8,7 @@ import { BadRequestError } from '../../lib/errors.js';
 import { parseIdParam } from '../../lib/routeHelpers.js';
 import { currentUserId, requireAuth } from '../../middleware.js';
 import { createStocksRepo } from '../stocks/stocks.repo.js';
-import { fetchAndStorePriceHistory } from '../stocks/stocks.service.js';
+import { ensurePriceHistory } from '../stocks/stocks.service.js';
 import { createAccountBalanceHistoryRepo } from './account-balance-history.repo.js';
 import { createBrokerSummaryRepo } from './broker-summary.repo.js';
 import { createForecastRepo } from './forecast.repo.js';
@@ -100,7 +100,7 @@ export function createStatsRouter(db: Database): Router {
     await Promise.all(
       tickers
         .filter((t) => !stocksRepo.hasPriceHistory(t))
-        .map((t) => fetchAndStorePriceHistory(stocksRepo, t)),
+        .map((t) => ensurePriceHistory(stocksRepo, t)),
     );
     res.json(repo.getProfitability(userId));
   });

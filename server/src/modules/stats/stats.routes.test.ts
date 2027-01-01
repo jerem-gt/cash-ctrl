@@ -304,6 +304,37 @@ describe('/api/stats', () => {
       expect(yearData['actions_uc']).toBe(600);
     });
 
+    it("valorise l'année passée au cours du 31/12 enregistré, comme la rentabilité", async () => {
+      const lastYear = String(CURRENT_YEAR_NUM - 1);
+      await ctx.agent.post(`/api/stocks/${bourseAccountId}/buy`).send({
+        ticker: 'AAPL',
+        quantity: 10,
+        price_per_share: 50,
+        fees: 0,
+        date: `${lastYear}-06-01`,
+      });
+      const lastYearStocks = async (): Promise<unknown> => {
+        const res = await ctx.agent.get('/api/stats/balance-history');
+        const data = res.body.data as Array<Record<string, unknown>>;
+        return data.find((d) => d.year === lastYear)?.actions_uc;
+      };
+      // Sans cours enregistré : prix d'achat
+      expect(await lastYearStocks()).toBe(500);
+
+      ctx.db
+        .prepare(
+          "INSERT INTO stock_price_history (ticker, date, price, currency) VALUES ('AAPL', ?, 58, 'EUR')",
+        )
+        .run(`${lastYear}-12-31`);
+      expect(await lastYearStocks()).toBe(580);
+
+      const res = await ctx.agent.get('/api/stats/profitability');
+      const pea = res.body.find((p: { account_id: number }) => p.account_id === bourseAccountId);
+      const returns = pea.yearly_returns.find((r: { year: string }) => r.year === lastYear);
+      // Cash -500 (achat) + titres 580
+      expect(returns.end_value).toBe(80);
+    });
+
     it('devrait refléter une vente avec plus-value dans Liquidités', async () => {
       // Achat book value 100€, vente à 150€ => cash net +50€, plus de positions
       await ctx.agent.post(`/api/stocks/${bourseAccountId}/buy`).send({

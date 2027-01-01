@@ -6,8 +6,9 @@ import type { Transaction } from '../transactions/transactions.types.js';
 import { marketValueByAccount } from './investment-profitability.repo.js';
 import { createProfitabilityRepo } from './profitability.repo.js';
 import { type CategoryAmount, createReportRepo } from './report.repo.js';
-import { buildPositionsAt, firstDayOfMonth, sumDeltasBefore } from './stats.calculations.js';
+import { firstDayOfMonth, sumDeltasBefore } from './stats.calculations.js';
 import { EFFECTIVE_CATEGORY_JOIN, EXCLUDE_INSURANCE_TX, SUM_EFFECTIVE_AMOUNT } from './statsSql.js';
+import { createYearEndStockValuation } from './stock-valuation.repo.js';
 
 export type { MonthlyStat, ReportData } from './report.repo.js';
 
@@ -231,36 +232,7 @@ export function createStatsRepo(db: Database) {
       // price in stock_prices is in euros, same unit as price_per_share in stock_operations
       const currentMarketValues = marketValueByAccount(db, userId);
 
-      // All stock operations sorted chronologically — fetched once for all years
-      // price_per_share is stored in euros (not cents)
-      const stockOps = db
-        .prepare<
-          [number],
-          {
-            account_id: number;
-            ticker: string;
-            type: string;
-            quantity: number;
-            price_per_share: number;
-            date: string;
-          }
-        >(
-          `SELECT account_id, ticker, type, quantity, price_per_share, date
-           FROM stock_operations WHERE user_id = ? ORDER BY date, id`,
-        )
-        .all(userId);
-
-      // Compute book value (qty × avg_price) per account up to a given year-end.
-      const bookValuesAt = (yearEnd: string): Map<number, number> => {
-        const pos = buildPositionsAt(stockOps, yearEnd);
-        const result = new Map<number, number>();
-        for (const [key, p] of pos) {
-          if (p.qty <= 0) continue;
-          const accountId = Number.parseInt(key.split(':')[0], 10);
-          result.set(accountId, (result.get(accountId) ?? 0) + p.qty * p.avgPrice);
-        }
-        return result;
-      };
+      const stockValuesAt = createYearEndStockValuation(db, userId);
 
       // All insurance operations sorted chronologically — amounts stored in cents
       const insuranceOps = db
@@ -353,8 +325,8 @@ export function createStatsRepo(db: Database) {
         const isCurrentYear = Number.parseInt(year, 10) === currentYear;
         const cashAtYear = cashByYear.get(year)!;
         // Current year: use market value (matches dashboard "Solde total").
-        // Past years: use book value (cost basis) since historical prices aren't stored.
-        const stockValues = isCurrentYear ? currentMarketValues : bookValuesAt(yearEnd);
+        // Past years: use the saved December 31 price, same as yearly profitability.
+        const stockValues = isCurrentYear ? currentMarketValues : stockValuesAt(yearEnd);
         const { euro: euroValues, uc: ucValues } = insuranceValuesAt(yearEnd);
         const capitalRestant = capitalRestantAt(yearEnd);
 

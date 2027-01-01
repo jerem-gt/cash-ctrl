@@ -1,10 +1,15 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Database } from 'better-sqlite3';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createTestContext, type TestContext } from '../../tests/helpers/testApp.js';
+import { SEED } from '../../tests/helpers/testDb.js';
+import { createStocksRepo } from './stocks.repo.js';
 import type { PriceRepository } from './stocks.service.js';
 import {
   fetchAndStorePriceHistory,
   getOrRefreshPrice,
   refreshPrice,
+  saveYearEndPrices,
   searchByQuery,
 } from './stocks.service.js';
 
@@ -155,15 +160,148 @@ describe('fetchAndStorePriceHistory', () => {
         ],
       },
     });
-    const repo = { upsertPriceHistory: vi.fn(), hasPriceHistory: vi.fn() };
+    const repo = { insertPriceHistory: vi.fn(), hasPriceHistory: vi.fn(), hasPriceAt: vi.fn() };
 
     await fetchAndStorePriceHistory(repo, 'CW8.PA');
 
-    expect(repo.upsertPriceHistory).toHaveBeenCalledWith('CW8.PA', [
+    expect(repo.insertPriceHistory).toHaveBeenCalledWith('CW8.PA', [
       { date: '2023-12-31', price: 20, currency: 'EUR' },
       { date: '2024-12-31', price: 31, currency: 'EUR' },
-      { date: '2025-12-31', price: 40, currency: 'EUR' },
     ]);
+  });
+});
+
+// ─── saveYearEndPrices ────────────────────────────────────────────────────────
+
+describe('saveYearEndPrices', () => {
+  const utc = (iso: string) => Date.parse(iso) / 1000;
+  const DAILY = {
+    chart: {
+      result: [
+        {
+          meta: { currency: 'EUR', gmtoffset: 3600 },
+          timestamp: [
+            utc('2026-12-30T08:00:00Z'),
+            utc('2026-12-31T08:00:00Z'),
+            utc('2027-01-01T08:00:00Z'),
+          ],
+          indicators: { quote: [{ close: [6.43, 6.394, 7] }] },
+        },
+      ],
+    },
+  };
+  /** Réponse quotidienne sans clôture publiée pour le 31/12. */
+  const DAILY_WITHOUT_31 = {
+    chart: {
+      result: [
+        {
+          meta: { currency: 'EUR', gmtoffset: 3600 },
+          timestamp: [utc('2026-12-30T08:00:00Z'), utc('2026-12-31T08:00:00Z')],
+          indicators: { quote: [{ close: [6.43, null] }] },
+        },
+      ],
+    },
+  };
+  let db: Database;
+  let agent: TestContext['agent'];
+  let accountId: number;
+
+  const priceAt = (date: string) =>
+    createStocksRepo(db)
+      .getPriceHistory('DCAM.PA')
+      .find((entry) => entry.date === date)?.price;
+
+  beforeEach(async () => {
+    const ctx = await createTestContext();
+    db = ctx.db;
+    agent = ctx.agent;
+    const account = await ctx.agent.post('/api/accounts').send({
+      name: 'PEA',
+      bank_id: SEED.BANK_ID,
+      account_type_id: SEED.AT_BOURSE,
+      opening_date: '2025-01-01',
+      initial_balance: 1000,
+    });
+    accountId = account.body.id;
+    const buy = await ctx.agent.post(`/api/stocks/${account.body.id}/buy`).send({
+      ticker: 'DCAM.PA',
+      quantity: 10,
+      price_per_share: 5,
+      fees: 0,
+      date: '2025-01-02',
+    });
+    expect(buy.status).toBe(201);
+    createStocksRepo(db).insertPriceHistory('DCAM.PA', [
+      { date: '2025-12-31', price: 5.421, currency: 'EUR' },
+    ]);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-04T12:00:00Z'));
+  });
+
+  it("enregistre la clôture du 31/12 d'un titre qui a déjà un historique", async () => {
+    mockFetchJson(DAILY);
+    await saveYearEndPrices(db);
+    expect(priceAt('2026-12-31')).toBeCloseTo(6.394, 6);
+    expect(priceAt('2025-12-31')).toBeCloseTo(5.421, 6);
+  });
+
+  it('ne redemande ni ne modifie un cours déjà enregistré', async () => {
+    createStocksRepo(db).insertPriceHistory('DCAM.PA', [
+      { date: '2026-12-31', price: 6, currency: 'EUR' },
+    ]);
+    mockFetchJson(DAILY);
+    await saveYearEndPrices(db);
+    expect(fetch).not.toHaveBeenCalled();
+
+    createStocksRepo(db).insertPriceHistory('DCAM.PA', [
+      { date: '2026-12-31', price: 9, currency: 'EUR' },
+    ]);
+    expect(priceAt('2026-12-31')).toBeCloseTo(6, 6);
+  });
+
+  it('attend la clôture du 31/12 avant de se rabattre sur la dernière séance', async () => {
+    mockFetchJson(DAILY_WITHOUT_31);
+    await saveYearEndPrices(db);
+    expect(priceAt('2026-12-31')).toBeUndefined();
+
+    vi.setSystemTime(new Date('2027-01-08T12:00:00Z'));
+    await saveYearEndPrices(db);
+    expect(priceAt('2026-12-31')).toBeCloseTo(6.43, 6);
+  });
+
+  it("enregistre aussi le cours d'un titre vendu depuis le 31/12", async () => {
+    const sell = await agent.post(`/api/stocks/${accountId}/sell`).send({
+      ticker: 'DCAM.PA',
+      quantity: 10,
+      price_per_share: 6,
+      fees: 0,
+      date: '2027-01-02',
+    });
+    expect(sell.status).toBe(201);
+    mockFetchJson(DAILY);
+    await saveYearEndPrices(db);
+    expect(priceAt('2026-12-31')).toBeCloseTo(6.394, 6);
+  });
+
+  it("n'enregistre rien si les années passées n'ont pas pu être chargées", async () => {
+    db.prepare('DELETE FROM stock_price_history').run();
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve({ ok: url.includes('interval=1d'), json: () => Promise.resolve(DAILY) }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await saveYearEndPrices(db);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(createStocksRepo(db).getPriceHistory('DCAM.PA')).toEqual([]);
+  });
+
+  it('réessaie au passage suivant quand Yahoo est indisponible', async () => {
+    mockFetchJson({}, false);
+    await saveYearEndPrices(db);
+    expect(priceAt('2026-12-31')).toBeUndefined();
+
+    mockFetchJson(DAILY);
+    await saveYearEndPrices(db);
+    expect(priceAt('2026-12-31')).toBeCloseTo(6.394, 6);
   });
 });
 

@@ -8,6 +8,8 @@ import { createStocksRepo } from './stocks.repo.js';
 
 const PRICE_TTL_MS = 15 * 60 * 1000;
 const HALF_DAY_S = 12 * 3600;
+/** Jours de janvier laissés à Yahoo pour publier la clôture du 31/12. */
+const YEAR_END_GRACE_DAYS = 7;
 
 export interface StockSearchResult {
   symbol: string;
@@ -54,24 +56,29 @@ export interface PriceRepository {
 }
 
 export interface PriceHistoryRepository {
-  upsertPriceHistory(
+  insertPriceHistory(
     ticker: string,
     entries: Array<{ date: string; price: number; currency: string }>,
   ): void;
   hasPriceHistory(ticker: string): boolean;
+  hasPriceAt(ticker: string, date: string): boolean;
 }
 
-export async function fetchAndStorePriceHistory(
-  repo: PriceHistoryRepository,
-  ticker: string,
-): Promise<void> {
+interface CloseSeries {
+  currency: string;
+  gmtOffset: number;
+  closes: Array<{ timestamp: number; close: number }>;
+}
+
+/** Clôtures Yahoo Finance, ou null si indisponibles (donnée facultative, échec silencieux). */
+async function fetchCloses(ticker: string, params: string): Promise<CloseSeries | null> {
   try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1mo&range=10y`;
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?${params}`;
     const res = await fetch(url, {
       headers: { 'User-Agent': 'cashctrl/1.0' },
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) return;
+    if (!res.ok) return null;
 
     const data = (await res.json()) as {
       chart?: {
@@ -84,35 +91,85 @@ export async function fetchAndStorePriceHistory(
     };
 
     const result = data.chart?.result?.[0];
-    if (!result?.timestamp || !result.indicators?.quote?.[0]?.close) return;
+    const rawCloses = result?.indicators?.quote?.[0]?.close;
+    if (!result?.timestamp || !rawCloses) return null;
 
-    const currency = result.meta?.currency ?? 'EUR';
-    const timestamps = result.timestamp;
-    const closes = result.indicators.quote[0].close;
-    const gmtOffset = result.meta?.gmtoffset ?? 0;
-    const currentYear = new Date().getFullYear();
-
-    // Keep last available monthly close per calendar year (skip current year — use live prices)
-    const yearData = new Map<number, number>();
-    for (const [i, timestamp] of timestamps.entries()) {
-      const close = closes[i];
-      if (close == null || !Number.isFinite(close)) continue;
-      // Bougie à minuit heure de bourse : offset + 12 h de marge (DST) pour rester dans le bon jour
-      const year = new Date((timestamp + gmtOffset + HALF_DAY_S) * 1000).getUTCFullYear();
-      if (year >= currentYear) continue;
-      yearData.set(year, close); // later iterations overwrite → last close of the year
+    const closes: CloseSeries['closes'] = [];
+    for (const [i, timestamp] of result.timestamp.entries()) {
+      const close = rawCloses[i];
+      if (close != null && Number.isFinite(close)) closes.push({ timestamp, close });
     }
-
-    const entries = Array.from(yearData.entries()).map(([year, price]) => ({
-      date: `${year}-12-31`,
-      price,
-      currency,
-    }));
-
-    if (entries.length > 0) repo.upsertPriceHistory(ticker, entries);
+    return {
+      currency: result.meta?.currency ?? 'EUR',
+      gmtOffset: result.meta?.gmtoffset ?? 0,
+      closes,
+    };
   } catch {
-    // Historical data is optional — fail silently
+    return null;
   }
+}
+
+/** Cours de fin d'année antérieurs à l'an dernier (voir saveYearEndPrice) ; false si Yahoo échoue. */
+export async function fetchAndStorePriceHistory(
+  repo: PriceHistoryRepository,
+  ticker: string,
+): Promise<boolean> {
+  const series = await fetchCloses(ticker, 'interval=1mo&range=10y');
+  if (!series) return false;
+  const lastYear = new Date().getFullYear() - 1;
+
+  const yearData = new Map<number, number>();
+  for (const { timestamp, close } of series.closes) {
+    // Bougie à minuit heure de bourse : offset + 12 h de marge (DST) pour rester dans le bon jour
+    const year = new Date((timestamp + series.gmtOffset + HALF_DAY_S) * 1000).getUTCFullYear();
+    if (year >= lastYear) continue;
+    yearData.set(year, close); // later iterations overwrite → last close of the year
+  }
+
+  const entries = Array.from(yearData.entries()).map(([year, price]) => ({
+    date: `${year}-12-31`,
+    price,
+    currency: series.currency,
+  }));
+  if (entries.length > 0) repo.insertPriceHistory(ticker, entries);
+  return true;
+}
+
+/** Clôture du 31/12 dernier (ou de la dernière séance avant), figée une fois enregistrée. */
+export async function saveYearEndPrice(
+  repo: PriceHistoryRepository,
+  ticker: string,
+): Promise<void> {
+  const now = new Date();
+  const year = now.getFullYear() - 1;
+  const yearEnd = `${year}-12-31`;
+  if (repo.hasPriceAt(ticker, yearEnd)) return;
+
+  const from = Date.UTC(year, 11, 15) / 1000;
+  const to = Date.UTC(year + 1, 0, 2) / 1000;
+  // Cours quotidiens : la bougie mensuelle de décembre peut encore porter la clôture du 30
+  const series = await fetchCloses(ticker, `interval=1d&period1=${from}&period2=${to}`);
+  if (!series) return;
+  const exchangeDay = (timestamp: number) =>
+    new Date((timestamp + series.gmtOffset) * 1000).toISOString().slice(0, 10);
+  const last = series.closes.findLast(({ timestamp }) => exchangeDay(timestamp) <= yearEnd);
+  if (!last) return;
+  // Clôture du 31 absente : peut-être pas encore publiée, ne rien figer trop tôt
+  const inGracePeriod = now < new Date(year + 1, 0, 1 + YEAR_END_GRACE_DAYS);
+  if (inGracePeriod && exchangeDay(last.timestamp) !== yearEnd) return;
+  repo.insertPriceHistory(ticker, [
+    { date: yearEnd, price: last.close, currency: series.currency },
+  ]);
+}
+
+/** Complète l'historique d'un titre : années passées au premier appel, puis chaque 31/12. */
+export async function ensurePriceHistory(
+  repo: PriceHistoryRepository,
+  ticker: string,
+): Promise<void> {
+  // Après un échec, rien n'est enregistré : les années passées seront redemandées
+  if (!repo.hasPriceHistory(ticker) && !(await fetchAndStorePriceHistory(repo, ticker))) return;
+  await saveYearEndPrice(repo, ticker);
 }
 
 async function fetchYahooPrice(ticker: string): Promise<StockPrice | null> {
@@ -201,11 +258,26 @@ export async function refreshUserPrices(db: Database, userId: number): Promise<v
   await refreshTickers(stocksRepo, stocksRepo.getTickersForUser(userId));
 }
 
+/** Enregistre le cours du 31/12 dernier de chaque titre détenu ce jour-là, tous utilisateurs confondus. */
+export async function saveYearEndPrices(db: Database): Promise<void> {
+  const stocksRepo = createStocksRepo(db);
+  const held = stocksRepo.getTickersHeldAt(`${new Date().getFullYear() - 1}-12-31`);
+  await mapInBatches(held, REFRESH_BATCH_SIZE, (ticker) => ensurePriceHistory(stocksRepo, ticker));
+}
+
 export function startPriceRefreshInterval(
   db: Database,
   intervalMs = 30 * 60 * 1000,
 ): NodeJS.Timeout {
+  const saveYearEnd = () => {
+    saveYearEndPrices(db).catch((err: unknown) => {
+      logger.error(`Year-end price error: ${String(err)}`);
+    });
+  };
+  // Dès le démarrage : rattrape un 31/12 passé serveur éteint
+  saveYearEnd();
   return setInterval(() => {
+    saveYearEnd();
     refreshAllPrices(db).catch((err: unknown) => {
       logger.error(`Price refresh error: ${String(err)}`);
     });

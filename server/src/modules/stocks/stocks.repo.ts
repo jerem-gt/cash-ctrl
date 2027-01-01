@@ -89,6 +89,16 @@ export function createStocksRepo(db: Database) {
   `,
     )
     .pluck();
+  const getTickersHeldAtStmt = db
+    .prepare<{ date: string }, string>(
+      `SELECT DISTINCT ticker FROM (
+         SELECT ticker FROM stock_operations
+         WHERE date <= :date
+         GROUP BY account_id, ticker
+         HAVING SUM(CASE WHEN type IN ('buy', 'transfer_in') THEN quantity ELSE -quantity END) > 1e-9
+       )`,
+    )
+    .pluck();
   const getStockPriceStmt = db.prepare<{ ticker: string }, StockPrice>(`
     SELECT ticker, price, currency, name, fetched_at FROM stock_prices WHERE ticker = :ticker
   `);
@@ -165,8 +175,9 @@ export function createStocksRepo(db: Database) {
     VALUES (:ticker, :price, :currency, :name, datetime('now'))
   `);
 
-  const upsertPriceHistoryStmt = db.prepare(`
-    INSERT OR REPLACE INTO stock_price_history (ticker, date, price, currency)
+  // Un cours de fin d'année enregistré fait foi : jamais écrasé
+  const insertPriceHistoryStmt = db.prepare(`
+    INSERT OR IGNORE INTO stock_price_history (ticker, date, price, currency)
     VALUES (:ticker, :date, :price, :currency)
   `);
 
@@ -177,6 +188,10 @@ export function createStocksRepo(db: Database) {
 
   const hasPriceHistoryStmt = db.prepare<{ ticker: string }, { cnt: number }>(
     `SELECT COUNT(*) AS cnt FROM stock_price_history WHERE ticker = :ticker`,
+  );
+
+  const hasPriceAtStmt = db.prepare<{ ticker: string; date: string }, { cnt: number }>(
+    `SELECT COUNT(*) AS cnt FROM stock_price_history WHERE ticker = :ticker AND date = :date`,
   );
 
   const getTickersForUserStmt = db
@@ -389,6 +404,8 @@ export function createStocksRepo(db: Database) {
 
     getStockPrice: (ticker: string) => getStockPriceStmt.get({ ticker }) ?? undefined,
     getAllTickers: () => getAllTickersStmt.all(),
+    /** Titres détenus à une date, même vendus depuis, tous utilisateurs confondus. */
+    getTickersHeldAt: (date: string): string[] => getTickersHeldAtStmt.all({ date }),
     getCachedTickers: (userId: number) =>
       getCachedTickersStmt.all({ user_id: userId }).map((t) => ({
         ...t,
@@ -421,13 +438,13 @@ export function createStocksRepo(db: Database) {
     upsertPrice: (ticker: string, price: number, currency: string, name: string | null) =>
       upsertPriceStmt.run({ ticker, price, currency, name }),
 
-    upsertPriceHistory(
+    insertPriceHistory(
       ticker: string,
       entries: Array<{ date: string; price: number; currency: string }>,
     ): void {
       db.transaction(() => {
         for (const e of entries) {
-          upsertPriceHistoryStmt.run({
+          insertPriceHistoryStmt.run({
             ticker,
             date: e.date,
             price: e.price,
@@ -441,6 +458,9 @@ export function createStocksRepo(db: Database) {
 
     hasPriceHistory: (ticker: string): boolean =>
       (hasPriceHistoryStmt.get({ ticker })?.cnt ?? 0) > 0,
+
+    hasPriceAt: (ticker: string, date: string): boolean =>
+      (hasPriceAtStmt.get({ ticker, date })?.cnt ?? 0) > 0,
 
     getTickersForUser: (userId: number): string[] => getTickersForUserStmt.all(userId),
 

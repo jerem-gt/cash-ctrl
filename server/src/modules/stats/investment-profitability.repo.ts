@@ -5,14 +5,13 @@ import type { AccountProfitability } from './profitability.types.js';
 import {
   addToFlowMap,
   buildFlowsByAccountYear,
-  buildPositionsAt,
   buildYearlyReturn,
   type DatedFlow,
   getAllYears,
   groupByAccount,
-  type StockOp,
   twrAnnualized,
 } from './stats.calculations.js';
+import { createYearEndStockValuation } from './stock-valuation.repo.js';
 
 export function marketValueByAccount(db: Database, userId: number): Map<number, number> {
   const rows = db
@@ -76,63 +75,7 @@ export function computeInvestmentProfitability(
 
   const currentStockValues = marketValueByAccount(db, userId);
 
-  const allStockOps = db
-    .prepare<[number], StockOp>(
-      `SELECT so.account_id, so.ticker, so.type, so.quantity, so.price_per_share, so.date
-       FROM stock_operations so
-       JOIN accounts a ON a.id = so.account_id
-       WHERE a.user_id = ?
-       ORDER BY so.date, so.id`,
-    )
-    .all(userId);
-
-  // Sorted ASC by date so we can find the closest price on or before a target date.
-  // December 31 is often a non-trading day (weekend/holiday), so exact lookups would
-  // silently fall back to avgPrice and hide any unrealized gain/loss.
-  const priceHistoryMap = new Map<string, Array<{ date: string; price: number }>>();
-  for (const row of db
-    .prepare<[number], { ticker: string; date: string; price: number }>(
-      `SELECT ticker, date, price FROM stock_price_history
-       WHERE ticker IN (
-         SELECT DISTINCT so.ticker FROM stock_operations so
-         JOIN accounts a ON a.id = so.account_id
-         WHERE a.user_id = ?
-       )
-       ORDER BY ticker, date`,
-    )
-    .all(userId)) {
-    if (!priceHistoryMap.has(row.ticker)) priceHistoryMap.set(row.ticker, []);
-    priceHistoryMap.get(row.ticker)!.push({ date: row.date, price: row.price });
-  }
-
-  const closestPriceAt = (ticker: string, targetDate: string): number | undefined => {
-    const history = priceHistoryMap.get(ticker);
-    if (!history) return undefined;
-    let best: number | undefined;
-    for (const entry of history) {
-      if (entry.date > targetDate) break;
-      best = entry.price;
-    }
-    return best;
-  };
-
-  const positionsAt = (yearEnd: string) => buildPositionsAt(allStockOps, yearEnd);
-
-  const stockValueAt = (
-    accountId: number,
-    yearEnd: string,
-    positions: Map<string, { qty: number; avgPrice: number }>,
-  ): number => {
-    let total = 0;
-    for (const [key, p] of positions) {
-      if (!key.startsWith(`${accountId}:`)) continue;
-      if (p.qty <= 0) continue;
-      const ticker = key.split(':')[1];
-      const price = closestPriceAt(ticker, yearEnd) ?? p.avgPrice;
-      total += p.qty * price;
-    }
-    return total;
-  };
+  const stockValuesAt = createYearEndStockValuation(db, userId);
 
   const invYearlyByAccount = groupByAccount(
     db
@@ -247,7 +190,7 @@ export function computeInvestmentProfitability(
 
         const stockValue = isCurrentYear
           ? (currentStockValues.get(acc.account_id) ?? 0)
-          : stockValueAt(acc.account_id, yearEnd, positionsAt(yearEnd));
+          : (stockValuesAt(yearEnd).get(acc.account_id) ?? 0);
 
         const end_value = runningCash + stockValue;
         yearly_returns.push(
