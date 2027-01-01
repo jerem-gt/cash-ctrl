@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { classify, collectBricks, type CollectOptions, isBrickRectValid } from './bricks';
 import type { Rect } from './engine';
@@ -25,7 +25,8 @@ function collect(options: CollectOptions = {}) {
   return collectBricks({ viewport: VIEWPORT, isTopmost: () => true, ...options });
 }
 
-beforeEach(() => {
+// Le DOM est partagé entre fichiers (isolate: false)
+afterEach(() => {
   document.body.innerHTML = '';
 });
 
