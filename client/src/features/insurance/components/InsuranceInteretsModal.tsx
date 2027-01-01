@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Button, DateField, DecimalInput, FormGroup, ModalFrame, showToast } from '@/components/ui';
 import { useInterets } from '@/features/insurance/hooks/useInsurance';
 import { useNewValuePair } from '@/features/insurance/hooks/useNewValuePair';
+import { useSupportValueAt } from '@/features/insurance/hooks/useSupportValueAt';
 import { today } from '@/lib/dateUtils';
-import { fmtCurrency } from '@/lib/format';
+import { fmtCurrency, fmtDate } from '@/lib/format';
 
 // Les intérêts d'une année sont publiés au premier trimestre suivant : on propose alors le 31/12
 function defaultInterestDate(): string {
@@ -23,8 +24,9 @@ interface Props {
 export function InsuranceInteretsModal({ accountId, support, onClose }: Readonly<Props>) {
   const { t } = useTranslation('insurance');
   const { t: tc } = useTranslation('common');
-  const { amount, newValue, onAmountChange, onNewValueChange } = useNewValuePair(support.value);
   const [date, setDate] = useState(defaultInterestDate);
+  const valueAtDate = useSupportValueAt(accountId, support, date);
+  const { amount, newValue, onAmountChange, onNewValueChange } = useNewValuePair(valueAtDate);
   const interets = useInterets(accountId);
   const isPositive = Number.parseFloat(amount) > 0;
 
@@ -67,7 +69,12 @@ export function InsuranceInteretsModal({ accountId, support, onClose }: Readonly
             required
           />
           <p className="text-[10px] text-content-subtle mt-1">
-            {t('interets_modal.current_balance')} {fmtCurrency(support.value)}
+            {valueAtDate === undefined
+              ? t('value_at_date_unknown')
+              : t('interets_modal.balance_at', {
+                  date: fmtDate(date),
+                  value: fmtCurrency(valueAtDate),
+                })}
           </p>
         </FormGroup>
 

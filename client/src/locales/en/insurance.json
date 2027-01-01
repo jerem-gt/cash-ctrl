@@ -62,19 +62,20 @@
     "uc_type": "Unit-linked",
     "success": "Reallocation recorded ✓"
   },
+  "value_at_date_unknown": "Balance on the chosen date unavailable",
   "interets_modal": {
     "title": "Interest — {{support}}",
     "new_value_label": "New value (€)",
-    "new_value_hint": "Interest is derived from it as the difference with the balance",
+    "new_value_hint": "Interest is derived from it as the difference with the balance on the chosen date",
     "amount_label": "Interest amount (€)",
-    "current_balance": "Current balance:",
+    "balance_at": "Balance on {{date}}: {{value}}",
     "success": "Interest recorded ✓"
   },
   "revalorisation_modal": {
     "title": "Revaluation — {{support}}",
-    "subtitle": "Current value: {{value}}",
+    "subtitle": "Value on {{date}}: {{value}}",
     "new_value_label": "New value (€)",
-    "new_value_hint": "The amount below is computed from the current value",
+    "new_value_hint": "The amount below is computed from the value on the chosen date",
     "amount_label": "Capital gain/loss (€)",
     "amount_hint": "Positive = gain, negative = loss (fees included)",
     "success": "Revaluation recorded ✓"

@@ -62,19 +62,20 @@
     "uc_type": "UC",
     "success": "Arbitrage enregistré ✓"
   },
+  "value_at_date_unknown": "Solde à la date choisie indisponible",
   "interets_modal": {
     "title": "Intérêts — {{support}}",
     "new_value_label": "Nouvelle valeur (€)",
-    "new_value_hint": "Les intérêts en sont déduits par différence avec le solde",
+    "new_value_hint": "Les intérêts en sont déduits par différence avec le solde à la date choisie",
     "amount_label": "Montant des intérêts (€)",
-    "current_balance": "Solde actuel :",
+    "balance_at": "Solde au {{date}} : {{value}}",
     "success": "Intérêts enregistrés ✓"
   },
   "revalorisation_modal": {
     "title": "Revalorisation — {{support}}",
-    "subtitle": "Valeur actuelle : {{value}}",
+    "subtitle": "Valeur au {{date}} : {{value}}",
     "new_value_label": "Nouvelle valeur (€)",
-    "new_value_hint": "Le montant ci-dessous est calculé depuis la valeur actuelle",
+    "new_value_hint": "Le montant ci-dessous est calculé depuis la valeur à la date choisie",
     "amount_label": "Plus/moins-value (€)",
     "amount_hint": "Positif = gain, négatif = perte (frais inclus)",
     "success": "Revalorisation enregistrée ✓"

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -23,9 +23,9 @@ describe('InsuranceRevalorisationModal', () => {
     expect(screen.getByText(`Revalorisation — ${SUPPORT.name}`)).toBeInTheDocument();
   });
 
-  it('affiche la valeur actuelle du support', () => {
+  it('affiche la valeur du support à la date choisie', async () => {
     renderModal();
-    expect(screen.getByText(/1\s*073/)).toBeInTheDocument();
+    expect(await screen.findByText(/1\s*073/)).toBeInTheDocument();
   });
 
   it('affiche les champs plus/moins-value et date', () => {
@@ -70,6 +70,7 @@ describe('InsuranceRevalorisationModal', () => {
   it('calcule la plus/moins-value depuis la nouvelle valeur', async () => {
     const user = userEvent.setup();
     renderModal();
+    await screen.findByText(/Valeur au/);
 
     await user.type(screen.getByLabelText(/nouvelle valeur/i), '1100,05');
     expect(screen.getByLabelText(/plus\/moins-value/i)).toHaveValue('26.50');
@@ -79,9 +80,26 @@ describe('InsuranceRevalorisationModal', () => {
     expect(screen.getByLabelText(/plus\/moins-value/i)).toHaveValue('-73.55');
   });
 
+  it('recalcule la nouvelle valeur quand la date passe avant une opération', async () => {
+    server.use(
+      http.get('/api/insurance/:accountId/operations', () =>
+        HttpResponse.json([
+          { ...INSURANCE_OPERATIONS[0], support_id: SUPPORT.id, amount: 73.55, date: '2026-01-15' },
+        ]),
+      ),
+    );
+    const user = userEvent.setup();
+    renderModal();
+    await screen.findByText(/Valeur au .* : 1\s*073/);
+    await user.type(screen.getByLabelText(/plus\/moins-value/i), '50');
+    fireEvent.change(document.getElementById('reval-date')!, { target: { value: '2025-12-31' } });
+    expect(screen.getByLabelText(/nouvelle valeur/i)).toHaveValue('1050.00');
+  });
+
   it('calcule la nouvelle valeur depuis la plus/moins-value', async () => {
     const user = userEvent.setup();
     renderModal();
+    await screen.findByText(/Valeur au/);
 
     await user.type(screen.getByLabelText(/plus\/moins-value/i), '26.45');
     expect(screen.getByLabelText(/nouvelle valeur/i)).toHaveValue('1100.00');
@@ -97,6 +115,7 @@ describe('InsuranceRevalorisationModal', () => {
     );
     const user = userEvent.setup();
     renderModal();
+    await screen.findByText(/Valeur au/);
 
     await user.type(screen.getByLabelText(/nouvelle valeur/i), '1200');
     await user.click(screen.getByRole('button', { name: /enregistrer/i }));
