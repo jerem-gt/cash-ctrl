@@ -24,6 +24,7 @@ describe('invalidate', () => {
       ['forecast'],
       ['account-balance-history'],
       ['balance-history'],
+      ['wealth-evolution'],
       ['profitability'],
       ['broker-summary'],
     ]);

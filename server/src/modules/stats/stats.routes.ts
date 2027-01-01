@@ -51,6 +51,11 @@ export function createStatsRouter(db: Database): Router {
     res.json(repo.getBalanceHistory(userId));
   });
 
+  router.get('/wealth-evolution', (_req, res) => {
+    const userId = currentUserId(res);
+    res.json(repo.getWealthEvolution(userId));
+  });
+
   router.get('/report-years', (_req, res) => {
     const userId = currentUserId(res);
     res.json(repo.getReportYears(userId));

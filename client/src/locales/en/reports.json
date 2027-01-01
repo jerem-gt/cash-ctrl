@@ -33,5 +33,18 @@
   "col_delta": "Change",
   "section_cat_comparison": "Category comparison",
   "tab_expenses": "Expenses",
-  "tab_income": "Income"
+  "tab_income": "Income",
+  "compare_max": "{{max}} years maximum",
+  "section_wealth": "Wealth change",
+  "wealth_start": "Wealth on 1 January",
+  "wealth_end": "Wealth at year end",
+  "wealth_total": "Total change",
+  "wealth_savings": "Savings",
+  "wealth_income": "Income",
+  "wealth_interest": "Interest",
+  "wealth_expense": "Expenses",
+  "wealth_investment": "Stocks",
+  "wealth_insurance": "Life insurance and PER",
+  "wealth_loans": "Loan costs",
+  "wealth_other": "Other"
 }

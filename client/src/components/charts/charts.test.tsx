@@ -11,6 +11,7 @@ import ForecastAreaChart, {
 import IncomeExpenseBarChart from './IncomeExpenseBarChart';
 import NetBalanceLineChart from './NetBalanceLineChart';
 import PatrimonyBarChart from './PatrimonyBarChart';
+import WealthChangeBarChart from './WealthChangeBarChart';
 
 // recharts ne dessine rien sans dimensions dans jsdom : on vérifie surtout que
 // chaque composant monte sans planter (le chunk recharts est isolé du bundle principal).
@@ -45,6 +46,19 @@ describe('charts', () => {
   it('monte NetBalanceLineChart sans planter avec total négatif', () => {
     const data = [{ year: '2025', liquidites: 300, prets: -800, _total: -500 }];
     const { container } = render(<NetBalanceLineChart data={data} label="Solde net" />);
+    expect(container).toBeInTheDocument();
+  });
+
+  it('monte WealthChangeBarChart sans planter avec une perte', () => {
+    const { container } = render(
+      <WealthChangeBarChart
+        data={[{ year: '2026', savings: 1000, investment: -300 }]}
+        series={[
+          { key: 'savings', label: 'Épargne', color: '#abc' },
+          { key: 'investment', label: 'Bourse', color: '#def' },
+        ]}
+      />,
+    );
     expect(container).toBeInTheDocument();
   });
 

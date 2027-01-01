@@ -33,5 +33,18 @@
   "col_delta": "Évolution",
   "section_cat_comparison": "Comparaison des catégories",
   "tab_expenses": "Dépenses",
-  "tab_income": "Revenus"
+  "tab_income": "Revenus",
+  "compare_max": "{{max}} années maximum",
+  "section_wealth": "Évolution du patrimoine",
+  "wealth_start": "Patrimoine au 1er janvier",
+  "wealth_end": "Patrimoine en fin d'année",
+  "wealth_total": "Évolution totale",
+  "wealth_savings": "Épargne",
+  "wealth_income": "Revenus",
+  "wealth_interest": "Intérêts",
+  "wealth_expense": "Dépenses",
+  "wealth_investment": "Bourse",
+  "wealth_insurance": "Assurance-vie et PER",
+  "wealth_loans": "Coût des prêts",
+  "wealth_other": "Autres"
 }

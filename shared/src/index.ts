@@ -453,6 +453,27 @@ export interface BalanceHistoryData {
   data: Array<Record<string, string | number>>;
 }
 
+export interface AccountGain {
+  account_id: number;
+  account_name: string;
+  gain: number;
+}
+
+/** Origine de la variation du patrimoine sur une année (euros). */
+export interface WealthEvolutionYear {
+  year: number;
+  is_ytd: boolean;
+  start: number;
+  end: number;
+  income: number; // hors intérêts
+  expense: number;
+  interest: number;
+  investment: AccountGain[];
+  insurance: AccountGain[];
+  loans: number;
+  other: number; // part que les autres postes n'expliquent pas
+}
+
 export interface YearlyReturn {
   year: string;
   start_value: number;

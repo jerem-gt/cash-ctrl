@@ -909,6 +909,14 @@ export function buildOpenApiSpec() {
           responses: r200(),
         },
       },
+      '/api/stats/wealth-evolution': {
+        get: {
+          tags: ['Stats'],
+          summary: 'Origine de la variation du patrimoine, par année',
+          security: sessionAuth,
+          responses: r200(),
+        },
+      },
       '/api/stats/forecast': {
         get: {
           tags: ['Stats'],

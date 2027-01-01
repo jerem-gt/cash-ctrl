@@ -34,6 +34,7 @@ import {
   TRANSACTIONS,
   TRUSTED_DEVICES,
   USERS,
+  WEALTH_EVOLUTION,
 } from '../fixtures';
 
 export const handlers = [
@@ -400,6 +401,7 @@ export const handlers = [
   ),
   http.get('/api/stats/balance-history', () => HttpResponse.json({ account_types: [], data: [] })),
   http.get('/api/stats/profitability', () => HttpResponse.json(PROFITABILITY_DATA)),
+  http.get('/api/stats/wealth-evolution', () => HttpResponse.json(WEALTH_EVOLUTION)),
   http.get('/api/stats/report-years', () => HttpResponse.json(REPORT_YEARS)),
   http.get('/api/stats/report', () => HttpResponse.json(REPORT_DATA)),
   http.get('/api/stats/broker-summary', () => HttpResponse.json(BROKER_SUMMARY)),

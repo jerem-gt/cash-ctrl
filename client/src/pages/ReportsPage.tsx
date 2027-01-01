@@ -11,24 +11,28 @@ import { useAccounts } from '@/hooks/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
 import { useLogoMap } from '@/hooks/useLogoMap';
 import { useReport, useReportYears } from '@/hooks/useReport';
-import { useProfitability } from '@/hooks/useStats';
+import { useProfitability, useWealthEvolution } from '@/hooks/useStats';
 import { categoryColorMap } from '@/lib/colors';
 import { parseLocalDate } from '@/lib/dateUtils';
 import { fmt, fmtMonthShort } from '@/lib/format';
 
 import { buildCatComparison, CategoryComparisonCard } from './reports/CategoryComparisonCard';
 import { CategoryPieCard } from './reports/CategoryPieCard';
+import { CompareYearsSelect } from './reports/CompareYearsSelect';
 import { ComparisonSummaryCard } from './reports/ComparisonSummaryCard';
 import { MonthlyChartCard } from './reports/MonthlyChartCard';
 import { SectionLabel } from './reports/SectionLabel';
 import { StockGainsCard } from './reports/StockGainsCard';
+import { WealthEvolutionCard } from './reports/WealthEvolutionCard';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 export default function ReportsPage() {
   const { t } = useTranslation('reports');
   const [year, setYear] = useState(CURRENT_YEAR);
-  const [compareYear, setCompareYear] = useState<number | undefined>(undefined);
+  const [compareYears, setCompareYears] = useState<number[]>([]);
+  // Les autres sections comparent la première année cochée
+  const compareYear = compareYears.at(0);
   const [catTab, setCatTab] = useState<'expense' | 'income'>('expense');
   const [accountValue, setAccountValue] = useState('');
 
@@ -42,6 +46,7 @@ export default function ReportsPage() {
   const { data: categories = [] } = useCategories();
   const logoMap = useLogoMap();
   const { data: profitabilityData = [] } = useProfitability();
+  const { data: wealthEvolution = [] } = useWealthEvolution();
 
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.closed_at), [accounts]);
   const accountId = accountValue === '' ? undefined : Number(accountValue);
@@ -54,7 +59,7 @@ export default function ReportsPage() {
 
   const handleYearChange = (newYear: number) => {
     setYear(newYear);
-    if (compareYear === newYear) setCompareYear(undefined);
+    setCompareYears((years) => years.filter((y) => y !== newYear));
   };
 
   const colorMap = useMemo(() => categoryColorMap(categories), [categories]);
@@ -127,6 +132,12 @@ export default function ReportsPage() {
     });
   }, [profitabilityData, year, compareYear, accountId]);
 
+  // Patrimoine global : sans objet quand un seul compte est filtré
+  const wealthYears =
+    accountId === undefined
+      ? [year, ...compareYears].flatMap((y) => wealthEvolution.find((e) => e.year === y) ?? [])
+      : [];
+
   const incomeTotal = report?.income_total ?? 0;
   const expenseTotal = report?.expense_total ?? 0;
   const bilan = incomeTotal - expenseTotal;
@@ -179,25 +190,12 @@ export default function ReportsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-xs text-content-muted whitespace-nowrap">
-            {t('compare_with')}
-          </label>
-          <select
-            value={compareYear ?? ''}
-            onChange={(e) =>
-              setCompareYear(e.target.value === '' ? undefined : Number(e.target.value))
-            }
-            className="h-8 px-2 text-sm text-content-secondary bg-surface border border-line rounded-lg outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500/20 transition-all"
-          >
-            <option value="">{t('compare_none')}</option>
-            {yearOptions
-              .filter((y) => y !== year)
-              .map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-          </select>
+          <span className="text-xs text-content-muted whitespace-nowrap">{t('compare_with')}</span>
+          <CompareYearsSelect
+            options={yearOptions.filter((y) => y !== year)}
+            value={compareYears}
+            onChange={setCompareYears}
+          />
         </div>
       </div>
 
@@ -239,6 +237,13 @@ export default function ReportsPage() {
               icon={<Scale size={15} />}
             />
           </div>
+
+          {wealthYears.length > 0 && (
+            <>
+              <SectionLabel label={t('section_wealth')} />
+              <WealthEvolutionCard data={wealthYears} />
+            </>
+          )}
 
           {compareYear !== undefined && compareReport && (
             <>

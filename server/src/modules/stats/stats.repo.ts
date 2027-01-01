@@ -3,12 +3,12 @@ import type { Database } from 'better-sqlite3';
 import { toEuros } from '../../lib/money.js';
 import { parseSplits, TransactionRow, TX_WITH_DETAILS } from '../transactions/transactions.repo.js';
 import type { Transaction } from '../transactions/transactions.types.js';
-import { marketValueByAccount } from './investment-profitability.repo.js';
 import { createProfitabilityRepo } from './profitability.repo.js';
 import { type CategoryAmount, createReportRepo } from './report.repo.js';
-import { firstDayOfMonth, sumDeltasBefore } from './stats.calculations.js';
+import { firstDayOfMonth } from './stats.calculations.js';
 import { EFFECTIVE_CATEGORY_JOIN, EXCLUDE_INSURANCE_TX, SUM_EFFECTIVE_AMOUNT } from './statsSql.js';
-import { createYearEndStockValuation } from './stock-valuation.repo.js';
+import { getWealthEvolution } from './wealth-evolution.repo.js';
+import { computeYearlyWealth } from './yearly-wealth.repo.js';
 
 export type { MonthlyStat, ReportData } from './report.repo.js';
 
@@ -25,75 +25,6 @@ export interface DashboardStats {
   recent: Transaction[];
   to_validate: Transaction[];
   upcoming: Transaction[];
-}
-
-interface AccountCashRow {
-  account_id: number;
-  envelope_type: string | null;
-  initial_balance: number;
-}
-
-/** Delta cash signé (centimes) par compte et par année, validées uniquement. */
-function buildYearlyDeltaByAccount(db: Database, userId: number): Map<number, Map<string, number>> {
-  const map = new Map<number, Map<string, number>>();
-  for (const r of db
-    .prepare<[number], { account_id: number; year: string; delta: number }>(
-      `SELECT account_id, strftime('%Y', date) AS year,
-              SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END) AS delta
-       FROM transactions
-       WHERE user_id = ? AND validated = 1
-       GROUP BY account_id, year`,
-    )
-    .all(userId)) {
-    let byYear = map.get(r.account_id);
-    if (!byYear) {
-      byYear = new Map();
-      map.set(r.account_id, byYear);
-    }
-    byYear.set(r.year, r.delta);
-  }
-  return map;
-}
-
-/**
- * Solde cash cumulé (en centimes) par compte à la fin de chaque année affichée.
- * Deux requêtes (comptes + deltas annuels) puis cumul en JS, en amorçant chaque
- * compte avec son solde initial + les deltas antérieurs à la 1re année affichée.
- */
-function buildCashByYear(
-  db: Database,
-  userId: number,
-  years: string[],
-  startYear: number,
-): { accountRows: AccountCashRow[]; cashByYear: Map<string, Map<number, number>> } {
-  const accountRows = db
-    .prepare<[number], AccountCashRow>(
-      `SELECT a.id AS account_id, at.envelope_type, a.initial_balance
-       FROM accounts a
-       LEFT JOIN account_types at ON a.account_type_id = at.id
-       WHERE a.user_id = ?`,
-    )
-    .all(userId);
-
-  const deltaByAccount = buildYearlyDeltaByAccount(db, userId);
-
-  const runningCash = new Map<number, number>();
-  for (const acc of accountRows) {
-    const seed =
-      acc.initial_balance + sumDeltasBefore(deltaByAccount.get(acc.account_id), startYear);
-    runningCash.set(acc.account_id, seed);
-  }
-
-  const cashByYear = new Map<string, Map<number, number>>();
-  for (const year of years) {
-    for (const acc of accountRows) {
-      const delta = deltaByAccount.get(acc.account_id)?.get(year) ?? 0;
-      runningCash.set(acc.account_id, runningCash.get(acc.account_id)! + delta);
-    }
-    cashByYear.set(year, new Map(runningCash));
-  }
-
-  return { accountRows, cashByYear };
 }
 
 export function createStatsRepo(db: Database) {
@@ -193,180 +124,43 @@ export function createStatsRepo(db: Database) {
     },
 
     getBalanceHistory(userId: number): BalanceHistoryData {
-      const firstYearRow = db
-        .prepare<[number], { year: string | null }>(
-          `SELECT MIN(strftime('%Y', date)) AS year
-           FROM transactions WHERE user_id = ? AND validated = 1`,
-        )
-        .get(userId);
-
-      const currentYear = new Date().getFullYear();
-      const startYear = firstYearRow?.year ? Number.parseInt(firstYearRow.year, 10) : currentYear;
-
-      const years: string[] = [];
-      for (let y = startYear; y <= currentYear; y++) years.push(y.toString());
-
-      const hasAccounts =
-        (db
-          .prepare<[number], { cnt: number }>(
-            'SELECT COUNT(*) AS cnt FROM accounts WHERE user_id = ?',
-          )
-          .get(userId)?.cnt ?? 0) > 0;
-
-      if (!hasAccounts) return { account_types: [], data: [] };
-
-      const CATEGORY_KEYS = [
-        'prets',
-        'liquidites',
-        'epargne',
-        'fonds_euros',
-        'actions_uc',
-      ] as const;
-      type CategoryKey = (typeof CATEGORY_KEYS)[number];
-
-      // Cash balance per account at year-end (amounts in cents). Calculé en deux
-      // passes + cumul JS plutôt qu'une sous-requête corrélée par année × compte.
-      const { accountRows, cashByYear } = buildCashByYear(db, userId, years, startYear);
-
-      // Current market values (stock_positions × stock_prices) — used for current year only
-      // price in stock_prices is in euros, same unit as price_per_share in stock_operations
-      const currentMarketValues = marketValueByAccount(db, userId);
-
-      const stockValuesAt = createYearEndStockValuation(db, userId);
-
-      // All insurance operations sorted chronologically — amounts stored in cents
-      const insuranceOps = db
-        .prepare<
-          [number],
-          {
-            account_id: number;
-            support_type: string;
-            op_type: string;
-            amount: number;
-            fees: number;
-            social_fees: number;
-            date: string;
-          }
-        >(
-          `SELECT io.account_id, ins.type AS support_type, io.type AS op_type, io.amount, io.fees, io.social_fees, io.date
-           FROM insurance_operations io
-           JOIN insurance_supports ins ON io.support_id = ins.id
-           WHERE io.user_id = ?
-           ORDER BY io.date, io.id`,
-        )
-        .all(userId);
-
-      const INSURANCE_POSITIVE_OPS = new Set([
-        'versement',
-        'arbitrage_in',
-        'interets',
-        'revalorisation',
-      ]);
-
-      // Cumulative euro/UC insurance values per account up to a given year-end (in cents).
-      const insuranceValuesAt = (
-        yearEnd: string,
-      ): { euro: Map<number, number>; uc: Map<number, number> } => {
-        const euro = new Map<number, number>();
-        const uc = new Map<number, number>();
-        for (const op of insuranceOps) {
-          if (op.date > yearEnd) break;
-          const gross = INSURANCE_POSITIVE_OPS.has(op.op_type) ? op.amount : -op.amount;
-          const delta = gross - op.fees - op.social_fees;
-          const map = op.support_type === 'euro' ? euro : uc;
-          map.set(op.account_id, (map.get(op.account_id) ?? 0) + delta);
-        }
-        return { euro, uc };
-      };
-
-      // Loan data: principal (in cents) and paid installment principals (in cents)
-      const loanData = db
-        .prepare<
-          [number],
-          { account_id: number; principal_cents: number; loan_id: number; start_date: string }
-        >(
-          `SELECT account_id, principal_amount AS principal_cents, id AS loan_id, start_date
-           FROM loans WHERE user_id = ?`,
-        )
-        .all(userId);
-
-      type InstallmentRow = { loan_id: number; principal_cents: number; date: string };
-      const installmentRows: InstallmentRow[] =
-        loanData.length === 0
-          ? []
-          : db
-              .prepare<[number], InstallmentRow>(
-                `SELECT li.loan_id, li.principal_amount AS principal_cents, t.date
-                 FROM loan_installments li
-                 INNER JOIN transactions t ON t.id = li.transaction_id AND t.validated = 1
-                 WHERE li.user_id = ?
-                 ORDER BY t.date`,
-              )
-              .all(userId);
-
-      // Capital restant dû per loan account at year-end (in euros, positive = remaining debt)
-      const capitalRestantAt = (yearEnd: string): Map<number, number> => {
-        const repaidMap = new Map<number, number>();
-        for (const row of installmentRows) {
-          if (row.date > yearEnd) break;
-          repaidMap.set(row.loan_id, (repaidMap.get(row.loan_id) ?? 0) + row.principal_cents);
-        }
-        const result = new Map<number, number>();
-        for (const loan of loanData) {
-          if (loan.start_date > yearEnd) continue;
-          const repaid = repaidMap.get(loan.loan_id) ?? 0;
-          result.set(loan.account_id, toEuros(Math.max(0, loan.principal_cents - repaid)));
-        }
-        return result;
-      };
+      const { accounts, years, byYear } = computeYearlyWealth(db, userId);
+      if (accounts.length === 0) return { account_types: [], data: [] };
 
       const data = years.map((year) => {
-        const yearEnd = `${year}-12-31`;
-        const isCurrentYear = Number.parseInt(year, 10) === currentYear;
-        const cashAtYear = cashByYear.get(year)!;
-        // Current year: use market value (matches dashboard "Solde total").
-        // Past years: use the saved December 31 price, same as yearly profitability.
-        const stockValues = isCurrentYear ? currentMarketValues : stockValuesAt(yearEnd);
-        const { euro: euroValues, uc: ucValues } = insuranceValuesAt(yearEnd);
-        const capitalRestant = capitalRestantAt(yearEnd);
-
-        const point: Record<CategoryKey, number> = {
-          prets: 0,
-          liquidites: 0,
-          epargne: 0,
-          fonds_euros: 0,
-          actions_uc: 0,
-        };
-
-        for (const acc of accountRows) {
-          const cashCents = cashAtYear.get(acc.account_id) ?? 0;
-          if (acc.envelope_type === 'loan') {
-            point.prets -= capitalRestant.get(acc.account_id) ?? 0;
-          } else if (acc.envelope_type === 'investment') {
-            point.liquidites += toEuros(cashCents);
-            point.actions_uc += stockValues.get(acc.account_id) ?? 0;
-          } else if (acc.envelope_type === 'life_insurance' || acc.envelope_type === 'per') {
-            point.fonds_euros += toEuros(euroValues.get(acc.account_id) ?? 0);
-            point.actions_uc += toEuros(ucValues.get(acc.account_id) ?? 0);
-          } else if (acc.envelope_type === 'savings') {
-            point.epargne += toEuros(cashCents);
-          } else {
-            point.liquidites += toEuros(cashCents);
+        const values = byYear.get(year)!;
+        const point = { prets: 0, liquidites: 0, epargne: 0, fonds_euros: 0, actions_uc: 0 };
+        for (const acc of accounts) {
+          const value = values.get(acc.account_id)!;
+          switch (acc.envelope_type) {
+            case 'loan':
+              point.prets -= value.debt;
+              break;
+            case 'investment':
+              point.liquidites += value.cash;
+              point.actions_uc += value.stocks;
+              break;
+            case 'life_insurance':
+            case 'per':
+              point.fonds_euros += value.euroFunds;
+              point.actions_uc += value.unitLinked;
+              break;
+            case 'savings':
+              point.epargne += value.cash;
+              break;
+            default:
+              point.liquidites += value.cash;
           }
         }
-
-        return point;
+        return { year, ...point };
       });
-
-      const labeledData = years.map((year, i) => ({
-        year,
-        ...(Object.fromEntries(
-          (Object.keys(data[i]) as CategoryKey[]).map((k) => [k, data[i][k]]),
-        ) as Record<string, number>),
-      }));
-      return { account_types: [...CATEGORY_KEYS], data: labeledData };
+      return {
+        account_types: ['prets', 'liquidites', 'epargne', 'fonds_euros', 'actions_uc'],
+        data,
+      };
     },
 
+    getWealthEvolution: (userId: number) => getWealthEvolution(db, userId),
     getProfitability: profitabilityRepo.getProfitability.bind(profitabilityRepo),
     getReportYears: reportRepo.getReportYears.bind(reportRepo),
     getReport: reportRepo.getReport.bind(reportRepo),

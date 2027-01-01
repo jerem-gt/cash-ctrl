@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -7,6 +7,14 @@ import ReportsPage from '@/pages/ReportsPage';
 import { REPORT_DATA } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
+
+async function compareWith(user: UserEvent, ...years: number[]) {
+  await user.click(screen.getByRole('button', { name: /^Comparer avec/ }));
+  for (const year of years) {
+    await user.click(screen.getByRole('checkbox', { name: String(year) }));
+  }
+  await user.keyboard('{Escape}');
+}
 
 describe('ReportsPage', () => {
   it('affiche le titre et le sous-titre', async () => {
@@ -133,7 +141,7 @@ describe('ReportsPage — liens vers les transactions', () => {
     const user = userEvent.setup();
     renderWithProviders(<ReportsPage />);
     await screen.findByText('Bilan');
-    await user.selectOptions(screen.getByDisplayValue('Aucune'), '2025');
+    await compareWith(user, 2025);
     const table = (await screen.findByText('Loisirs')).closest('table')!;
     expect(within(table).getByRole('link', { name: 'Alimentation' })).toHaveAttribute(
       'href',
@@ -164,7 +172,7 @@ describe('ReportsPage — comparaison annuelle', () => {
     const user = userEvent.setup();
     renderWithProviders(<ReportsPage />);
     await screen.findByText('Bilan');
-    await user.selectOptions(screen.getByDisplayValue('Aucune'), '2025');
+    await compareWith(user, 2025);
     expect(await screen.findByText('Récapitulatif')).toBeInTheDocument();
     expect(await screen.findByText('Comparaison des catégories')).toBeInTheDocument();
   });
@@ -173,9 +181,37 @@ describe('ReportsPage — comparaison annuelle', () => {
     const user = userEvent.setup();
     renderWithProviders(<ReportsPage />);
     await screen.findByText('Bilan');
-    await user.selectOptions(screen.getByDisplayValue('Aucune'), '2025');
+    await compareWith(user, 2025);
     await screen.findByText('Récapitulatif');
     await user.selectOptions(screen.getByDisplayValue(String(new Date().getFullYear())), '2025');
     await waitFor(() => expect(screen.queryByText('Récapitulatif')).not.toBeInTheDocument());
+  });
+});
+
+describe('ReportsPage — évolution du patrimoine', () => {
+  const year = new Date().getFullYear();
+  const headers = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent);
+
+  it("affiche une colonne par année cochée, l'année principale en premier", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ReportsPage />);
+    expect(await screen.findByText('Évolution du patrimoine')).toBeInTheDocument();
+    await compareWith(user, year - 2, year - 1);
+    const table = screen.getByText('Évolution totale').closest('table')!;
+    expect(headers(table)).toEqual([year, year - 2, year - 1].map(String));
+  });
+
+  it('masque la section quand un compte est filtré', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ReportsPage />);
+    await screen.findByText('Évolution du patrimoine');
+    await user.click(screen.getByRole('button', { name: 'Tous les comptes' }));
+    await user.click(await screen.findByRole('option', { name: /Livret A/ }));
+    await waitFor(() =>
+      expect(screen.queryByText('Évolution du patrimoine')).not.toBeInTheDocument(),
+    );
   });
 });

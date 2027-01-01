@@ -28,6 +28,7 @@ import type {
   Transaction,
   TrustedDeviceItem,
   UserItem,
+  WealthEvolutionYear,
 } from '@cashctrl/types';
 
 import type { MeData } from '@/api/client';
@@ -740,6 +741,33 @@ export const ACCOUNT_BALANCE_HISTORY: AccountBalanceHistoryResponse = {
 };
 
 export const REPORT_YEARS: number[] = [2026, 2025, 2024];
+
+const wealthYear = (
+  year: number,
+  start: number,
+  pea: number,
+  per: number,
+): WealthEvolutionYear => ({
+  year,
+  is_ytd: false,
+  start,
+  end: start + 20_000 + 500 - 12_000 + pea + per,
+  income: 20_000,
+  expense: 12_000,
+  interest: 500,
+  investment: [{ account_id: 3, account_name: 'PEA', gain: pea }],
+  insurance: [{ account_id: 4, account_name: 'Mon PER', gain: per }],
+  loans: 0,
+  other: 0,
+});
+
+// Années relatives : la page s'ouvre sur l'année en cours
+const THIS_YEAR = new Date().getFullYear();
+export const WEALTH_EVOLUTION: WealthEvolutionYear[] = [
+  wealthYear(THIS_YEAR - 2, 100_000, 1_000, 200),
+  wealthYear(THIS_YEAR - 1, 109_700, -700, 300),
+  wealthYear(THIS_YEAR, 117_800, 2_000, 400),
+];
 
 export const REPORT_DATA: ReportData = {
   income_total: 3000,

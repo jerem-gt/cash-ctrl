@@ -62,6 +62,7 @@ import type {
   UpdateTransferPayload,
   UserItem,
   UserSettings,
+  WealthEvolutionYear,
 } from '@cashctrl/types';
 
 import i18n from '@/i18n';
@@ -460,6 +461,7 @@ const centsToEuros = (cents: number) => cents / 100;
 export const statsApi = {
   dashboard: () => request<DashboardStats>('GET', '/api/stats'),
   balanceHistory: () => request<BalanceHistoryData>('GET', '/api/stats/balance-history'),
+  wealthEvolution: () => request<WealthEvolutionYear[]>('GET', '/api/stats/wealth-evolution'),
   profitability: () => request<AccountProfitability[]>('GET', '/api/stats/profitability'),
   brokerSummary: () => request<BrokerSummary>('GET', '/api/stats/broker-summary'),
   reportYears: () => request<number[]>('GET', '/api/stats/report-years'),

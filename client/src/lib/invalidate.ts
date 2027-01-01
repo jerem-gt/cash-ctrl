@@ -15,6 +15,7 @@ export function invalidateBalances(qc: QueryClient) {
     queryKeys.forecastAll(),
     queryKeys.accountBalanceHistoryAll(),
     queryKeys.balanceHistory(),
+    queryKeys.wealthEvolution(),
     queryKeys.profitability(),
     queryKeys.brokerSummary(),
   ]);

@@ -19,6 +19,14 @@ export function useBalanceHistory() {
   });
 }
 
+export function useWealthEvolution() {
+  return useQuery({
+    queryKey: queryKeys.wealthEvolution(),
+    queryFn: statsApi.wealthEvolution,
+    staleTime: 60_000,
+  });
+}
+
 export function useProfitability() {
   return useQuery({
     queryKey: queryKeys.profitability(),

@@ -15,6 +15,7 @@ export const queryKeys = {
   version: () => ['version'] as const,
   dashboardStats: () => ['dashboard-stats'] as const,
   balanceHistory: () => ['balance-history'] as const,
+  wealthEvolution: () => ['wealth-evolution'] as const,
   profitability: () => ['profitability'] as const,
   brokerSummary: () => ['broker-summary'] as const,
   reportYears: () => ['report-years'] as const,

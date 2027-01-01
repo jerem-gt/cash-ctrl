@@ -2,6 +2,7 @@ import type { SystemRefsPayload } from '@cashctrl/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { settingsApi } from '@/api/client';
+import { fireAndForget } from '@/lib/async';
 import { queryKeys } from '@/lib/queryKeys';
 
 export function useSettings() {
@@ -27,6 +28,8 @@ export function useUpdateSystemRefs() {
     mutationFn: (payload: SystemRefsPayload) => settingsApi.updateSystemRefs(payload),
     onSuccess: (data) => {
       qc.setQueryData(queryKeys.settings(), data);
+      // La catégorie des revenus financiers sépare les intérêts des autres revenus
+      fireAndForget(qc.invalidateQueries({ queryKey: queryKeys.wealthEvolution() }));
     },
   });
 }
