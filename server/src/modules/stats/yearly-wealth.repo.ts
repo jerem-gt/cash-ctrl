@@ -138,14 +138,17 @@ export function computeYearlyWealth(db: Database, userId: number): YearlyWealth 
     return { euro, uc };
   };
 
-  // Loan data: principal (in cents) and paid installment principals (in cents)
+  // Dette comptée dès le versement des fonds, à défaut dès la première échéance
   const loanData = db
     .prepare<
       [number],
-      { account_id: number; principal_cents: number; loan_id: number; start_date: string }
+      { account_id: number; principal_cents: number; loan_id: number; debt_from: string }
     >(
-      `SELECT account_id, principal_amount AS principal_cents, id AS loan_id, start_date
-       FROM loans WHERE user_id = ?`,
+      `SELECT l.account_id, l.principal_amount AS principal_cents, l.id AS loan_id,
+              COALESCE(t.date, l.start_date) AS debt_from
+       FROM loans l
+       LEFT JOIN transactions t ON t.id = l.deposit_transaction_id AND t.validated = 1
+       WHERE l.user_id = ?`,
     )
     .all(userId);
 
@@ -172,7 +175,7 @@ export function computeYearlyWealth(db: Database, userId: number): YearlyWealth 
     }
     const result = new Map<number, number>();
     for (const loan of loanData) {
-      if (loan.start_date > yearEnd) continue;
+      if (loan.debt_from > yearEnd) continue;
       const repaid = repaidMap.get(loan.loan_id) ?? 0;
       result.set(loan.account_id, toEuros(Math.max(0, loan.principal_cents - repaid)));
     }

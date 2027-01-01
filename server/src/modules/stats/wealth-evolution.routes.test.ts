@@ -187,27 +187,54 @@ describe('GET /api/stats/wealth-evolution', () => {
     });
   });
 
-  it('un prêt débloqué ne change pas le patrimoine', async () => {
-    ctx.db
-      .prepare(
-        "INSERT INTO account_types (user_id, name, envelope_type) VALUES (?, 'Prêt', 'loan')",
-      )
-      .run(ctx.userId);
-    await addTx(courantId, 'income', 100);
-    await post('/api/loans', {
-      name: 'Prêt',
-      bank_id: SEED.BANK_ID,
-      opening_date: day('06-01'),
-      principal_amount: 12000,
-      interest_rate: 0,
-      duration_months: 12,
-      start_date: day('06-01'),
-      source_account_id: courantId,
-      deposit_account_id: courantId,
+  describe('prêts', () => {
+    const createLoan = (opening_date: string, start_date: string) => {
+      ctx.db
+        .prepare(
+          "INSERT INTO account_types (user_id, name, envelope_type) VALUES (?, 'Prêt', 'loan')",
+        )
+        .run(ctx.userId);
+      return post('/api/loans', {
+        name: 'Prêt',
+        bank_id: SEED.BANK_ID,
+        opening_date,
+        principal_amount: 12000,
+        interest_rate: 0,
+        duration_months: 12,
+        start_date,
+        source_account_id: courantId,
+        deposit_account_id: courantId,
+      });
+    };
+    const lastYearDebt = async () => {
+      const history = (await ctx.agent.get('/api/stats/balance-history')).body as {
+        data: Array<{ year: string; prets: number }>;
+      };
+      return history.data.find((d) => d.year === String(LAST_YEAR))?.prets;
+    };
+
+    beforeEach(() => addTx(courantId, 'income', 100));
+
+    it.each([
+      ['dans la même année', day('06-01'), day('06-01')],
+      ["avec une première échéance l'année suivante", day('12-15'), `${LAST_YEAR + 1}-01-15`],
+    ])('un prêt débloqué ne change pas le patrimoine, %s', async (_cas, opening, start) => {
+      await createLoan(opening, start);
+      const year = await lastYear();
+      expect(year.end - year.start).toBe(100);
+      expect(year).toMatchObject({ income: 100, loans: 0, other: 0 });
+      expect(await lastYearDebt()).toBe(-12000);
     });
-    const year = await lastYear();
-    expect(year.end - year.start).toBe(100);
-    expect(year).toMatchObject({ income: 100, loans: 0, other: 0 });
+
+    it('sans versement validé, la dette compte dès la première échéance', async () => {
+      await createLoan(day('12-15'), `${LAST_YEAR + 1}-01-15`);
+      ctx.db
+        .prepare(
+          'UPDATE transactions SET validated = 0 WHERE id IN (SELECT deposit_transaction_id FROM loans)',
+        )
+        .run();
+      expect(Math.abs((await lastYearDebt()) ?? Number.NaN)).toBe(0);
+    });
   });
 
   it('enchaîne les années et suit le graphe patrimoine', async () => {
