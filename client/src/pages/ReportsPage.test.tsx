@@ -49,6 +49,28 @@ describe('ReportsPage', () => {
     renderWithProviders(<ReportsPage />);
     expect(await screen.findByText('Aucune donnée pour cette période')).toBeInTheDocument();
   });
+
+  it("ouvre sur l'année en cours sans transaction validée et permet de passer à la précédente", async () => {
+    const user = userEvent.setup();
+    const year = new Date().getFullYear();
+    const requestedYears: (string | null)[] = [];
+    server.use(
+      http.get('/api/stats/report-years', () => HttpResponse.json([year - 1])),
+      http.get('/api/stats/report', ({ request }) => {
+        requestedYears.push(new URL(request.url).searchParams.get('year'));
+        return HttpResponse.json(REPORT_DATA);
+      }),
+    );
+    renderWithProviders(<ReportsPage />);
+    const yearSelect = screen.getAllByRole('combobox')[0];
+    const previous = await within(yearSelect).findByRole('option', { name: String(year - 1) });
+    expect(yearSelect).toHaveValue(String(year));
+    await waitFor(() => expect(requestedYears).toContain(String(year)));
+
+    await user.selectOptions(yearSelect, previous);
+    expect(yearSelect).toHaveValue(String(year - 1));
+    await waitFor(() => expect(requestedYears).toContain(String(year - 1)));
+  });
 });
 
 describe('ReportsPage — liens vers les transactions', () => {
@@ -153,7 +175,7 @@ describe('ReportsPage — comparaison annuelle', () => {
     await screen.findByText('Bilan');
     await user.selectOptions(screen.getByDisplayValue('Aucune'), '2025');
     await screen.findByText('Récapitulatif');
-    await user.selectOptions(screen.getByDisplayValue('2026'), '2025');
+    await user.selectOptions(screen.getByDisplayValue(String(new Date().getFullYear())), '2025');
     await waitFor(() => expect(screen.queryByText('Récapitulatif')).not.toBeInTheDocument());
   });
 });

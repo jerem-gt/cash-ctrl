@@ -32,7 +32,12 @@ export default function ReportsPage() {
   const [catTab, setCatTab] = useState<'expense' | 'income'>('expense');
   const [accountValue, setAccountValue] = useState('');
 
-  const { data: yearOptions = [CURRENT_YEAR] } = useReportYears();
+  const { data: reportYears } = useReportYears();
+  // L'année en cours reste proposée même sans transaction validée (1er janvier)
+  const yearOptions = useMemo(
+    () => [...new Set([CURRENT_YEAR, ...(reportYears ?? [])])].sort((a, b) => b - a),
+    [reportYears],
+  );
   const { data: accounts = [] } = useAccounts();
   const { data: categories = [] } = useCategories();
   const logoMap = useLogoMap();
