@@ -18,6 +18,7 @@ interface ParamsRow {
   abattement_min_cents: number;
   abattement_max_cents: number;
   pass_cents: number;
+  is_provisional: number;
   created_at: string;
 }
 
@@ -39,6 +40,7 @@ function mapParams(row: ParamsRow): TaxYearParams {
     abattement_min: toEuros(row.abattement_min_cents),
     abattement_max: toEuros(row.abattement_max_cents),
     pass: toEuros(row.pass_cents),
+    is_provisional: row.is_provisional === 1,
     created_at: row.created_at,
   };
 }

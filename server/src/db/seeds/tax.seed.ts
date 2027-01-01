@@ -9,35 +9,24 @@ interface BracketDef {
 }
 
 interface YearDef {
-  year: number;
+  year: number; // année des revenus et des versements, pas celle de la déclaration
+  is_provisional: boolean; // barème de l'année précédente, faute de loi de finances votée
   abattement_rate: number;
   abattement_min: number; // euros
   abattement_max: number; // euros
-  pass: number; // euros (Plafond Annuel de la Sécurité Sociale)
+  pass: number; // euros, PASS de l'année précédente (base du plafond des versements)
   brackets: BracketDef[];
 }
 
+// Chaque année : ajouter la suivante en provisoire et figer la précédente (loi de finances de fin décembre).
 const TAX_YEARS: YearDef[] = [
   {
     year: 2024,
+    is_provisional: false,
     abattement_rate: 0.1,
-    abattement_min: 448,
-    abattement_max: 13522,
-    pass: 46368,
-    brackets: [
-      { min_income: 0, max_income: 11294, rate: 0 },
-      { min_income: 11294, max_income: 28797, rate: 11 },
-      { min_income: 28797, max_income: 82341, rate: 30 },
-      { min_income: 82341, max_income: 177106, rate: 41 },
-      { min_income: 177106, max_income: null, rate: 45 },
-    ],
-  },
-  {
-    year: 2025,
-    abattement_rate: 0.1,
-    abattement_min: 495,
-    abattement_max: 14171,
-    pass: 47100,
+    abattement_min: 504,
+    abattement_max: 14426,
+    pass: 43992,
     brackets: [
       { min_income: 0, max_income: 11497, rate: 0 },
       { min_income: 11497, max_income: 29315, rate: 11 },
@@ -47,11 +36,12 @@ const TAX_YEARS: YearDef[] = [
     ],
   },
   {
-    year: 2026,
+    year: 2025,
+    is_provisional: false,
     abattement_rate: 0.1,
     abattement_min: 509,
     abattement_max: 14555,
-    pass: 48060,
+    pass: 46368,
     brackets: [
       { min_income: 0, max_income: 11600, rate: 0 },
       { min_income: 11600, max_income: 29579, rate: 11 },
@@ -60,34 +50,70 @@ const TAX_YEARS: YearDef[] = [
       { min_income: 181917, max_income: null, rate: 45 },
     ],
   },
+  {
+    year: 2026,
+    is_provisional: false,
+    abattement_rate: 0.1,
+    abattement_min: 520,
+    abattement_max: 14875,
+    pass: 47100,
+    brackets: [
+      { min_income: 0, max_income: 11855, rate: 0 },
+      { min_income: 11855, max_income: 30230, rate: 11 },
+      { min_income: 30230, max_income: 86438, rate: 30 },
+      { min_income: 86438, max_income: 185919, rate: 41 },
+      { min_income: 185919, max_income: null, rate: 45 },
+    ],
+  },
+  {
+    year: 2027,
+    is_provisional: true,
+    abattement_rate: 0.1,
+    abattement_min: 520,
+    abattement_max: 14875,
+    pass: 48060,
+    brackets: [
+      { min_income: 0, max_income: 11855, rate: 0 },
+      { min_income: 11855, max_income: 30230, rate: 11 },
+      { min_income: 30230, max_income: 86438, rate: 30 },
+      { min_income: 86438, max_income: 185919, rate: 41 },
+      { min_income: 185919, max_income: null, rate: 45 },
+    ],
+  },
 ];
 
+/** Les barèmes ne sont pas modifiables dans l'application : le seed fait foi et remplace l'existant. */
 export function seedTaxData(db: Database) {
-  const insertParams = db.prepare(`
-    INSERT OR IGNORE INTO tax_year_params
-      (year, abattement_rate, abattement_min_cents, abattement_max_cents, pass_cents)
-    VALUES (?, ?, ?, ?, ?)
+  const upsertParams = db.prepare(`
+    INSERT INTO tax_year_params
+      (year, abattement_rate, abattement_min_cents, abattement_max_cents, pass_cents, is_provisional)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(year) DO UPDATE SET
+      abattement_rate      = excluded.abattement_rate,
+      abattement_min_cents = excluded.abattement_min_cents,
+      abattement_max_cents = excluded.abattement_max_cents,
+      pass_cents           = excluded.pass_cents,
+      is_provisional       = excluded.is_provisional
   `);
-  const insertBracket = db.prepare(`
-    INSERT OR IGNORE INTO tax_brackets
-      (year, min_income_cents, max_income_cents, rate)
-    SELECT ?, ?, ?, ?
-    WHERE NOT EXISTS (SELECT 1 FROM tax_brackets WHERE year = ? AND min_income_cents = ?)
-  `);
+  const deleteBrackets = db.prepare('DELETE FROM tax_brackets WHERE year = ?');
+  const insertBracket = db.prepare(
+    'INSERT INTO tax_brackets (year, min_income_cents, max_income_cents, rate) VALUES (?, ?, ?, ?)',
+  );
 
   db.transaction(() => {
     for (const y of TAX_YEARS) {
-      insertParams.run(
+      upsertParams.run(
         y.year,
         y.abattement_rate,
         toCents(y.abattement_min),
         toCents(y.abattement_max),
         toCents(y.pass),
+        y.is_provisional ? 1 : 0,
       );
+      deleteBrackets.run(y.year);
       for (const b of y.brackets) {
-        const minCents = toCents(b.min_income);
-        const maxCents = b.max_income == null ? null : toCents(b.max_income);
-        insertBracket.run(y.year, minCents, maxCents, b.rate, y.year, minCents);
+        const maxCents = b.max_income === null ? null : toCents(b.max_income);
+        insertBracket.run(y.year, toCents(b.min_income), maxCents, b.rate);
       }
     }
   })();

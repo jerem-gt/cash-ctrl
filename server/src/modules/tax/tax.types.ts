@@ -12,7 +12,8 @@ export interface TaxYearParams {
   abattement_rate: number;
   abattement_min: number; // euros
   abattement_max: number; // euros
-  pass: number; // euros (PASS)
+  pass: number; // euros (PASS de l'année précédente)
+  is_provisional: boolean;
   created_at: string;
 }
 

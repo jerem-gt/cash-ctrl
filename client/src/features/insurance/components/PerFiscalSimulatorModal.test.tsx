@@ -13,8 +13,8 @@ function renderModal(onClose = vi.fn()) {
 }
 
 async function waitForYearData() {
-  // Attend que le barème soit chargé — abattement_min 2026 (barème par défaut en 2026)
-  expect(await screen.findByText(/509/)).toBeInTheDocument();
+  // Attend que le barème soit chargé — abattement_min 2026 (dernière année des fixtures)
+  expect(await screen.findByText(/520/)).toBeInTheDocument();
 }
 
 async function fillAndCompute(revenu: string, versement: string) {
@@ -174,8 +174,8 @@ describe('PerFiscalSimulatorModal', () => {
   it('affiche les abattements min/max du barème sélectionné', async () => {
     renderModal();
     await waitForYearData();
-    // abattement_max 2026 = 14 555€
-    expect(screen.getByText(/14.*555/)).toBeInTheDocument();
+    // abattement_max 2026 = 14 875 €
+    expect(screen.getByText(/14.*875/)).toBeInTheDocument();
   });
 
   it('le bouton Modifier permet de revenir au formulaire', async () => {
@@ -231,14 +231,14 @@ describe('PerFiscalSimulatorModal', () => {
     renderModal();
     await screen.findByText('Simulateur fiscal PER');
     await waitForYearData();
-    // Revenu 50 000€ → plafond base ≈ 4 806€, versement 6 000€ → dépassement
+    // Revenu 50 000€ → plafond base ≈ 4 710€, versement 6 000€ → dépassement
     await user.type(screen.getByLabelText(/revenu brut annuel/i), '50000');
     await user.type(screen.getByLabelText(/versement per prévu/i), '6000');
     await navigateToResults(user);
     expect(await screen.findByText(/dépasse le plafond déductible/i)).toBeInTheDocument();
     // Retour au formulaire pour saisir le report
     await user.click(screen.getByRole('button', { name: /modifier/i }));
-    // Report non utilisé revenus 2025 = 2 000€ → plafondTotal ≈ 6 806€ → plus de dépassement
+    // Report non utilisé revenus 2025 = 2 000€ → plafondTotal ≈ 6 710€ → plus de dépassement
     const reportN1 = screen.getByLabelText(/non utilisé — revenus 2025/i);
     await user.clear(reportN1);
     await user.type(reportN1, '2000');
@@ -268,6 +268,20 @@ describe('PerFiscalSimulatorModal', () => {
     // "Base — revenus 2025" apparaît dans le détail du plafond (résultats) ET
     // dans le formulaire CSS-hidden mais toujours présent dans le DOM
     expect(screen.getAllByText(/base — revenus 2025/i).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('signale un barème provisoire', async () => {
+    server.use(
+      http.get('/api/tax/years', () => HttpResponse.json([2025])),
+      http.get('/api/tax/:year', () =>
+        HttpResponse.json({
+          ...TAX_YEAR_DATA_2025,
+          params: { ...TAX_YEAR_DATA_2025.params, is_provisional: true },
+        }),
+      ),
+    );
+    renderModal();
+    expect(await screen.findByText(/barème provisoire/i)).toHaveTextContent('2025');
   });
 
   it('affiche un message de chargement tant que les barèmes ne sont pas disponibles', async () => {

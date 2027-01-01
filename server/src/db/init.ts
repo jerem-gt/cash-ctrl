@@ -111,6 +111,12 @@ const MIGRATIONS: readonly Migration[] = [
     `),
   // Disponibilité de l'épargne par type de compte ; NULL = à renseigner par l'utilisateur
   (db) => db.exec('ALTER TABLE account_types ADD COLUMN availability TEXT;'),
+  // Barème provisoire ; colonne déjà là si initSchema vient de créer la table (base d'avant les barèmes)
+  (db) => {
+    const columns = db.pragma('table_info(tax_year_params)') as Array<{ name: string }>;
+    if (columns.some((c) => c.name === 'is_provisional')) return;
+    db.exec('ALTER TABLE tax_year_params ADD COLUMN is_provisional INTEGER NOT NULL DEFAULT 0;');
+  },
 ];
 
 /** Retire les diacritiques (accents) d'une chaîne ; null-safe pour usage direct en fonction SQLite. */

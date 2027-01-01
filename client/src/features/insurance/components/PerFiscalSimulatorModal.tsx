@@ -252,6 +252,11 @@ export function PerFiscalSimulatorModal({ onClose, operations }: Readonly<Props>
                   </option>
                 ))}
               </Select>
+              {yearData?.params.is_provisional && (
+                <p className="text-[10px] text-content-muted mt-1">
+                  {t('per_simulator.provisional_scale', { year: yearData.year })}
+                </p>
+              )}
             </FormGroup>
           </div>
 

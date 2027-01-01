@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { seedTaxData } from '../../db/seeds/tax.seed.js';
 import { createTestContext, type TestContext } from '../../tests/helpers/testApp.js';
+import type { TaxYearData } from './tax.types.js';
 
 describe('/api/tax', () => {
   let ctx: TestContext;
@@ -50,30 +52,38 @@ describe('/api/tax', () => {
       expect(res.body.brackets).toHaveLength(5);
     });
 
-    it('retourne les bonnes bornes de tranches pour 2024', async () => {
-      const res = await ctx.agent.get('/api/tax/2024');
-      const brackets = res.body.brackets;
-      expect(brackets[0]).toMatchObject({ min_income: 0, max_income: 11294, rate: 0 });
-      expect(brackets[1]).toMatchObject({ min_income: 11294, max_income: 28797, rate: 11 });
-      expect(brackets[2]).toMatchObject({ min_income: 28797, max_income: 82341, rate: 30 });
-      expect(brackets[3]).toMatchObject({ min_income: 82341, max_income: 177106, rate: 41 });
-      expect(brackets[4]).toMatchObject({ min_income: 177106, max_income: null, rate: 45 });
-    });
+    it.each([
+      [2024, [11497, 29315, 83823, 180294], 504, 14426, 43992, false],
+      [2025, [11600, 29579, 84577, 181917], 509, 14555, 46368, false],
+      [2026, [11855, 30230, 86438, 185919], 520, 14875, 47100, false],
+      // Barème des revenus 2027 pas encore voté : celui de 2026 sert d'estimation
+      [2027, [11855, 30230, 86438, 185919], 520, 14875, 48060, true],
+    ])(
+      'revenus %i : barème voté en fin d’année et PASS de l’année précédente',
+      async (year, thresholds, min, max, pass, is_provisional) => {
+        const res = await ctx.agent.get(`/api/tax/${year}`);
+        expect(res.status).toBe(200);
+        const { brackets, params } = res.body as TaxYearData;
+        expect(brackets.map((b) => b.min_income)).toEqual([0, ...thresholds]);
+        expect(brackets.map((b) => b.max_income)).toEqual([...thresholds, null]);
+        expect(brackets.map((b) => b.rate)).toEqual([0, 11, 30, 41, 45]);
+        expect(params).toMatchObject({
+          abattement_rate: 0.1,
+          abattement_min: min,
+          abattement_max: max,
+          pass,
+          is_provisional,
+        });
+      },
+    );
 
-    it("retourne les paramètres d'abattement pour 2024", async () => {
-      const res = await ctx.agent.get('/api/tax/2024');
-      const params = res.body.params;
-      expect(params.abattement_rate).toBeCloseTo(0.1);
-      expect(params.abattement_min).toBe(448);
-      expect(params.abattement_max).toBe(13522);
-      expect(params.pass).toBe(46368);
-    });
-
-    it('retourne les données fiscales pour 2025', async () => {
-      const res = await ctx.agent.get('/api/tax/2025');
-      expect(res.status).toBe(200);
-      expect(res.body.year).toBe(2025);
-      expect(res.body.brackets[0]).toMatchObject({ min_income: 0, max_income: 11497, rate: 0 });
+    it('le seed corrige les valeurs déjà en base sans les dupliquer', async () => {
+      ctx.db.prepare('UPDATE tax_year_params SET pass_cents = 1 WHERE year = 2026').run();
+      ctx.db.prepare('UPDATE tax_brackets SET min_income_cents = 7 WHERE year = 2026').run();
+      seedTaxData(ctx.db);
+      const { brackets, params } = (await ctx.agent.get('/api/tax/2026')).body as TaxYearData;
+      expect(params.pass).toBe(47100);
+      expect(brackets.map((b) => b.min_income)).toEqual([0, 11855, 30230, 86438, 185919]);
     });
 
     it('retourne 404 pour une année sans barème', async () => {

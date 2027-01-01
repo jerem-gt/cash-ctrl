@@ -124,6 +124,7 @@ export interface TaxYearParams {
   abattement_min: number;
   abattement_max: number;
   pass: number;
+  is_provisional: boolean;
   created_at: string;
 }
 

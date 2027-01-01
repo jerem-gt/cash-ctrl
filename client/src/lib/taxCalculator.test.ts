@@ -11,6 +11,7 @@ const YEAR_DATA_2025: TaxYearData = {
     abattement_min: 495,
     abattement_max: 14171,
     pass: 47100,
+    is_provisional: false,
     created_at: '',
   },
   brackets: [
