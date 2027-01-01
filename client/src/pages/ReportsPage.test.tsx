@@ -177,6 +177,40 @@ describe('ReportsPage — comparaison annuelle', () => {
     expect(await screen.findByText('Comparaison des catégories')).toBeInTheDocument();
   });
 
+  it('passe toutes les sections à trois années, le mensuel en bilan', async () => {
+    // Années où le PEA de test a des rendements
+    server.use(http.get('/api/stats/report-years', () => HttpResponse.json([2026, 2023, 2022])));
+    const user = userEvent.setup();
+    renderWithProviders(<ReportsPage />);
+    await screen.findByText('Revenus vs dépenses');
+    await screen.findByRole('option', { name: '2026' });
+    await user.selectOptions(screen.getByDisplayValue(String(new Date().getFullYear())), '2026');
+    await compareWith(user, 2023, 2022);
+    expect(await screen.findByText('Bilan mensuel')).toBeInTheDocument();
+    expect(screen.queryByText('Revenus vs dépenses')).not.toBeInTheDocument();
+    // 4 en-têtes : libellé et trois années, sans colonne d'écart (patrimoine exclu, ses années de test diffèrent)
+    for (const header of ['Catégorie', 'Compte']) {
+      const table = screen.getByRole('columnheader', { name: header }).closest('table')!;
+      expect(within(table).getAllByRole('columnheader')).toHaveLength(4);
+    }
+  });
+
+  it("signale une année comparée qui n'a pas pu être chargée", async () => {
+    server.use(
+      http.get('/api/stats/report', ({ request }) =>
+        new URL(request.url).searchParams.get('year') === '2025'
+          ? HttpResponse.json({}, { status: 500 })
+          : HttpResponse.json(REPORT_DATA),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<ReportsPage />);
+    await screen.findByText('Bilan');
+    await compareWith(user, 2025);
+    expect(await screen.findByRole('alert')).toHaveTextContent('2025');
+    expect(screen.queryByText('Récapitulatif')).not.toBeInTheDocument();
+  });
+
   it('réinitialise compareYear si on sélectionne la même année dans le filtre', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ReportsPage />);

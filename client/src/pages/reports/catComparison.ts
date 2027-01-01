@@ -2,28 +2,21 @@
 export type CatRow = {
   category: string;
   categoryId?: number | null;
-  current: number;
-  compare: number;
-  delta: number;
+  /** Un montant par année, année principale en premier. */
+  amounts: number[];
 };
 
 type CatAmount = { category_id?: number | null; category: string; amount: number };
 
-export function buildCatComparison(
-  current: CatAmount[],
-  compare: CatAmount[] | undefined,
-): CatRow[] {
-  const currentMap = new Map(current.map((c) => [c.category, c.amount]));
-  const idMap = new Map(current.map((c) => [c.category, c.category_id]));
-  const compareMap = new Map((compare ?? []).map((c) => [c.category, c.amount]));
-  const allCats = new Set([...currentMap.keys(), ...compareMap.keys()]);
-  return Array.from(allCats)
-    .map((cat) => ({
-      category: cat,
-      categoryId: idMap.get(cat),
-      current: currentMap.get(cat) ?? 0,
-      compare: compareMap.get(cat) ?? 0,
-      delta: (currentMap.get(cat) ?? 0) - (compareMap.get(cat) ?? 0),
+/** Fusionne les catégories de plusieurs années (principale en premier), triées sur la principale. */
+export function buildCatComparison(byYear: CatAmount[][]): CatRow[] {
+  const maps = byYear.map((rows) => new Map(rows.map((c) => [c.category, c])));
+  const categories = new Set(byYear.flat().map((c) => c.category));
+  return Array.from(categories)
+    .map((category) => ({
+      category,
+      categoryId: maps[0].get(category)?.category_id,
+      amounts: maps.map((m) => m.get(category)?.amount ?? 0),
     }))
-    .sort((a, b) => b.current - a.current);
+    .sort((a, b) => b.amounts[0] - a.amounts[0]);
 }

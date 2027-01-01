@@ -6,6 +6,7 @@ import { categoryLabel } from '@/lib/categoryLabel';
 import { fmt } from '@/lib/format';
 
 import type { CatRow } from './catComparison';
+import { DeltaCell, DeltaHeader } from './DeltaCell';
 
 export { buildCatComparison, type CatRow } from './catComparison';
 
@@ -13,8 +14,8 @@ interface CategoryComparisonCardProps {
   catTab: 'expense' | 'income';
   setCatTab: (tab: 'expense' | 'income') => void;
   mergedCatData: { expense: CatRow[]; income: CatRow[] };
-  year: number;
-  compareYear: number;
+  /** Année principale en premier, puis les années comparées. */
+  years: number[];
   accountId?: number;
 }
 
@@ -22,8 +23,7 @@ export function CategoryComparisonCard({
   catTab,
   setCatTab,
   mergedCatData,
-  year,
-  compareYear,
+  years,
   accountId,
 }: Readonly<CategoryComparisonCardProps>) {
   const { t } = useTranslation('reports');
@@ -45,25 +45,23 @@ export function CategoryComparisonCard({
           </button>
         ))}
       </div>
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-content-faint border-b border-line-subtle">
-            <th className="font-medium pb-2">{t('col_category')}</th>
-            <th className="font-medium pb-2 text-right">{year}</th>
-            <th className="font-medium pb-2 text-right">{compareYear}</th>
-            <th className="font-medium pb-2 text-right">{t('col_delta')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {mergedCatData[catTab].map(({ category, categoryId, current, compare, delta }) => {
-            const isGood = catTab === 'expense' ? delta <= 0 : delta >= 0;
-            let catDeltaColor = 'text-content-muted';
-            if (delta !== 0) {
-              catDeltaColor = isGood ? 'text-success' : 'text-danger';
-            }
-            return (
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-content-faint border-b border-line-subtle">
+              <th className="sticky left-0 bg-surface font-medium pb-2">{t('col_category')}</th>
+              {years.map((y) => (
+                <th key={y} className="font-medium pb-2 pl-4 text-right">
+                  {y}
+                </th>
+              ))}
+              <DeltaHeader yearCount={years.length} />
+            </tr>
+          </thead>
+          <tbody>
+            {mergedCatData[catTab].map(({ category, categoryId, amounts }) => (
               <tr key={category} className="border-b border-line-subtle last:border-0">
-                <td className="py-2 text-content-secondary truncate max-w-[8rem]">
+                <td className="sticky left-0 bg-surface py-2 pr-3 text-content-secondary truncate max-w-[8rem]">
                   <MaybeLink
                     to={
                       categoryId === undefined
@@ -71,7 +69,7 @@ export function CategoryComparisonCard({
                         : categoryTransactionsUrl({
                             type: catTab,
                             categoryId,
-                            range: yearRange(year),
+                            range: yearRange(years[0]),
                             accountId,
                           })
                     }
@@ -79,19 +77,20 @@ export function CategoryComparisonCard({
                     {categoryLabel(category)}
                   </MaybeLink>
                 </td>
-                <td className="py-2 text-right tabular-nums text-content-secondary font-medium">
-                  {fmt(current)}
-                </td>
-                <td className="py-2 text-right tabular-nums text-content-muted">{fmt(compare)}</td>
-                <td className={`py-2 text-right tabular-nums font-medium ${catDeltaColor}`}>
-                  {delta >= 0 ? '+' : ''}
-                  {fmt(delta)}
-                </td>
+                {years.map((y, i) => (
+                  <td
+                    key={y}
+                    className={`py-2 pl-4 text-right tabular-nums ${i === 0 ? 'text-content-secondary font-medium' : 'text-content-muted'}`}
+                  >
+                    {fmt(amounts[i])}
+                  </td>
+                ))}
+                <DeltaCell values={amounts} positiveIsGood={catTab === 'income'} />
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

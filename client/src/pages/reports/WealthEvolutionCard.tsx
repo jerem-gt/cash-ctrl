@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, Skeleton } from '@/components/ui';
 import { fmt } from '@/lib/format';
 
+import { DeltaCell, DeltaHeader, signColor, signed } from './DeltaCell';
 import {
   buildWealthRows,
   type WealthDetail,
@@ -38,29 +39,6 @@ const SAVINGS_LABELS = {
 } as const;
 
 const STICKY_CELL = 'sticky left-0 bg-surface py-2 pr-3 text-left';
-
-function signed(value: number): string {
-  // Arrondi d'abord : évite « -0 € » et « +0 € »
-  const rounded = Math.round(value) + 0;
-  return rounded > 0 ? `+${fmt(rounded)}` : fmt(rounded);
-}
-
-function signColor(value: number): string {
-  const rounded = Math.round(value);
-  if (rounded === 0) return 'text-content-muted';
-  return rounded > 0 ? 'text-success' : 'text-danger';
-}
-
-/** Écart entre les deux années affichées, colonne absente au-delà. */
-function DeltaCell({ values }: Readonly<{ values: number[] }>) {
-  if (values.length !== 2) return null;
-  const delta = values[0] - values[1];
-  return (
-    <td className={`py-2 pl-4 text-right tabular-nums font-medium ${signColor(delta)}`}>
-      {signed(delta)}
-    </td>
-  );
-}
 
 function ValueCells({
   years,
@@ -196,11 +174,7 @@ export function WealthEvolutionCard({ data }: Readonly<WealthEvolutionCardProps>
                   {y.is_ytd && <span className="ml-1 text-[10px]">YTD</span>}
                 </th>
               ))}
-              {years.length === 2 && (
-                <th scope="col" className="font-medium pb-2 pl-4 text-right">
-                  {t('col_delta')}
-                </th>
-              )}
+              <DeltaHeader yearCount={years.length} />
             </tr>
           </thead>
           <tbody>

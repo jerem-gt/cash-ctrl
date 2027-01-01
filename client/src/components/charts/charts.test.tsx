@@ -9,6 +9,7 @@ import ForecastAreaChart, {
   formatDateShort,
 } from './ForecastAreaChart';
 import IncomeExpenseBarChart from './IncomeExpenseBarChart';
+import MonthlyBalanceLineChart from './MonthlyBalanceLineChart';
 import NetBalanceLineChart from './NetBalanceLineChart';
 import PatrimonyBarChart from './PatrimonyBarChart';
 import WealthChangeBarChart from './WealthChangeBarChart';
@@ -46,6 +47,22 @@ describe('charts', () => {
   it('monte NetBalanceLineChart sans planter avec total négatif', () => {
     const data = [{ year: '2025', liquidites: 300, prets: -800, _total: -500 }];
     const { container } = render(<NetBalanceLineChart data={data} label="Solde net" />);
+    expect(container).toBeInTheDocument();
+  });
+
+  it('monte MonthlyBalanceLineChart sans planter avec un mois à venir', () => {
+    const { container } = render(
+      <MonthlyBalanceLineChart
+        data={[
+          { month: 'janv', '2027': 100, '2026': -50 },
+          { month: 'févr', '2027': null, '2026': 80 },
+        ]}
+        series={[
+          { key: '2027', color: '#abc' },
+          { key: '2026', color: '#def' },
+        ]}
+      />,
+    );
     expect(container).toBeInTheDocument();
   });
 

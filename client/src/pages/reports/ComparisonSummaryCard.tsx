@@ -1,83 +1,74 @@
+import type { ReportData } from '@cashctrl/types';
 import { useTranslation } from 'react-i18next';
 
 import { Card } from '@/components/ui';
 import { fmt } from '@/lib/format';
 
-interface ComparisonSummaryCardProps {
+import { DeltaCell, DeltaHeader } from './DeltaCell';
+
+interface YearTotals extends Pick<ReportData, 'income_total' | 'expense_total'> {
   year: number;
-  compareYear: number;
-  incomeTotal: number;
-  expenseTotal: number;
-  bilan: number;
-  compareReport: { income_total: number; expense_total: number };
 }
 
-export function ComparisonSummaryCard({
-  year,
-  compareYear,
-  incomeTotal,
-  expenseTotal,
-  bilan,
-  compareReport,
-}: Readonly<ComparisonSummaryCardProps>) {
+interface ComparisonSummaryCardProps {
+  /** Année principale en premier, puis les années comparées. */
+  totals: YearTotals[];
+}
+
+export function ComparisonSummaryCard({ totals }: Readonly<ComparisonSummaryCardProps>) {
   const { t } = useTranslation('reports');
-  const compareBilan = compareReport.income_total - compareReport.expense_total;
+  const rows = [
+    {
+      label: t('summary_income'),
+      values: totals.map((y) => y.income_total),
+      positiveIsGood: true,
+    },
+    {
+      label: t('summary_expense'),
+      values: totals.map((y) => y.expense_total),
+      positiveIsGood: false,
+    },
+    {
+      label: t('summary_balance'),
+      values: totals.map((y) => y.income_total - y.expense_total),
+      positiveIsGood: true,
+    },
+  ];
   return (
-    <Card className="overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-content-faint border-b border-line-subtle">
-            <th className="font-medium pb-2" />
-            <th className="font-medium pb-2 text-right">{year}</th>
-            <th className="font-medium pb-2 text-right">{compareYear}</th>
-            <th className="font-medium pb-2 text-right">{t('col_delta')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(
-            [
-              {
-                label: t('summary_income'),
-                cur: incomeTotal,
-                cmp: compareReport.income_total,
-                positiveIsGood: true,
-              },
-              {
-                label: t('summary_expense'),
-                cur: expenseTotal,
-                cmp: compareReport.expense_total,
-                positiveIsGood: false,
-              },
-              {
-                label: t('summary_balance'),
-                cur: bilan,
-                cmp: compareBilan,
-                positiveIsGood: true,
-              },
-            ] as const
-          ).map(({ label, cur, cmp, positiveIsGood }) => {
-            const delta = cur - cmp;
-            let deltaColor = 'text-content-muted';
-            if (delta !== 0) {
-              const isGood = positiveIsGood ? delta > 0 : delta < 0;
-              deltaColor = isGood ? 'text-success' : 'text-danger';
-            }
-            return (
+    <Card>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-content-faint border-b border-line-subtle">
+              <td className="sticky left-0 bg-surface pb-2" />
+              {totals.map(({ year }) => (
+                <th key={year} className="font-medium pb-2 pl-4 text-right">
+                  {year}
+                </th>
+              ))}
+              <DeltaHeader yearCount={totals.length} />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ label, values, positiveIsGood }) => (
               <tr key={label} className="border-b border-line-subtle last:border-0">
-                <td className="py-2 text-content-muted font-medium">{label}</td>
-                <td className="py-2 text-right tabular-nums text-content-secondary font-medium">
-                  {fmt(cur)}
+                <td className="sticky left-0 bg-surface py-2 pr-3 text-content-muted font-medium">
+                  {label}
                 </td>
-                <td className="py-2 text-right tabular-nums text-content-muted">{fmt(cmp)}</td>
-                <td className={`py-2 text-right tabular-nums font-medium ${deltaColor}`}>
-                  {delta > 0 ? '+' : ''}
-                  {fmt(delta)}
-                </td>
+                {totals.map(({ year }, i) => (
+                  <td
+                    key={year}
+                    className={`py-2 pl-4 text-right tabular-nums ${i === 0 ? 'text-content-secondary font-medium' : 'text-content-muted'}`}
+                  >
+                    {fmt(values[i])}
+                  </td>
+                ))}
+                <DeltaCell values={values} positiveIsGood={positiveIsGood} />
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

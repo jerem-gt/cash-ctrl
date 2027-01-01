@@ -4,13 +4,14 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import type { IncomeExpenseDatum } from '@/components/charts/IncomeExpenseBarChart';
 import { Card, Empty, Metric, Skeleton } from '@/components/ui';
 import { AccountSelect } from '@/features/accounts/components/AccountSelect';
 import { categoryTransactionsUrl, yearRange } from '@/features/transactions/lib/txLinks';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
 import { useLogoMap } from '@/hooks/useLogoMap';
-import { useReport, useReportYears } from '@/hooks/useReport';
+import { useReport, useReports, useReportYears, type YearReport } from '@/hooks/useReport';
 import { useProfitability, useWealthEvolution } from '@/hooks/useStats';
 import { categoryColorMap } from '@/lib/colors';
 import { parseLocalDate } from '@/lib/dateUtils';
@@ -20,6 +21,7 @@ import { buildCatComparison, CategoryComparisonCard } from './reports/CategoryCo
 import { CategoryPieCard } from './reports/CategoryPieCard';
 import { CompareYearsSelect } from './reports/CompareYearsSelect';
 import { ComparisonSummaryCard } from './reports/ComparisonSummaryCard';
+import { MonthlyBalanceCard } from './reports/MonthlyBalanceCard';
 import { MonthlyChartCard } from './reports/MonthlyChartCard';
 import { SectionLabel } from './reports/SectionLabel';
 import { StockGainsCard } from './reports/StockGainsCard';
@@ -27,12 +29,61 @@ import { WealthEvolutionCard } from './reports/WealthEvolutionCard';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
+function toBarData({ monthly }: YearReport): IncomeExpenseDatum[] {
+  return monthly.map((m) => ({
+    month: fmtMonthShort(parseLocalDate(`${m.month}-01`)),
+    Revenus: m.income,
+    Depenses: m.expense,
+  }));
+}
+
+/** Revenus et dépenses jusqu'à deux années ; au-delà, une courbe de bilan par année. */
+function MonthlySection({ reports }: Readonly<{ reports: YearReport[] }>) {
+  const { t } = useTranslation('reports');
+  const [barData = [], compareBarData = []] = useMemo(() => reports.map(toBarData), [reports]);
+  if (reports.every((r) => r.monthly.every((m) => m.income <= 0 && m.expense <= 0))) {
+    return (
+      <Card>
+        <Empty>{t('no_data')}</Empty>
+      </Card>
+    );
+  }
+  if (reports.length > 2) {
+    return (
+      <>
+        <SectionLabel label={t('section_monthly_balance')} />
+        <MonthlyBalanceCard years={reports} />
+      </>
+    );
+  }
+  return (
+    <>
+      <SectionLabel label={t('section_monthly')} />
+      <MonthlyChartCard
+        barData={barData}
+        compareBarData={compareBarData}
+        compareYear={reports.at(1)?.year}
+      />
+    </>
+  );
+}
+
+/** Tient la place d'une section tant que toutes les années cochées ne sont pas chargées. */
+function SectionSkeleton({ label }: Readonly<{ label: string }>) {
+  return (
+    <>
+      <SectionLabel label={label} />
+      <Card>
+        <Skeleton className="h-44" />
+      </Card>
+    </>
+  );
+}
+
 export default function ReportsPage() {
   const { t } = useTranslation('reports');
   const [year, setYear] = useState(CURRENT_YEAR);
   const [compareYears, setCompareYears] = useState<number[]>([]);
-  // Les autres sections comparent la première année cochée
-  const compareYear = compareYears.at(0);
   const [catTab, setCatTab] = useState<'expense' | 'income'>('expense');
   const [accountValue, setAccountValue] = useState('');
 
@@ -51,11 +102,17 @@ export default function ReportsPage() {
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.closed_at), [accounts]);
   const accountId = accountValue === '' ? undefined : Number(accountValue);
   const { data: report, isLoading } = useReport(year, accountId);
-  const { data: compareReport } = useReport(
-    compareYear ?? year - 1,
-    accountId,
-    compareYear !== undefined,
+  const {
+    reports: compareReports,
+    isLoading: isCompareLoading,
+    failedYears,
+  } = useReports(compareYears, accountId);
+  // Année principale en premier, puis les années comparées
+  const reports = useMemo(
+    () => (report === undefined ? [] : [{ ...report, year }, ...compareReports]),
+    [report, year, compareReports],
   );
+  const isComparing = !isCompareLoading && reports.length > 1;
 
   const handleYearChange = (newYear: number) => {
     setYear(newYear);
@@ -63,16 +120,6 @@ export default function ReportsPage() {
   };
 
   const colorMap = useMemo(() => categoryColorMap(categories), [categories]);
-
-  const barData = useMemo(
-    () =>
-      (report?.monthly ?? []).map((m) => ({
-        month: fmtMonthShort(parseLocalDate(`${m.month}-01`)),
-        Revenus: m.income,
-        Depenses: m.expense,
-      })),
-    [report],
-  );
 
   const { expense: expenseCatData, income: incomeCatData } = useMemo(() => {
     const toCatData = (rows: CategoryAmount[], type: TransactionType) =>
@@ -93,49 +140,31 @@ export default function ReportsPage() {
     };
   }, [report, colorMap, year, accountId]);
 
-  const compareBarData = useMemo(
-    () =>
-      (compareReport?.monthly ?? []).map((m) => ({
-        month: fmtMonthShort(parseLocalDate(`${m.month}-01`)),
-        Revenus: m.income,
-        Depenses: m.expense,
-      })),
-    [compareReport],
-  );
-
   const mergedCatData = useMemo(
     () => ({
-      expense: buildCatComparison(
-        report?.expense_by_category ?? [],
-        compareReport?.expense_by_category,
-      ),
-      income: buildCatComparison(
-        report?.income_by_category ?? [],
-        compareReport?.income_by_category,
-      ),
+      expense: buildCatComparison(reports.map((r) => r.expense_by_category)),
+      income: buildCatComparison(reports.map((r) => r.income_by_category)),
     }),
-    [report, compareReport],
+    [reports],
   );
 
-  const stockGains = useMemo(() => {
-    const investment = profitabilityData.filter((p) => p.envelope_type === 'investment');
-    const filtered =
-      accountId === undefined ? investment : investment.filter((p) => p.account_id === accountId);
-    return filtered.flatMap((p) => {
-      const yr = p.yearly_returns.find((r) => r.year === String(year));
-      if (!yr) return [];
-      const cmpYr =
-        compareYear === undefined
-          ? undefined
-          : p.yearly_returns.find((r) => r.year === String(compareYear));
-      return [{ account_id: p.account_id, account_name: p.account_name, ...yr, compare: cmpYr }];
-    });
-  }, [profitabilityData, year, compareYear, accountId]);
+  const selectedYears = [year, ...compareYears];
+  const stockGains = profitabilityData
+    .filter(
+      (p) =>
+        p.envelope_type === 'investment' && (accountId === undefined || p.account_id === accountId),
+    )
+    .map(({ account_id, account_name, yearly_returns }) => ({
+      account_id,
+      account_name,
+      returns: selectedYears.map((y) => yearly_returns.find((r) => r.year === String(y))),
+    }))
+    .filter(({ returns }) => returns.some((r) => r !== undefined));
 
   // Patrimoine global : sans objet quand un seul compte est filtré
   const wealthYears =
     accountId === undefined
-      ? [year, ...compareYears].flatMap((y) => wealthEvolution.find((e) => e.year === y) ?? [])
+      ? selectedYears.flatMap((y) => wealthEvolution.find((e) => e.year === y) ?? [])
       : [];
 
   const incomeTotal = report?.income_total ?? 0;
@@ -199,6 +228,12 @@ export default function ReportsPage() {
         </div>
       </div>
 
+      {failedYears.length > 0 && (
+        <p role="alert" className="text-sm text-danger">
+          {t('compare_failed', { years: failedYears.join(', ') })}
+        </p>
+      )}
+
       {isLoading ? (
         <div className="space-y-5 animate-pulse">
           <div className="grid grid-cols-3 gap-3">
@@ -245,33 +280,18 @@ export default function ReportsPage() {
             </>
           )}
 
-          {compareYear !== undefined && compareReport && (
+          {isCompareLoading && <SectionSkeleton label={t('section_summary')} />}
+          {isComparing && (
             <>
               <SectionLabel label={t('section_summary')} />
-              <ComparisonSummaryCard
-                year={year}
-                compareYear={compareYear}
-                incomeTotal={incomeTotal}
-                expenseTotal={expenseTotal}
-                bilan={bilan}
-                compareReport={compareReport}
-              />
+              <ComparisonSummaryCard totals={reports} />
             </>
           )}
 
-          {barData.some((d) => d.Revenus > 0 || d.Depenses > 0) ? (
-            <>
-              <SectionLabel label={t('section_monthly')} />
-              <MonthlyChartCard
-                barData={barData}
-                compareBarData={compareBarData}
-                compareYear={compareYear}
-              />
-            </>
+          {isCompareLoading ? (
+            <SectionSkeleton label={t('section_monthly')} />
           ) : (
-            <Card>
-              <Empty>{t('no_data')}</Empty>
-            </Card>
+            <MonthlySection reports={reports} />
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -289,15 +309,15 @@ export default function ReportsPage() {
             />
           </div>
 
-          {compareYear !== undefined && compareReport && (
+          {isCompareLoading && <SectionSkeleton label={t('section_cat_comparison')} />}
+          {isComparing && (
             <>
               <SectionLabel label={t('section_cat_comparison')} />
               <CategoryComparisonCard
                 catTab={catTab}
                 setCatTab={setCatTab}
                 mergedCatData={mergedCatData}
-                year={year}
-                compareYear={compareYear}
+                years={reports.map((r) => r.year)}
                 accountId={accountId}
               />
             </>
@@ -306,7 +326,7 @@ export default function ReportsPage() {
           {stockGains.length > 0 && (
             <>
               <SectionLabel label={t('section_stock_gains')} />
-              <StockGainsCard stockGains={stockGains} year={year} compareYear={compareYear} />
+              <StockGainsCard stockGains={stockGains} years={selectedYears} />
             </>
           )}
         </>
