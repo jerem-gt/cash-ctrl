@@ -70,7 +70,9 @@ interface CloseSeries {
   closes: Array<{ timestamp: number; close: number }>;
 }
 
-/** Clôtures Yahoo Finance, ou null si indisponibles (donnée facultative, échec silencieux). */
+const NO_CLOSES: CloseSeries = { currency: 'EUR', gmtOffset: 0, closes: [] };
+
+/** Clôtures Yahoo Finance, vides si le titre y est inconnu, ou null en cas d'échec passager. */
 async function fetchCloses(ticker: string, params: string): Promise<CloseSeries | null> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?${params}`;
@@ -78,6 +80,8 @@ async function fetchCloses(ticker: string, params: string): Promise<CloseSeries 
       headers: { 'User-Agent': 'cashctrl/1.0' },
       signal: AbortSignal.timeout(15_000),
     });
+    // Titre radié ou inconnu : réponse définitive, à ne pas redemander
+    if (res.status === 404) return NO_CLOSES;
     if (!res.ok) return null;
 
     const data = (await res.json()) as {
@@ -92,7 +96,7 @@ async function fetchCloses(ticker: string, params: string): Promise<CloseSeries 
 
     const result = data.chart?.result?.[0];
     const rawCloses = result?.indicators?.quote?.[0]?.close;
-    if (!result?.timestamp || !rawCloses) return null;
+    if (!result?.timestamp || !rawCloses) return NO_CLOSES;
 
     const closes: CloseSeries['closes'] = [];
     for (const [i, timestamp] of result.timestamp.entries()) {
@@ -114,7 +118,9 @@ export async function fetchAndStorePriceHistory(
   repo: PriceHistoryRepository,
   ticker: string,
 ): Promise<boolean> {
-  const series = await fetchCloses(ticker, 'interval=1mo&range=10y');
+  // Bornes explicites : avec range=max, Yahoo ignore interval=1mo (bougies trimestrielles)
+  const to = Math.floor(Date.now() / 1000);
+  const series = await fetchCloses(ticker, `interval=1mo&period1=0&period2=${to}`);
   if (!series) return false;
   const lastYear = new Date().getFullYear() - 1;
 
@@ -162,13 +168,12 @@ export async function saveYearEndPrice(
   ]);
 }
 
-/** Complète l'historique d'un titre : années passées au premier appel, puis chaque 31/12. */
+/** Charge l'historique d'un titre qui n'en a pas, puis son dernier 31/12. */
 export async function ensurePriceHistory(
   repo: PriceHistoryRepository,
   ticker: string,
 ): Promise<void> {
-  // Après un échec, rien n'est enregistré : les années passées seront redemandées
-  if (!repo.hasPriceHistory(ticker) && !(await fetchAndStorePriceHistory(repo, ticker))) return;
+  if (!repo.hasPriceHistory(ticker)) await fetchAndStorePriceHistory(repo, ticker);
   await saveYearEndPrice(repo, ticker);
 }
 
@@ -258,23 +263,53 @@ export async function refreshUserPrices(db: Database, userId: number): Promise<v
   await refreshTickers(stocksRepo, stocksRepo.getTickersForUser(userId));
 }
 
-/** Enregistre le cours du 31/12 dernier de chaque titre détenu ce jour-là, tous utilisateurs confondus. */
-export async function saveYearEndPrices(db: Database): Promise<void> {
+/** Titres détenus à un 31/12 antérieur à `lastYear` dont le cours n'est pas enregistré. */
+function tickersMissingPastPrice(
+  stocksRepo: ReturnType<typeof createStocksRepo>,
+  lastYear: number,
+): Set<string> {
+  const missing = new Set<string>();
+  const firstYear = stocksRepo.getFirstOperationYear() ?? lastYear;
+  for (let year = firstYear; year < lastYear; year++) {
+    const yearEnd = `${year}-12-31`;
+    for (const ticker of stocksRepo.getTickersHeldAt(yearEnd)) {
+      if (!stocksRepo.hasPriceAt(ticker, yearEnd)) missing.add(ticker);
+    }
+  }
+  return missing;
+}
+
+/** Enregistre le cours de chaque 31/12 où un titre était détenu, tous utilisateurs confondus. */
+export async function saveYearEndPrices(
+  db: Database,
+  loadedHistories: Set<string> = new Set(),
+): Promise<void> {
   const stocksRepo = createStocksRepo(db);
-  const held = stocksRepo.getTickersHeldAt(`${new Date().getFullYear() - 1}-12-31`);
-  await mapInBatches(held, REFRESH_BATCH_SIZE, (ticker) => ensurePriceHistory(stocksRepo, ticker));
+  const lastYear = new Date().getFullYear() - 1;
+
+  // Un historique déjà obtenu n'est pas redemandé : Yahoo n'a pas le cours manquant
+  const toLoad = [...tickersMissingPastPrice(stocksRepo, lastYear)].filter(
+    (t) => !loadedHistories.has(t),
+  );
+  await mapInBatches(toLoad, REFRESH_BATCH_SIZE, async (ticker) => {
+    if (await fetchAndStorePriceHistory(stocksRepo, ticker)) loadedHistories.add(ticker);
+  });
+
+  const held = stocksRepo.getTickersHeldAt(`${lastYear}-12-31`);
+  await mapInBatches(held, REFRESH_BATCH_SIZE, (ticker) => saveYearEndPrice(stocksRepo, ticker));
 }
 
 export function startPriceRefreshInterval(
   db: Database,
   intervalMs = 30 * 60 * 1000,
 ): NodeJS.Timeout {
+  const loadedHistories = new Set<string>();
   const saveYearEnd = () => {
-    saveYearEndPrices(db).catch((err: unknown) => {
+    saveYearEndPrices(db, loadedHistories).catch((err: unknown) => {
       logger.error(`Year-end price error: ${String(err)}`);
     });
   };
-  // Dès le démarrage : rattrape un 31/12 passé serveur éteint
+  // Dès le démarrage : rattrape les 31/12 manquants
   saveYearEnd();
   return setInterval(() => {
     saveYearEnd();

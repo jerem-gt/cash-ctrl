@@ -99,6 +99,11 @@ export function createStocksRepo(db: Database) {
        )`,
     )
     .pluck();
+  const getFirstOperationYearStmt = db
+    .prepare<[], number | null>(
+      `SELECT CAST(strftime('%Y', MIN(date)) AS INTEGER) FROM stock_operations`,
+    )
+    .pluck();
   const getStockPriceStmt = db.prepare<{ ticker: string }, StockPrice>(`
     SELECT ticker, price, currency, name, fetched_at FROM stock_prices WHERE ticker = :ticker
   `);
@@ -404,6 +409,7 @@ export function createStocksRepo(db: Database) {
 
     getStockPrice: (ticker: string) => getStockPriceStmt.get({ ticker }) ?? undefined,
     getAllTickers: () => getAllTickersStmt.all(),
+    getFirstOperationYear: (): number | null => getFirstOperationYearStmt.get() ?? null,
     /** Titres détenus à une date, même vendus depuis, tous utilisateurs confondus. */
     getTickersHeldAt: (date: string): string[] => getTickersHeldAtStmt.all({ date }),
     getCachedTickers: (userId: number) =>

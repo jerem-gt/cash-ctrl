@@ -164,6 +164,12 @@ describe('fetchAndStorePriceHistory', () => {
 
     await fetchAndStorePriceHistory(repo, 'CW8.PA');
 
+    // range=max ferait ignorer interval=1mo par Yahoo
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/interval=1mo&period1=0&period2=\d+$/),
+      expect.anything(),
+    );
+
     expect(repo.insertPriceHistory).toHaveBeenCalledWith('CW8.PA', [
       { date: '2023-12-31', price: 20, currency: 'EUR' },
       { date: '2024-12-31', price: 31, currency: 'EUR' },
@@ -283,15 +289,99 @@ describe('saveYearEndPrices', () => {
     expect(priceAt('2026-12-31')).toBeCloseTo(6.394, 6);
   });
 
-  it("n'enregistre rien si les années passées n'ont pas pu être chargées", async () => {
-    db.prepare('DELETE FROM stock_price_history').run();
-    const fetchMock = vi.fn((url: string) =>
-      Promise.resolve({ ok: url.includes('interval=1d'), json: () => Promise.resolve(DAILY) }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    await saveYearEndPrices(db);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(createStocksRepo(db).getPriceHistory('DCAM.PA')).toEqual([]);
+  describe('années antérieures manquantes', () => {
+    const MONTHLY = {
+      chart: {
+        result: [
+          {
+            meta: { currency: 'EUR', gmtoffset: 3600 },
+            timestamp: [
+              utc('2023-11-30T23:00:00Z'),
+              utc('2024-11-30T23:00:00Z'),
+              utc('2025-11-30T23:00:00Z'),
+            ],
+            indicators: { quote: [{ close: [3, 4, 5] }] },
+          },
+        ],
+      },
+    };
+
+    function stubYahoo(monthlyOk = true) {
+      const fetchMock = vi.fn((url: string) => {
+        const monthly = url.includes('interval=1mo');
+        return Promise.resolve({
+          ok: !monthly || monthlyOk,
+          json: () => Promise.resolve(monthly ? MONTHLY : DAILY),
+        });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      return {
+        monthlyCalls: () =>
+          fetchMock.mock.calls.filter(([url]) => url.includes('interval=1mo')).length,
+      };
+    }
+
+    beforeEach(async () => {
+      const buy = await agent.post(`/api/stocks/${accountId}/buy`).send({
+        ticker: 'DCAM.PA',
+        quantity: 1,
+        price_per_share: 2,
+        fees: 0,
+        date: '2023-06-01',
+      });
+      expect(buy.status).toBe(201);
+    });
+
+    it('comble les années manquantes sans toucher aux cours enregistrés', async () => {
+      stubYahoo();
+      await saveYearEndPrices(db);
+      expect(priceAt('2023-12-31')).toBe(3);
+      expect(priceAt('2024-12-31')).toBe(4);
+      expect(priceAt('2025-12-31')).toBeCloseTo(5.421, 6);
+      expect(priceAt('2026-12-31')).toBeCloseTo(6.394, 6);
+    });
+
+    it('couvre un titre vendu depuis longtemps, même sur un compte clôturé', async () => {
+      db.prepare("UPDATE stock_operations SET ticker = 'OLD.PA', date = '2024-01-02'").run();
+      db.prepare(
+        `INSERT INTO stock_operations (user_id, account_id, ticker, type, quantity, price_per_share, fees, date)
+         SELECT user_id, account_id, ticker, 'sell', SUM(quantity), 4, 0, '2025-03-01' FROM stock_operations`,
+      ).run();
+      db.prepare("UPDATE accounts SET closed_at = '2025-04-01' WHERE id = ?").run(accountId);
+      stubYahoo();
+      await saveYearEndPrices(db);
+      const history = createStocksRepo(db).getPriceHistory('OLD.PA');
+      expect(history.find((entry) => entry.date === '2024-12-31')?.price).toBe(4);
+      expect(history.some((entry) => entry.date === '2026-12-31')).toBe(false);
+    });
+
+    it('ne redemande pas un titre radié (404 Yahoo)', async () => {
+      const fetchMock = vi
+        .fn<(url: string) => Promise<unknown>>()
+        .mockResolvedValue({ ok: false, status: 404 });
+      vi.stubGlobal('fetch', fetchMock);
+      const loaded = new Set<string>();
+      await saveYearEndPrices(db, loaded);
+      await saveYearEndPrices(db, loaded);
+      const monthly = fetchMock.mock.calls.filter(([url]) => url.includes('interval=1mo'));
+      expect(monthly).toHaveLength(1);
+    });
+
+    it("redemande après un échec, mais pas un cours que Yahoo n'a pas", async () => {
+      const loaded = new Set<string>();
+      stubYahoo(false);
+      await saveYearEndPrices(db, loaded);
+      expect(priceAt('2024-12-31')).toBeUndefined();
+
+      const { monthlyCalls } = stubYahoo();
+      db.prepare("UPDATE stock_operations SET date = '2022-06-01' WHERE date = '2023-06-01'").run();
+      await saveYearEndPrices(db, loaded);
+      expect(priceAt('2024-12-31')).toBe(4);
+      expect(priceAt('2022-12-31')).toBeUndefined();
+
+      await saveYearEndPrices(db, loaded);
+      expect(monthlyCalls()).toBe(1);
+    });
   });
 
   it('réessaie au passage suivant quand Yahoo est indisponible', async () => {
