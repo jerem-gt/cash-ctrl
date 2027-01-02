@@ -5,7 +5,6 @@ import i18n from '@/i18n';
 
 import {
   accountDisplayBalance,
-  accountLedgerBalance,
   accountSeniority,
   bankSortOrderMap,
   defaultAccountTypeId,
@@ -34,7 +33,6 @@ function makeAccount(id: number, name: string, bank: string | null): Account {
     balance_stocks: 0,
     balance_insurance: 0,
     capital_restant_du: null,
-    capital_restant_du_all: null,
   };
 }
 
@@ -88,27 +86,6 @@ describe('accountSeniority', () => {
 });
 
 describe('accountDisplayBalance', () => {
-  const loan: Account = {
-    ...makeAccount(1, 'Prêt', 'BNP'),
-    envelope_type: 'loan',
-    balance: -8840,
-    capital_restant_du: 8392,
-  };
-
-  it('compte un prêt en cours pour son capital restant dû, sans les intérêts à venir', () => {
-    expect(accountDisplayBalance(loan)).toBe(-8392);
-    expect(accountLedgerBalance(loan)).toBe(-8840);
-  });
-
-  it('renvoie zéro (et non -0) pour un prêt remboursé', () => {
-    expect(accountDisplayBalance({ ...loan, balance: 0, capital_restant_du: 0 })).toBe(0);
-  });
-
-  it('garde le solde comptable pour un prêt clôturé par anticipation ou sans échéancier', () => {
-    expect(accountDisplayBalance({ ...loan, balance: 0, closed_at: '2026-12-31' })).toBe(0);
-    expect(accountDisplayBalance({ ...loan, capital_restant_du: null })).toBe(-8840);
-  });
-
   it('additionne espèces et titres, et prend la valeur des supports en assurance', () => {
     const base = { ...makeAccount(2, 'PEA', 'BNP'), balance: 100, balance_stocks: 50 };
     expect(accountDisplayBalance(base)).toBe(150);

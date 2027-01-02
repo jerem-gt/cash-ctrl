@@ -117,12 +117,7 @@ function generateForSchedule(
   })();
 }
 
-function generateLoanInstallments(
-  userId: number,
-  db: Db,
-  horizon: Date,
-  transfersRepo: ReturnType<typeof createTransfersRepo>,
-): void {
+function generateLoanInstallments(userId: number, db: Db, horizon: Date): void {
   const horizonStr = dateStr(horizon);
 
   const loansRepo = createLoansRepo(db);
@@ -133,19 +128,7 @@ function generateLoanInstallments(
     if (pending.length === 0) continue;
 
     db.transaction(() => {
-      for (const inst of pending) {
-        const desc = `Mensualité n°${inst.installment_number} — ${loan.account_name}`;
-
-        const transferTxs = transfersRepo.create(userId, {
-          amount: inst.total_amount,
-          date: inst.due_date,
-          description: desc,
-          from_account_id: loan.source_account_id,
-          to_account_id: loan.account_id,
-        });
-
-        loansRepo.updateInstallmentTxId(inst.id, transferTxs.income.id);
-      }
+      for (const inst of pending) loansRepo.payInstallment(userId, loan, inst);
     })();
   }
 }
@@ -168,7 +151,7 @@ export function generateScheduledTransactions(userId: number, database: Db): voi
     generateForSchedule(sched, horizon, database, txRepo, transfersRepo, scheduledRepo);
   }
 
-  generateLoanInstallments(userId, database, horizon, transfersRepo);
+  generateLoanInstallments(userId, database, horizon);
 }
 
 /**

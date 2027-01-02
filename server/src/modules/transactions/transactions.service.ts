@@ -4,6 +4,7 @@ import { type EnvelopeType } from '../../constants.js';
 import { BadRequestError, NotFoundError } from '../../lib/errors.js';
 import { toCents, toEuros } from '../../lib/money.js';
 import { createAccountsRepo } from '../accounts/accounts.repo.js';
+import { createLoanInterestRepo } from '../loans/loanInterest.js';
 import { createScheduledRepo } from '../scheduled/scheduled.repo.js';
 import { createStocksRepo } from '../stocks/stocks.repo.js';
 import { createTransactionsRepo } from './transactions.repo.js';
@@ -22,6 +23,12 @@ function assertWritableAccount(
     throw new BadRequestError('transaction.no_direct_on_av_per');
   }
   return account;
+}
+
+function assertNotLoanInterest(db: Database, id: number) {
+  if (createLoanInterestRepo(db).isInterestTransaction(id)) {
+    throw new BadRequestError('transaction.is_loan_interest');
+  }
 }
 
 function assertSplitsTotal(data: CreateTransactionInput) {
@@ -60,6 +67,7 @@ export function transactionUpdate(
   const tx = transactionsRepo.getById(id, userId);
   if (!tx) throw new NotFoundError('transaction.not_found');
   if (tx.transfer_peer_id) throw new BadRequestError('transaction.use_transfers_update');
+  assertNotLoanInterest(db, id);
 
   assertWritableAccount(accountsRepo, data.account_id, userId);
   assertSplitsTotal(data);
@@ -85,6 +93,7 @@ export function transactionDelete(db: Database, userId: number, id: number) {
   if (!tx) throw new NotFoundError('transaction.not_found');
   if (tx.transfer_peer_id) throw new BadRequestError('transaction.use_transfers_delete');
   if (stocksRepo.isFeesTransaction(id)) throw new BadRequestError('transaction.is_stock_fees');
+  assertNotLoanInterest(db, id);
 
   const op = stocksRepo.getOperationByTransactionId(id);
   transactionsRepo.delete(userId, id);

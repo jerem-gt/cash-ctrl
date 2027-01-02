@@ -28,7 +28,6 @@ export interface Transaction {
   payment_method: string;
   notes: string | null;
   reimbursement_status: ReimbursementStatus | null;
-  loan_principal: number | null;
   created_at: string;
   account_name?: string;
   remaining_reimbursable?: number;

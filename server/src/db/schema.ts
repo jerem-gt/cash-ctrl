@@ -346,6 +346,7 @@ export function initSchema(db: Database) {
             principal_amount    INTEGER NOT NULL,
             interest_amount     INTEGER NOT NULL,
             transaction_id      INTEGER REFERENCES transactions (id) ON DELETE SET NULL,
+            interest_transaction_id INTEGER REFERENCES transactions (id) ON DELETE SET NULL,
             UNIQUE (loan_id, installment_number)
         );
 

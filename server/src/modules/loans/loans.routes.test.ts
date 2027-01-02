@@ -1,5 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { dateStr } from '../../lib/dateUtils.js';
 import { createTestContext, type TestContext } from '../../tests/helpers/testApp.js';
 import { SEED } from '../../tests/helpers/testDb.js';
 
@@ -333,6 +334,209 @@ describe('/api/loans', () => {
         .patch(`/api/loans/${loanId}/installments/99999`)
         .send({ due_date: '2099-03-01', total_amount: 1000 });
       expect(res.status).toBe(404);
+    });
+  });
+
+  // --- Intérêts par mensualité ---------------------------------------------------
+
+  describe("part d'intérêts des mensualités", () => {
+    interface Tx {
+      id: number;
+      type: string;
+      amount: number;
+      date: string;
+      description: string;
+      validated: number;
+      transfer_peer_id: number | null;
+    }
+    let loanId: number;
+    let loanAccountId: number;
+
+    const txs = async () =>
+      (await ctx.agent.get(`/api/transactions?account_id=${loanAccountId}`)).body.data as Tx[];
+    const find = async (prefix: string) =>
+      (await txs()).find((t) => t.description.startsWith(prefix));
+    const account = async () =>
+      (
+        (await ctx.agent.get('/api/accounts')).body as {
+          id: number;
+          balance: number;
+          capital_restant_du: number;
+        }[]
+      ).find((a) => a.id === loanAccountId)!;
+
+    beforeEach(async () => {
+      // 12 000 € à 12 % : 120 € d'intérêts et 946,19 € de capital sur la 1re mensualité
+      const today = dateStr(new Date());
+      const res = await ctx.agent.post('/api/loans').send({
+        name: 'Pret interets',
+        bank_id: SEED.BANK_ID,
+        opening_date: today,
+        principal_amount: 12000,
+        interest_rate: 0.12,
+        duration_months: 12,
+        start_date: today,
+        source_account_id: sourceAccountId,
+        deposit_account_id: depositAccountId,
+      });
+      loanId = res.body.id;
+      loanAccountId = res.body.account_id;
+    });
+
+    it("n'inscrit aucune dépense globale : le solde part du capital emprunté", async () => {
+      expect(await find('Intérêts —')).toBeUndefined();
+      expect((await account()).balance).toBe(-12000);
+      expect(await find('Intérêts n°1')).toMatchObject({
+        type: 'expense',
+        amount: 120,
+        validated: 0,
+      });
+    });
+
+    it('valider la mensualité ou sa part valide les deux : solde = capital restant dû', async () => {
+      const payment = (await find('Mensualité n°1'))!;
+      await ctx.agent.patch(`/api/transactions/${payment.id}/validate`).send({ validated: true });
+      expect((await find('Intérêts n°1'))!.validated).toBe(1);
+      const after = await account();
+      expect(after.balance).toBe(-after.capital_restant_du);
+      expect(after.balance).toBeCloseTo(-11053.81, 2);
+
+      const interest = (await find('Intérêts n°1'))!;
+      await ctx.agent.patch(`/api/transactions/${interest.id}/validate`).send({ validated: false });
+      expect((await find('Mensualité n°1'))!.validated).toBe(0);
+      expect((await account()).balance).toBe(-12000);
+    });
+
+    it("ne demande pas de valider la part d'intérêts séparément", async () => {
+      const res = await ctx.agent.get('/api/stats');
+      const descriptions = (res.body.to_validate as Tx[]).map((t) => t.description);
+      expect(descriptions.some((d) => d.startsWith('Mensualité n°1'))).toBe(true);
+      expect(descriptions.some((d) => d.startsWith('Intérêts n°'))).toBe(false);
+    });
+
+    it("supprimer la mensualité supprime sa part d'intérêts", async () => {
+      const payment = (await find('Mensualité n°1'))!;
+      const res = await ctx.agent.delete(`/api/transfers/${payment.id}`);
+      expect(res.status).toBe(204);
+      expect(await find('Intérêts n°1')).toBeUndefined();
+    });
+
+    it("modifier l'échéance ajuste la date et le coût, pas le capital", async () => {
+      const list = await ctx.agent.get(`/api/loans/${loanId}/installments`);
+      const first = list.body[0];
+      const res = await ctx.agent
+        .patch(`/api/loans/${loanId}/installments/${first.id}`)
+        .send({ due_date: '2024-03-15', total_amount: first.total_amount + 10 });
+      expect(res.body.interest_amount).toBe(130);
+      expect(res.body.principal_amount).toBe(first.principal_amount);
+      expect(await find('Intérêts n°1')).toMatchObject({ amount: 130, date: '2024-03-15' });
+
+      // Mensualité égale au capital : plus de part d'intérêts, puis elle revient
+      const patch = (total: number) =>
+        ctx.agent
+          .patch(`/api/loans/${loanId}/installments/${first.id}`)
+          .send({ due_date: '2024-03-15', total_amount: total });
+      await patch(first.principal_amount);
+      expect(await find('Intérêts n°1')).toBeUndefined();
+      await patch(first.total_amount);
+      expect(await find('Intérêts n°1')).toMatchObject({ amount: 120 });
+    });
+
+    it("refuse de modifier ou supprimer la part d'intérêts seule", async () => {
+      const interest = (await find('Intérêts n°1'))!;
+      const put = await ctx.agent.put(`/api/transactions/${interest.id}`).send({
+        account_id: loanAccountId,
+        type: 'expense',
+        amount: 50,
+        description: 'x',
+        subcategory_id: SEED.SUBCAT_AUTRE,
+        date: '2024-01-01',
+        payment_method_id: SEED.PM_CARTE,
+      });
+      const del = await ctx.agent.delete(`/api/transactions/${interest.id}`);
+      for (const res of [put, del]) {
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('transaction.is_loan_interest');
+      }
+      expect(await find('Intérêts n°1')).toMatchObject({ amount: 120 });
+    });
+
+    it("modifier le virement de la mensualité ajuste l'échéance et sa part d'intérêts", async () => {
+      const payment = (await find('Mensualité n°1'))!;
+      const put = (amount: number, extra = {}) =>
+        ctx.agent.put(`/api/transfers/${payment.id}`).send({
+          amount,
+          description: payment.description,
+          date: '2024-03-15',
+          validated: true,
+          ...extra,
+        });
+
+      expect((await put(payment.amount + 10)).status).toBe(200);
+      expect(await find('Intérêts n°1')).toMatchObject({
+        amount: 130,
+        date: '2024-03-15',
+        validated: 1,
+      });
+      const list = await ctx.agent.get(`/api/loans/${loanId}/installments`);
+      expect(list.body[0]).toMatchObject({
+        total_amount: payment.amount + 10,
+        interest_amount: 130,
+      });
+      const after = await account();
+      expect(after.balance).toBe(-after.capital_restant_du);
+
+      // Versement inférieur au capital : aucun intérêt
+      await put(900);
+      expect(await find('Intérêts n°1')).toBeUndefined();
+
+      const moved = await put(payment.amount, {
+        from_account_id: sourceAccountId,
+        to_account_id: depositAccountId,
+      });
+      expect(moved.status).toBe(400);
+      expect(moved.body.error.code).toBe('transfer.loan_account_locked');
+    });
+
+    it("compte les intérêts dans les dépenses de l'année de la mensualité", async () => {
+      const expenses = async (year: number) => {
+        const res = await ctx.agent.get(
+          `/api/stats/report?year=${year}&account_id=${loanAccountId}`,
+        );
+        return (res.body as { expense_total: number }).expense_total;
+      };
+      const payment = (await find('Mensualité n°1'))!;
+      await ctx.agent.put(`/api/transfers/${payment.id}`).send({
+        amount: payment.amount,
+        description: payment.description,
+        date: '2023-03-15',
+        validated: true,
+      });
+      expect(await expenses(2023)).toBe(120);
+      expect(await expenses(2022)).toBe(0);
+    });
+
+    it("exporte le lien entre la mensualité et sa part d'intérêts", async () => {
+      const res = await ctx.agent.get('/api/export/json-full');
+      const exported = (
+        res.body.loans as {
+          id: number;
+          installments: { installment_number: number; interest_transaction_id: number | null }[];
+        }[]
+      ).find((l) => l.id === loanId)!;
+      const first = exported.installments.find((i) => i.installment_number === 1)!;
+      expect(first.interest_transaction_id).toBe((await find('Intérêts n°1'))!.id);
+    });
+
+    it('supprimer le compte du prêt ne laisse aucune transaction orpheline', async () => {
+      const res = await ctx.agent.delete(`/api/accounts/${loanAccountId}`);
+      expect(res.status).toBe(204);
+      const left = ctx.db
+        .prepare('SELECT COUNT(*) FROM transactions WHERE account_id = ?')
+        .pluck()
+        .get(loanAccountId);
+      expect(left).toBe(0);
+      expect(ctx.db.pragma('foreign_key_check')).toEqual([]);
     });
   });
 });

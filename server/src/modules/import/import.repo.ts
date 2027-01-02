@@ -3,6 +3,7 @@ import type { Database, Statement } from 'better-sqlite3';
 import { getTransferIds } from '../../lib/administrationDataConstants.js';
 import { toCents } from '../../lib/money.js';
 import type { FullExport } from '../export/export.types.js';
+import { createLoanInterestRepo } from '../loans/loanInterest.js';
 import type {
   ImportExecuteBody,
   ImportResult,
@@ -283,6 +284,7 @@ export function createImportRepo(db: Database) {
     (user_id, account_id, transaction_id, fees_transaction_id, ticker, type, quantity, price_per_share, fees, date)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
+  const interestRepo = createLoanInterestRepo(db);
   const insertLoan = db.prepare(`
     INSERT OR IGNORE INTO loans
     (account_id, user_id, principal_amount, interest_rate, duration_months, start_date,
@@ -291,8 +293,8 @@ export function createImportRepo(db: Database) {
   `);
   const insertInstallment = db.prepare(`
     INSERT OR IGNORE INTO loan_installments
-    (user_id, loan_id, installment_number, due_date, total_amount, principal_amount, interest_amount, transaction_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    (user_id, loan_id, installment_number, due_date, total_amount, principal_amount, interest_amount, transaction_id, interest_transaction_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const findInsuranceSupportByName = db.prepare<[number, string], { id: number }>(
     `SELECT id FROM insurance_supports WHERE account_id = ? AND name = ?`,
@@ -658,7 +660,12 @@ export function createImportRepo(db: Database) {
           inst.principal_amount,
           inst.interest_amount,
           resolveFromMap(inst.transaction_id, txMap),
+          resolveFromMap(inst.interest_transaction_id ?? null, txMap),
         );
+      }
+      // Ancien export : dépense globale d'intérêts à répartir sur les mensualités
+      if (loan.installments.some((i) => i.interest_transaction_id === undefined)) {
+        interestRepo.spread(newLoanId);
       }
     }
     return count;

@@ -121,7 +121,6 @@ describe('TransactionsList', () => {
             closed_at: null,
             favorite_order: null,
             capital_restant_du: null,
-            capital_restant_du_all: null,
           },
         ],
         categories: [],
@@ -199,7 +198,7 @@ describe('TransactionsList', () => {
     expect(screen.queryByTitle('Solde courant')).not.toBeInTheDocument();
   });
 
-  it('utilise capital_restant_du_all comme solde de départ pour un compte prêt', () => {
+  it('part du solde négatif (capital restant dû) pour un compte prêt', () => {
     const tx = {
       ...TRANSACTIONS.data[0],
       type: 'expense' as const,
@@ -210,7 +209,7 @@ describe('TransactionsList', () => {
 
     renderWithProviders(<TransactionsList account={LOAN_ACCOUNT} logoMap={mockLogoMap} />);
 
-    expect(screen.getByTitle('Solde courant')).toBeInTheDocument();
+    expect(screen.getByTitle('Solde courant')).toHaveTextContent(/-11.200,00/);
   });
 
   it('décale le solde courant en fonction de balance_before_page (page 2+)', () => {

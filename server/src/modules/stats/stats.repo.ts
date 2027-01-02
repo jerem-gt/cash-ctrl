@@ -99,6 +99,9 @@ export function createStatsRepo(db: Database) {
       const to_validate = db
         .prepare<[number, string], TransactionRow>(
           `${TX_WITH_DETAILS} WHERE t.user_id = ? AND t.validated = 0 AND t.date <= ?
+            AND t.id NOT IN (
+              SELECT interest_transaction_id FROM loan_installments WHERE interest_transaction_id IS NOT NULL
+            )
           GROUP BY t.id ORDER BY t.date DESC, t.id DESC LIMIT 5`,
         )
         .all(userId, today)

@@ -2,6 +2,8 @@ import type { Database } from 'better-sqlite3';
 
 import { assertOwnedAccount } from '../../lib/accountHelpers.js';
 import { BadRequestError, NotFoundError } from '../../lib/errors.js';
+import { toCents } from '../../lib/money.js';
+import { createLoanInterestRepo } from '../loans/loanInterest.js';
 import { createStocksRepo } from '../stocks/stocks.repo.js';
 import { createTransactionsRepo } from '../transactions/transactions.repo.js';
 import { createTransfersRepo } from './transfers.repo.js';
@@ -46,20 +48,30 @@ export function transferUpdate(
   if (data.from_account_id) assertOwnedAccount(db, data.from_account_id, userId);
   if (data.to_account_id) assertOwnedAccount(db, data.to_account_id, userId);
 
+  const interestRepo = createLoanInterestRepo(db);
+  const installment = interestRepo.findByPayment(id, tx.transfer_peer_id);
+  if (installment && data.to_account_id && data.to_account_id !== installment.account_id) {
+    throw new BadRequestError('transfer.loan_account_locked');
+  }
+
   const { thisAccountId, peerAccountId } = resolveTransferAccountIds(
     tx.type === 'expense',
     data.from_account_id,
     data.to_account_id,
   );
 
-  transfersRepo.updateBothShared(userId, id, tx.transfer_peer_id, {
-    amount: data.amount,
-    description: data.description.trim(),
-    date: data.date,
-    validated: data.validated,
-    this_account_id: thisAccountId,
-    peer_account_id: peerAccountId,
-  });
+  const peerId = tx.transfer_peer_id;
+  db.transaction(() => {
+    transfersRepo.updateBothShared(userId, id, peerId, {
+      amount: data.amount,
+      description: data.description.trim(),
+      date: data.date,
+      validated: data.validated,
+      this_account_id: thisAccountId,
+      peer_account_id: peerAccountId,
+    });
+    if (installment) interestRepo.updatePaid(installment.id, toCents(data.amount));
+  })();
 
   return transactionsRepo.getWithDetails(id);
 }

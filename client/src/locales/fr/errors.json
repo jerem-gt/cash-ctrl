@@ -36,12 +36,14 @@
     "no_direct_on_av_per": "Impossible de créer une transaction directement sur un compte AV/PER",
     "use_transfers_update": "Utilisez PUT /api/transfers/:id pour modifier un transfert",
     "use_transfers_delete": "Utilisez DELETE /api/transfers/:id pour supprimer un transfert",
+    "is_loan_interest": "Cette transaction est la part d'intérêts d'une mensualité de prêt. Modifiez la mensualité pour la changer.",
     "is_stock_fees": "Cette transaction correspond aux frais d'une opération boursière. Modifiez l'opération pour changer les frais.",
     "splits_total_mismatch": "La somme des ventilations ({{sum}} €) doit être égale au montant ({{total}} €)"
   },
   "transfer": {
     "same_account": "Les deux comptes doivent être différents",
     "not_a_transfer_update": "Ce n'est pas un transfert — utilisez PUT /api/transactions/:id",
+    "loan_account_locked": "Une mensualité de prêt reste versée au compte de ce prêt.",
     "not_a_transfer_delete": "Ce n'est pas un transfert — utilisez DELETE /api/transactions/:id"
   },
   "bank": {

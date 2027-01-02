@@ -1337,6 +1337,92 @@ describe('POST /api/import/json-full', () => {
 
   // ─── importLoans ──────────────────────────────────────────────────────────
 
+  describe('intérêts de prêt', () => {
+    function exportWithLoan(interestTxId: number | null | undefined) {
+      const lump = interestTxId === undefined;
+      return {
+        ...EMPTY_EXPORT,
+        account_types: [courantAtExport],
+        banks: [defaultBankExport],
+        accounts: [
+          makeExportAccount(EX_ACC1, 'Compte Prêt'),
+          makeExportAccount(EX_ACC2, 'Source Prêt'),
+        ],
+        transactions: [
+          makeExportTx(EX_TX1, EX_ACC1, {
+            amount: 90000,
+            type: 'income',
+            description: 'Mensualité n°1 — Compte Prêt',
+            date: '2024-02-01',
+          }),
+          makeExportTx(EX_TX2, EX_ACC1, {
+            amount: lump ? 20000 : 2917,
+            type: 'expense',
+            description: lump ? 'Intérêts — Compte Prêt' : 'Intérêts n°1 — Compte Prêt',
+            date: lump ? '2024-01-01' : '2024-02-01',
+          }),
+        ],
+        loans: [
+          {
+            id: 10,
+            account_id: EX_ACC1,
+            principal_amount: 1000000,
+            interest_rate: 0.035,
+            duration_months: 12,
+            start_date: '2024-02-01',
+            monthly_payment: 90000,
+            source_account_id: EX_ACC2,
+            deposit_account_id: EX_ACC2,
+            deposit_transaction_id: null,
+            installments: [
+              {
+                installment_number: 1,
+                due_date: '2024-02-01',
+                total_amount: 90000,
+                principal_amount: 87083,
+                interest_amount: 2917,
+                transaction_id: EX_TX1,
+                ...(lump ? {} : { interest_transaction_id: interestTxId }),
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    const interestRows = () =>
+      ctx.db
+        .prepare(
+          `SELECT t.amount, t.date, t.description FROM transactions t
+           JOIN loan_installments li ON li.interest_transaction_id = t.id`,
+        )
+        .all();
+
+    const interestCount = () =>
+      ctx.db
+        .prepare("SELECT COUNT(*) FROM transactions WHERE description LIKE 'Intérêts%'")
+        .pluck()
+        .get();
+
+    const expected = [
+      { amount: 2917, date: '2024-02-01', description: 'Intérêts n°1 — Compte Prêt' },
+    ];
+
+    it("relie la part d'intérêts de chaque mensualité", async () => {
+      const res = await ctx.agent.post('/api/import/json-full').send(exportWithLoan(EX_TX2));
+      expect(res.status).toBe(201);
+      expect(interestRows()).toEqual(expected);
+      expect(interestCount()).toBe(1);
+    });
+
+    it("convertit la dépense globale d'un ancien export", async () => {
+      const res = await ctx.agent.post('/api/import/json-full').send(exportWithLoan(undefined));
+      expect(res.status).toBe(201);
+      expect(interestRows()).toEqual(expected);
+      expect(interestCount()).toBe(1);
+    });
+  });
+
   it('importe un prêt avec ses échéances et deposit_transaction_id mappé', async () => {
     const body = {
       ...EMPTY_EXPORT,

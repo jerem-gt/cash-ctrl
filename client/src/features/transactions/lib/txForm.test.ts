@@ -64,7 +64,6 @@ function makeTx(overrides: Partial<Transaction> = {}): Transaction {
     payment_method: 'CB',
     notes: null,
     reimbursement_status: null,
-    loan_principal: null,
     ...overrides,
   };
 }

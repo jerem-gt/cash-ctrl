@@ -1,10 +1,11 @@
 import type { Loan, LoanInstallment } from '@cashctrl/types';
 import type { Database } from 'better-sqlite3';
 
-import { getAccountTypeIds, getSystemRefs } from '../../lib/administrationDataConstants.js';
+import { getAccountTypeIds } from '../../lib/administrationDataConstants.js';
 import { dateStr } from '../../lib/dateUtils.js';
 import { toCents, toEuros } from '../../lib/money.js';
 import { createTransfersRepo } from '../transfers/transfers.repo.js';
+import { createLoanInterestRepo } from './loanInterest.js';
 import type { CreateLoanInput, UpdateInstallmentInput, UpdateLoanInput } from './loans.types.js';
 
 function mapLoan(row: Loan): Loan {
@@ -67,6 +68,7 @@ function buildSchedule(
 
 export function createLoansRepo(db: Database) {
   const transfersRepo = createTransfersRepo(db);
+  const interestRepo = createLoanInterestRepo(db);
 
   const getByAccountIdStmt = db.prepare<{ accountId: number; userId: number }, Loan>(
     'SELECT * FROM loans WHERE account_id = :accountId AND user_id = :userId',
@@ -127,11 +129,6 @@ export function createLoansRepo(db: Database) {
     `INSERT INTO loan_installments (user_id, loan_id, installment_number, due_date, total_amount, principal_amount, interest_amount)
     VALUES (:user_id, :loan_id, :installment_number, :due_date, :total_amount, :principal_amount, :interest_amount)`,
   );
-  const insertInterestExpenseStmt = db.prepare(
-    `INSERT INTO transactions (user_id, account_id, type, amount, description, subcategory_id, payment_method_id, date, validated)
-     VALUES (:userId, :accountId, 'expense', :amount, :description, :subcategoryId, :paymentMethodId, :date, 1)`,
-  );
-
   // Pour updateLoan()
   const updateAccountBasicStmt = db.prepare(
     'UPDATE accounts SET name = :name, bank_id = :bankId, opening_date = :openingDate WHERE id = :id',
@@ -159,8 +156,8 @@ export function createLoansRepo(db: Database) {
      JOIN loans l ON li.loan_id = l.id
      WHERE li.id = :installmentId AND l.id = :loanId AND l.user_id = :userId`,
   );
-  const updateInstallmentBasicStmt = db.prepare(
-    'UPDATE loan_installments SET due_date = :dueDate, total_amount = :totalAmount WHERE id = :id',
+  const updateInstallmentDateStmt = db.prepare(
+    'UPDATE loan_installments SET due_date = :dueDate WHERE id = :id',
   );
   const updateTransactionStmt = db.prepare(
     'UPDATE transactions SET date = :date, amount = :amount WHERE id = :id AND user_id = :userId',
@@ -245,20 +242,6 @@ export function createLoansRepo(db: Database) {
           });
         }
 
-        const totalInterests = schedule.reduce((sum, r) => sum + r.interest_amount, 0);
-        if (totalInterests > 0) {
-          const refs = getSystemRefs(db, userId);
-          insertInterestExpenseStmt.run({
-            userId,
-            accountId,
-            amount: toCents(totalInterests),
-            description: `Intérêts — ${data.name}`,
-            subcategoryId: refs.bankFeesSubcategoryId ?? null,
-            paymentMethodId: refs.prelevementPaymentMethodId ?? null,
-            date: data.opening_date ?? data.start_date,
-          });
-        }
-
         const created = getLoanById.get({ id: loanId });
         if (!created) throw new Error('Prêt introuvable après création');
         return mapLoan(created);
@@ -321,11 +304,7 @@ export function createLoansRepo(db: Database) {
       }
 
       return db.transaction(() => {
-        updateInstallmentBasicStmt.run({
-          dueDate: data.due_date,
-          totalAmount: toCents(data.total_amount),
-          id: installmentId,
-        });
+        updateInstallmentDateStmt.run({ dueDate: data.due_date, id: installmentId });
 
         if (row.transaction_id) {
           updateTransactionStmt.run({
@@ -345,6 +324,7 @@ export function createLoansRepo(db: Database) {
             });
           }
         }
+        interestRepo.updatePaid(installmentId, toCents(data.total_amount));
 
         const inst = getInstallmentById.get({ id: installmentId });
         if (!inst) throw new Error('Échéance introuvable après mise à jour');
@@ -352,8 +332,26 @@ export function createLoansRepo(db: Database) {
       })();
     },
 
-    updateInstallmentTxId: (id: number, txId: number) =>
-      updateInstallmentTxIdStmt.run({ id, txId }),
+    /** Mensualité : virement vers le compte prêt, puis part d'intérêts en dépense sur ce compte. */
+    payInstallment(
+      userId: number,
+      loan: { account_id: number; source_account_id: number; account_name: string },
+      inst: LoanInstallment,
+      validated = false,
+    ): void {
+      db.transaction(() => {
+        const { income } = transfersRepo.create(userId, {
+          amount: inst.total_amount,
+          date: inst.due_date,
+          description: `Mensualité n°${inst.installment_number} — ${loan.account_name}`,
+          from_account_id: loan.source_account_id,
+          to_account_id: loan.account_id,
+          validated,
+        });
+        updateInstallmentTxIdStmt.run({ id: inst.id, txId: income.id });
+        interestRepo.record(inst.id);
+      })();
+    },
 
     cleanupTransactions(accountId: number): void {
       const loan = getLoanByAccountIdStmt.get({ accountId });

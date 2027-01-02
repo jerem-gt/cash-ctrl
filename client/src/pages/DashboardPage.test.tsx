@@ -25,7 +25,6 @@ const UNVALIDATED_TX = {
   payment_method: 'CB',
   notes: null,
   reimbursement_status: null,
-  loan_principal: null,
 };
 
 describe('DashboardPage — liens vers les transactions', () => {
@@ -135,7 +134,6 @@ describe('DashboardPage', () => {
               payment_method: 'CB',
               notes: null,
               reimbursement_status: null,
-              loan_principal: null,
             },
           ],
           to_validate: [],
@@ -193,7 +191,6 @@ describe('DashboardPage', () => {
               payment_method: 'Virement',
               notes: null,
               reimbursement_status: null,
-              loan_principal: null,
             },
           ],
         }),

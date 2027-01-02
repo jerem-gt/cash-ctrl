@@ -24,7 +24,6 @@ export function parseSplits(row: TransactionRow): Transaction {
   const result: Transaction = {
     ...rest,
     amount: toEuros(rest.amount),
-    loan_principal: rest.loan_principal == null ? null : toEuros(rest.loan_principal),
     remaining_reimbursable:
       rest.remaining_reimbursable == null ? undefined : toEuros(rest.remaining_reimbursable),
   };
@@ -83,7 +82,6 @@ export const TX_WITH_DETAILS = `
          COALESCE(sc.name, '') as subcategory,
          COALESCE(pm.name, '') as payment_method,
          peer.account_id AS transfer_peer_account_id,
-         li.principal_amount AS loan_principal,
          ${SPLITS_SUBQUERY},
          ${STOCK_OPERATION_SUBQUERY},
          t.amount - COALESCE(
@@ -96,7 +94,6 @@ export const TX_WITH_DETAILS = `
   LEFT JOIN categories c ON sc.category_id = c.id
   LEFT JOIN payment_methods pm ON t.payment_method_id = pm.id
   LEFT JOIN transactions peer ON t.transfer_peer_id = peer.id
-  LEFT JOIN loan_installments li ON li.transaction_id = t.id
   LEFT JOIN transaction_splits ts ON ts.transaction_id = t.id
   LEFT JOIN stock_operations so ON so.transaction_id = t.id
   LEFT JOIN reimbursements r ON r.linked_transaction_id = t.id
@@ -235,13 +232,9 @@ export function createTransactionsRepo(db: Database) {
     { sum: number }
   >(`
       SELECT COALESCE(SUM(
-        CASE WHEN t.type = 'income'
-        THEN COALESCE(li.principal_amount, t.amount)
-        ELSE -COALESCE(li.principal_amount, t.amount)
-        END
+        CASE WHEN t.type = 'income' THEN t.amount ELSE -t.amount END
       ), 0) AS sum
       FROM transactions t
-      LEFT JOIN loan_installments li ON li.transaction_id = t.id
       WHERE t.user_id = :userId
         AND t.account_id = :accountId
         AND (t.date > :date OR (t.date = :date AND t.id > :id))
@@ -274,11 +267,18 @@ export function createTransactionsRepo(db: Database) {
       WHERE id = :id
         AND user_id = :userId
   `);
+  // Une part d'intérêts de prêt se valide avec sa mensualité (déclencheur loan_interest_sync)
   const validateTxStmt = db.prepare(`
+      WITH target AS (
+        SELECT COALESCE(
+          (SELECT transaction_id FROM loan_installments WHERE interest_transaction_id = :id), :id
+        ) AS id
+      )
       UPDATE transactions
       SET validated = :validated
       WHERE user_id = :userId
-        AND id IN (:id, (SELECT transfer_peer_id FROM transactions WHERE id = :id))
+        AND (id = (SELECT id FROM target)
+             OR id = (SELECT p.transfer_peer_id FROM transactions p WHERE p.id = (SELECT id FROM target)))
   `);
   const updateReimbursementStatusStmt = db.prepare(
     `UPDATE transactions SET reimbursement_status = :status WHERE id = :id AND user_id = :userId`,

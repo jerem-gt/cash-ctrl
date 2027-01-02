@@ -20,8 +20,6 @@ function mapAccount(row: Account): Account {
     balance_stocks: row.balance_stocks,
     balance_insurance: row.balance_insurance,
     capital_restant_du: row.capital_restant_du == null ? null : toEuros(row.capital_restant_du),
-    capital_restant_du_all:
-      row.capital_restant_du_all == null ? null : toEuros(row.capital_restant_du_all),
   };
 }
 
@@ -44,8 +42,7 @@ const ACCOUNT_SELECT = `
          a.initial_balance + COALESCE(bal_all.s, 0) AS balance_all,
          COALESCE(stocks.s, 0)                      AS balance_stocks,
          COALESCE(ins.s, 0)                         AS balance_insurance,
-         l.principal_amount - COALESCE(inst_val.s, 0)  AS capital_restant_du,
-         l.principal_amount - COALESCE(inst_all.s, 0)  AS capital_restant_du_all
+         l.principal_amount - COALESCE(inst_val.s, 0)  AS capital_restant_du
   FROM accounts a
   LEFT JOIN banks b ON a.bank_id = b.id
   LEFT JOIN account_types at ON a.account_type_id = at.id
@@ -74,13 +71,7 @@ const ACCOUNT_SELECT = `
     FROM loan_installments li
     INNER JOIN transactions t ON t.id = li.transaction_id AND t.validated = 1
     GROUP BY li.loan_id
-  ) inst_val ON inst_val.loan_id = l.id
-  LEFT JOIN (
-    SELECT li.loan_id, SUM(li.principal_amount) AS s
-    FROM loan_installments li
-    INNER JOIN transactions t ON t.id = li.transaction_id
-    GROUP BY li.loan_id
-  ) inst_all ON inst_all.loan_id = l.id`;
+  ) inst_val ON inst_val.loan_id = l.id`;
 
 const FREQUENT_TX_MONTHS = 6;
 const FREQUENT_TX_MIN_COUNT = 2;

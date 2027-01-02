@@ -3,6 +3,7 @@ import type { Database } from 'better-sqlite3';
 import { createDb } from '../../db/init.js';
 import { initSchema } from '../../db/schema.js';
 import { seedTaxData } from '../../db/seeds/tax.seed.js';
+import { createLoanInterestTriggers } from '../../modules/loans/loanInterest.js';
 import { createSettingsRepo } from '../../modules/settings/settings.repo.js';
 
 // IDs des données seed (stables car AUTOINCREMENT depuis 1 à chaque DB fraîche)
@@ -161,6 +162,7 @@ export function seedTestReferenceData(db: Database, userId: number) {
 export function createTestDb(): Database {
   const db = createDb(':memory:');
   initSchema(db);
+  createLoanInterestTriggers(db);
   db.prepare('INSERT INTO banks (name) VALUES (?)').run('DefaultBank');
   seedTaxData(db);
   return db;

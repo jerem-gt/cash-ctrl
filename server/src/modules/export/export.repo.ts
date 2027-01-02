@@ -164,7 +164,8 @@ export function createExportRepo(db: Database) {
           ? db
               .prepare<[number], FullExportLoanInstallment & { loan_id: number }>(
                 `SELECT li.loan_id, li.installment_number, li.due_date,
-                        li.total_amount, li.principal_amount, li.interest_amount, li.transaction_id
+                        li.total_amount, li.principal_amount, li.interest_amount, li.transaction_id,
+                        li.interest_transaction_id
                  FROM loan_installments li
                  WHERE li.loan_id IN (${loanIds.join(',')}) AND li.user_id = ?`,
               )
@@ -181,6 +182,7 @@ export function createExportRepo(db: Database) {
           principal_amount: inst.principal_amount,
           interest_amount: inst.interest_amount,
           transaction_id: inst.transaction_id,
+          interest_transaction_id: inst.interest_transaction_id,
         });
         installsByLoanId.set(inst.loan_id, list);
       }

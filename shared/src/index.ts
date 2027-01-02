@@ -79,7 +79,6 @@ export interface Account {
   balance_stocks: number;
   balance_insurance: number;
   capital_restant_du: number | null;
-  capital_restant_du_all: number | null;
 }
 
 // ─── Categories ───────────────────────────────────────────────────────────────
@@ -284,7 +283,6 @@ export interface Transaction {
   payment_method: string;
   notes: string | null;
   reimbursement_status: ReimbursementStatus;
-  loan_principal: number | null;
   account_name?: string;
   remaining_reimbursable?: number;
   splits?: TransactionSplit[];

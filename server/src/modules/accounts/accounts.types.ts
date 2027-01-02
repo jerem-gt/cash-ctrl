@@ -19,7 +19,6 @@ export interface Account {
   balance_stocks: number;
   balance_insurance: number;
   capital_restant_du: number | null;
-  capital_restant_du_all: number | null;
   created_at: string;
 }
 

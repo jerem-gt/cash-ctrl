@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ACCOUNTS, LOAN_ACCOUNT } from '@/tests/fixtures';
+import { ACCOUNTS } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
 
@@ -68,17 +68,6 @@ describe('CloseAccountModal — solde positif', () => {
     expect(screen.getByText(/500/)).toBeInTheDocument();
     expect(screen.getByText(/virer le solde/i)).toBeInTheDocument();
     expect(screen.getByRole('combobox')).toBeInTheDocument();
-  });
-
-  it("propose le solde comptable d'un prêt, pour que son compte finisse à zéro", () => {
-    renderWithProviders(
-      <CloseAccountModal
-        account={{ ...LOAN_ACCOUNT, balance: -11650, capital_restant_du: 11200 }}
-        activeAccounts={[otherAccount]}
-        onClose={vi.fn()}
-      />,
-    );
-    expect(screen.getByText(/11.650,00/)).toBeInTheDocument();
   });
 
   it('exclut le compte clôturé lui-même de la liste des destinations', () => {

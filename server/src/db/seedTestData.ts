@@ -16,7 +16,6 @@ import { toCents } from '../lib/money.js';
 import { createInsuranceRepo } from '../modules/insurance/insurance.repo.js';
 import { createLoansRepo } from '../modules/loans/loans.repo.js';
 import { createStocksRepo } from '../modules/stocks/stocks.repo.js';
-import { createTransfersRepo } from '../modules/transfers/transfers.repo.js';
 import { createDb, DATA_DIR } from './init.js';
 import { seedUserData } from './seed.js';
 
@@ -898,7 +897,6 @@ export function seedTestData(db: Database) {
 
   // ── Prêts ────────────────────────────────────────────────────────────────────
   const loansRepo = createLoansRepo(db);
-  const transfersRepo = createTransfersRepo(db);
 
   // Démarré il y a 18 mois → toujours « en cours » (~18/60 échéances payées)
   // quelle que soit la date du seed.
@@ -918,15 +916,7 @@ export function seedTestData(db: Database) {
   const paidInstallments = loansRepo.getPendingInstallments(carLoan.id, dateStr(TODAY));
 
   for (const inst of paidInstallments) {
-    const transferTxs = transfersRepo.create(USER_ID, {
-      amount: inst.total_amount,
-      date: inst.due_date,
-      description: `Mensualité n°${inst.installment_number} — Prêt voiture`,
-      from_account_id: accBNPCourant,
-      to_account_id: carLoan.account_id,
-      validated: true,
-    });
-    loansRepo.updateInstallmentTxId(inst.id, transferTxs.income.id);
+    loansRepo.payInstallment(USER_ID, { ...carLoan, account_name: 'Prêt voiture' }, inst, true);
   }
 
   // ── Planifications ───────────────────────────────────────────────────────────

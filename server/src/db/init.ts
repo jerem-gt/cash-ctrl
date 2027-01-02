@@ -4,6 +4,7 @@ import path from 'node:path';
 import { type Migration, runMigrations } from '@jerem-gt/ctrl-shared/server/migrations';
 import Database, { type Database as DatabaseType } from 'better-sqlite3';
 
+import { createLoanInterestTriggers, migrateLoanInterest } from '../modules/loans/loanInterest.js';
 import { initSchema } from './schema.js';
 import { seedDatabase, seedUserData } from './seed.js';
 
@@ -117,6 +118,8 @@ const MIGRATIONS: readonly Migration[] = [
     if (columns.some((c) => c.name === 'is_provisional')) return;
     db.exec('ALTER TABLE tax_year_params ADD COLUMN is_provisional INTEGER NOT NULL DEFAULT 0;');
   },
+  // Intérêts de prêt inscrits à chaque mensualité, au lieu d'une dépense globale à l'ouverture
+  migrateLoanInterest,
 ];
 
 /** Retire les diacritiques (accents) d'une chaîne ; null-safe pour usage direct en fonction SQLite. */
@@ -166,6 +169,7 @@ export function initDatabase(db: DatabaseType) {
   if (isFresh) {
     // Fresh DB: schema already includes all columns — skip migrations
     createUsersEmailIndex(db);
+    createLoanInterestTriggers(db);
     db.pragma(`user_version = ${MIGRATIONS.length}`);
   } else {
     // Une transaction par migration, clés étrangères coupées puis contrôlées (runner de ctrl-shared).

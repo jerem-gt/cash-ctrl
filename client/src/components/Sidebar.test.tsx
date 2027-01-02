@@ -293,10 +293,10 @@ describe('Sidebar - favoris', () => {
     expect(screen.queryByRole('button', { name: /Alpha|Delta/ })).not.toBeInTheDocument();
   });
 
-  it('compte un prêt en cours pour son capital restant dû, sans les intérêts à venir', async () => {
+  it('déduit un prêt en cours du total de sa banque et du patrimoine', async () => {
     renderAccounts([
       { ...ACCOUNTS[0], bank: 'BNP', balance: 20000, balance_stocks: 0 },
-      { ...LOAN_ACCOUNT, balance: -11650 },
+      LOAN_ACCOUNT,
     ]);
     const header = (await screen.findByText('BNP')).parentElement!;
     expect(normalize(header.textContent)).toContain(normalize(fmt(8800)));

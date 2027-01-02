@@ -114,6 +114,8 @@ export interface FullExportLoanInstallment {
   principal_amount: number;
   interest_amount: number;
   transaction_id: number | null;
+  /** Absent des exports d'avant la répartition des intérêts par mensualité. */
+  interest_transaction_id?: number | null;
 }
 
 export interface FullExportLoan {

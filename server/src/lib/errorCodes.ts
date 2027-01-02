@@ -42,11 +42,14 @@ export const ERROR_MESSAGES = {
     'La somme des ventilations ({{sum}} €) doit être égale au montant ({{total}} €)',
 
   // ── Transferts ────────────────────────────────────────────────────────────
+  'transaction.is_loan_interest':
+    "Cette transaction est la part d'intérêts d'une mensualité de prêt. Modifiez la mensualité pour la changer.",
   'transfer.same_account': 'Les deux comptes doivent être différents',
   'transfer.not_a_transfer_update':
     "Ce n'est pas un transfert — utilisez PUT /api/transactions/:id",
   'transfer.not_a_transfer_delete':
     "Ce n'est pas un transfert — utilisez DELETE /api/transactions/:id",
+  'transfer.loan_account_locked': 'Une mensualité de prêt reste versée au compte de ce prêt.',
 
   // ── Banques ───────────────────────────────────────────────────────────────
   'bank.not_found': 'Banque introuvable',

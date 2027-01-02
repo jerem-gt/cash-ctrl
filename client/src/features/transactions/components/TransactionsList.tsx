@@ -31,13 +31,9 @@ export function TransactionsList({
 
   const runningBalances = useMemo(() => {
     if (account == null) return [];
-    const startingBalance =
-      account.envelope_type === 'loan'
-        ? (account.capital_restant_du_all ?? 0)
-        : account.balance_all;
     return computeRunningBalances(
       state.transactions,
-      startingBalance - (state.balance_before_page ?? 0),
+      account.balance_all - (state.balance_before_page ?? 0),
     );
   }, [account, state.transactions, state.balance_before_page]);
 

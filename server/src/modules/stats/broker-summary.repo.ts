@@ -19,7 +19,7 @@ const MAX_MONTHS = 12;
 // Une de plus que les trois imprimées : en janvier, l'année en cours est encore vide.
 const HISTORY_YEARS = 4;
 
-// Le compte-prêt porte la totalité des intérêts en une seule dépense : hors revenus/charges.
+// Le compte-prêt porte les intérêts, déjà compris dans les mensualités : hors revenus/charges.
 const EXCLUDE_LOAN_ACCOUNT_TX = 'AND t.account_id NOT IN (SELECT account_id FROM loans)';
 
 const BASE_CONDITIONS = `t.user_id = ? AND t.validated = 1 AND t.transfer_peer_id IS NULL

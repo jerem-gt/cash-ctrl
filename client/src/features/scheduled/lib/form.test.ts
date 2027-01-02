@@ -32,7 +32,6 @@ function makeAccount(overrides: Partial<Account> = {}): Account {
     balance_stocks: 0,
     balance_insurance: 0,
     capital_restant_du: null,
-    capital_restant_du_all: null,
     ...overrides,
   };
 }

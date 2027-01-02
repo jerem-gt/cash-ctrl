@@ -75,10 +75,7 @@ describe('AccountsPage', () => {
   it('déduit le capital restant dû des prêts du total de la banque', async () => {
     server.use(
       http.get('/api/accounts', () =>
-        HttpResponse.json([
-          { ...ACCOUNTS[0], balance: 20000 },
-          { ...LOAN_ACCOUNT, balance: -11650 },
-        ]),
+        HttpResponse.json([{ ...ACCOUNTS[0], balance: 20000 }, LOAN_ACCOUNT]),
       ),
     );
     renderAccountsPage();

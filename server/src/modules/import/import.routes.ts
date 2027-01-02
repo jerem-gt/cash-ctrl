@@ -252,6 +252,7 @@ export const jsonFullSchema = z.object({
           principal_amount: z.number().int(),
           interest_amount: z.number().int(),
           transaction_id: z.number().int().positive().nullable(),
+          interest_transaction_id: z.number().int().positive().nullable().optional(),
         }),
       ),
     }),

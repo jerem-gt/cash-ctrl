@@ -36,12 +36,14 @@
     "no_direct_on_av_per": "Cannot create a transaction directly on a life-insurance/PER account",
     "use_transfers_update": "Use PUT /api/transfers/:id to update a transfer",
     "use_transfers_delete": "Use DELETE /api/transfers/:id to delete a transfer",
+    "is_loan_interest": "This transaction is the interest share of a loan payment. Edit the payment to change it.",
     "is_stock_fees": "This transaction is the fee of a stock operation. Edit the operation to change the fee.",
     "splits_total_mismatch": "The sum of the splits ({{sum}} €) must equal the amount ({{total}} €)"
   },
   "transfer": {
     "same_account": "The two accounts must be different",
     "not_a_transfer_update": "Not a transfer — use PUT /api/transactions/:id",
+    "loan_account_locked": "A loan payment must stay on that loan's account.",
     "not_a_transfer_delete": "Not a transfer — use DELETE /api/transactions/:id"
   },
   "bank": {
