@@ -14,6 +14,7 @@
  * Usage :
  *   node docs/take-screenshots.mjs
  *   SCREENSHOT_CHANNEL=msedge node docs/take-screenshots.mjs   (navigateur installé, sans `npx playwright install`)
+ *   SCREENSHOT_THEME=dark node docs/take-screenshots.mjs       (un seul thème : light ou dark)
  *
  * Les captures sont enregistrées dans docs/screenshots/.
  */
@@ -23,6 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = process.env.SCREENSHOT_BASE ?? 'http://localhost:5173';
+const THEMES = process.env.SCREENSHOT_THEME ? [process.env.SCREENSHOT_THEME] : ['light', 'dark'];
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screenshots');
 
 const browser = await chromium.launch({ headless: true, channel: process.env.SCREENSHOT_CHANNEL });
@@ -147,15 +149,12 @@ async function captureAll(suffix) {
   await shot(`settings${suffix}`);
 }
 
-// ── Thème clair (noms d'origine) ────────────────────────────────────────────────
-console.log('Captures (clair)...');
-await page.emulateMedia({ colorScheme: 'light' });
-await captureAll('');
-
-// ── Thème sombre (suffixe -dark) ────────────────────────────────────────────────
-console.log('Captures (sombre)...');
-await page.emulateMedia({ colorScheme: 'dark' });
-await captureAll('-dark');
+// ── Thèmes : clair (noms d'origine), sombre (suffixe -dark) ─────────────────────
+for (const colorScheme of THEMES) {
+  console.log(`Captures (${colorScheme})...`);
+  await page.emulateMedia({ colorScheme });
+  await captureAll(colorScheme === 'dark' ? '-dark' : '');
+}
 
 await browser.close();
 console.log('Terminé — captures dans docs/screenshots/');
