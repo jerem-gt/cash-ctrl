@@ -67,11 +67,20 @@ export function liquidAccounts(accounts: Account[], exceptId: number): Account[]
   );
 }
 
-export function accountDisplayBalance(a: Account): number {
+/** Solde comptable ; pour un prêt, il inclut les intérêts des échéances à venir. */
+export function accountLedgerBalance(a: Account): number {
   if (a.envelope_type === 'life_insurance' || a.envelope_type === 'per') {
     return a.balance_insurance;
   }
   return a.balance + a.balance_stocks;
+}
+
+/** Valeur du compte dans le patrimoine ; un prêt en cours compte pour son capital restant dû. */
+export function accountDisplayBalance(a: Account): number {
+  if (a.envelope_type === 'loan' && !a.closed_at && a.capital_restant_du !== null) {
+    return 0 - Math.max(0, a.capital_restant_du);
+  }
+  return accountLedgerBalance(a);
 }
 
 export function accountSeniority(openingDate: string, t: TAccounts): string {

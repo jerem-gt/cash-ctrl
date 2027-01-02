@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ACCOUNTS } from '@/tests/fixtures';
+import { ACCOUNTS, LOAN_ACCOUNT } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
 
@@ -70,6 +70,22 @@ describe('AccountsPage', () => {
     await user.click(screen.getByRole('button', { name: /^banque$/i }));
     await screen.findByText('BNP');
     expect(screen.queryByText('Courant')).not.toBeInTheDocument();
+  });
+
+  it('déduit le capital restant dû des prêts du total de la banque', async () => {
+    server.use(
+      http.get('/api/accounts', () =>
+        HttpResponse.json([
+          { ...ACCOUNTS[0], balance: 20000 },
+          { ...LOAN_ACCOUNT, balance: -11650 },
+        ]),
+      ),
+    );
+    renderAccountsPage();
+
+    // 20 000 € de compte courant − 11 200 € de prêt ; la carte du prêt garde son montant positif
+    expect(await screen.findByText(/^8.800,00 €$/)).toBeInTheDocument();
+    expect(screen.getByText(/^11.200,00 €$/)).toBeInTheDocument();
   });
 
   it("affiche un état vide si aucun compte n'existe", async () => {

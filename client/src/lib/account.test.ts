@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
 
 import {
+  accountDisplayBalance,
+  accountLedgerBalance,
   accountSeniority,
   bankSortOrderMap,
   defaultAccountTypeId,
@@ -82,6 +84,37 @@ describe('accountSeniority', () => {
 
   it(`retourne "N ans N mois" pour une longue ancienneté`, () => {
     expect(accountSeniority('2023-01-25', t)).toBe('3 ans 3 mois');
+  });
+});
+
+describe('accountDisplayBalance', () => {
+  const loan: Account = {
+    ...makeAccount(1, 'Prêt', 'BNP'),
+    envelope_type: 'loan',
+    balance: -8840,
+    capital_restant_du: 8392,
+  };
+
+  it('compte un prêt en cours pour son capital restant dû, sans les intérêts à venir', () => {
+    expect(accountDisplayBalance(loan)).toBe(-8392);
+    expect(accountLedgerBalance(loan)).toBe(-8840);
+  });
+
+  it('renvoie zéro (et non -0) pour un prêt remboursé', () => {
+    expect(accountDisplayBalance({ ...loan, balance: 0, capital_restant_du: 0 })).toBe(0);
+  });
+
+  it('garde le solde comptable pour un prêt clôturé par anticipation ou sans échéancier', () => {
+    expect(accountDisplayBalance({ ...loan, balance: 0, closed_at: '2026-12-31' })).toBe(0);
+    expect(accountDisplayBalance({ ...loan, capital_restant_du: null })).toBe(-8840);
+  });
+
+  it('additionne espèces et titres, et prend la valeur des supports en assurance', () => {
+    const base = { ...makeAccount(2, 'PEA', 'BNP'), balance: 100, balance_stocks: 50 };
+    expect(accountDisplayBalance(base)).toBe(150);
+    expect(
+      accountDisplayBalance({ ...base, envelope_type: 'life_insurance', balance_insurance: 70 }),
+    ).toBe(70);
   });
 });
 

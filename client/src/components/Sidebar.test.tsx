@@ -1,3 +1,4 @@
+import type { Account } from '@cashctrl/types';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -11,7 +12,7 @@ import {
 import { setGroupBy } from '@/hooks/useAccountsGroupBy';
 import { accountDisplayBalance } from '@/lib/account';
 import { fmt } from '@/lib/format';
-import { ACCOUNTS } from '@/tests/fixtures';
+import { ACCOUNTS, LOAN_ACCOUNT } from '@/tests/fixtures';
 import { renderWithProviders } from '@/tests/helpers/renderWithProviders';
 import { server } from '@/tests/msw/server';
 
@@ -230,7 +231,7 @@ describe('Sidebar - favoris', () => {
     account(8, 'Delta', null),
   ];
 
-  function renderAccounts(accounts: typeof WITH_FAVORITES, route = '/') {
+  function renderAccounts(accounts: Account[], route = '/') {
     setGroupBy('bank');
     server.use(http.get('/api/accounts', () => HttpResponse.json(accounts)));
     return renderWithProviders(
@@ -290,6 +291,17 @@ describe('Sidebar - favoris', () => {
     expect(await screen.findByText('Compte 1')).toBeInTheDocument();
     expect(screen.getByText('Compte 8')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Alpha|Delta/ })).not.toBeInTheDocument();
+  });
+
+  it('compte un prêt en cours pour son capital restant dû, sans les intérêts à venir', async () => {
+    renderAccounts([
+      { ...ACCOUNTS[0], bank: 'BNP', balance: 20000, balance_stocks: 0 },
+      { ...LOAN_ACCOUNT, balance: -11650 },
+    ]);
+    const header = (await screen.findByText('BNP')).parentElement!;
+    expect(normalize(header.textContent)).toContain(normalize(fmt(8800)));
+    const patrimony = screen.getByText('Patrimoine Net').parentElement!;
+    expect(normalize(patrimony.textContent)).toContain(normalize(fmt(8800)));
   });
 
   it('garde le total complet du groupe', async () => {

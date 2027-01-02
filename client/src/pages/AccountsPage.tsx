@@ -303,11 +303,7 @@ export default function AccountsPage() {
           {/* Comptes actifs */}
           {groups.map(({ label, accounts: groupAccounts }) => {
             const subtotal = groupAccounts.reduce(
-              (sum, acc) =>
-                sum +
-                (acc.envelope_type === 'loan'
-                  ? Math.max(0, acc.capital_restant_du ?? 0)
-                  : accountDisplayBalance(acc)),
+              (sum, acc) => sum + accountDisplayBalance(acc),
               0,
             );
             return (
@@ -478,7 +474,7 @@ function AccountCard({
 
   const displayBal =
     acc.envelope_type === 'loan' && !isClosed
-      ? Math.max(0, acc.capital_restant_du ?? 0)
+      ? Math.abs(accountDisplayBalance(acc))
       : accountDisplayBalance(acc);
 
   const cardClass = isClosed

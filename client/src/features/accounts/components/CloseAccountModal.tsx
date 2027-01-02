@@ -4,7 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { Button, FormGroup, Input, ModalFrame, Select, showToast } from '@/components/ui';
 import { useCloseAccount } from '@/hooks/useAccounts';
-import { accountDisplayBalance } from '@/lib/account';
+import { accountLedgerBalance } from '@/lib/account';
 import { today } from '@/lib/dateUtils';
 import { fmtCurrency } from '@/lib/format';
 
@@ -18,7 +18,7 @@ export function CloseAccountModal({ account, activeAccounts, onClose }: Readonly
   const { t } = useTranslation('accounts');
   const { t: tc } = useTranslation('common');
 
-  const balance = Math.round(accountDisplayBalance(account) * 100) / 100;
+  const balance = Math.round(accountLedgerBalance(account) * 100) / 100;
   const needsTransfer = balance !== 0;
 
   const [closedAt, setClosedAt] = useState(today);

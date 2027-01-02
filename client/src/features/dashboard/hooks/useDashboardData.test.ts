@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { useDashboardData } from '@/features/dashboard/hooks/useDashboardData';
 import { monthLabel } from '@/lib/format';
+import { ACCOUNTS, LOAN_ACCOUNT } from '@/tests/fixtures';
 import { createHookWrapper } from '@/tests/helpers/hookWrapper';
 import { server } from '@/tests/msw/server';
 
@@ -39,6 +40,20 @@ describe('useDashboardData', () => {
     expect(result.current.monthIncome).toBe(3000);
     expect(result.current.monthExpense).toBe(1200);
     expect(result.current.bilan).toBe(1800);
+  });
+
+  it('déduit le capital restant dû des prêts du solde total', async () => {
+    server.use(
+      http.get('/api/accounts', () =>
+        HttpResponse.json([
+          { ...ACCOUNTS[0], balance: 20000, balance_stocks: 0 },
+          { ...LOAN_ACCOUNT, balance: -11650 },
+        ]),
+      ),
+    );
+    const { Wrapper } = createHookWrapper();
+    const { result } = renderHook(() => useDashboardData(), { wrapper: Wrapper });
+    await waitFor(() => expect(result.current.totalBalance).toBe(8800));
   });
 
   it('construit catData depuis expenses_by_category', async () => {
