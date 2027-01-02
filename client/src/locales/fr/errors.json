@@ -44,7 +44,9 @@
     "same_account": "Les deux comptes doivent être différents",
     "not_a_transfer_update": "Ce n'est pas un transfert — utilisez PUT /api/transactions/:id",
     "loan_account_locked": "Une mensualité de prêt reste versée au compte de ce prêt.",
-    "not_a_transfer_delete": "Ce n'est pas un transfert — utilisez DELETE /api/transactions/:id"
+    "not_a_transfer_delete": "Ce n'est pas un transfert — utilisez DELETE /api/transactions/:id",
+    "use_loan_prepayment": "Un prêt se rembourse depuis sa page, avec « Remboursement anticipé ».",
+    "is_loan_prepayment": "Ce virement est un remboursement anticipé : annulez-le depuis la page du prêt."
   },
   "bank": {
     "not_found": "Banque introuvable",
@@ -133,7 +135,18 @@
   },
   "loan": {
     "not_found": "Prêt introuvable",
-    "installment_not_found": "Mensualité introuvable"
+    "installment_not_found": "Mensualité introuvable",
+    "closed": "Ce prêt est clôturé.",
+    "installments_pending": "Validez d'abord les échéances dues avant cette date.",
+    "prepayment_not_found": "Remboursement anticipé introuvable",
+    "prepayment_exceeds": "Le montant dépasse le capital restant dû ({{remaining}} €).",
+    "prepayment_date_invalid": "La date doit être comprise entre la dernière opération du prêt ({{earliest}}) et aujourd'hui.",
+    "prepayment_source_invalid": "Ce compte ne peut pas être débité pour rembourser un prêt.",
+    "prepayment_locked": "Seul le dernier remboursement peut être annulé, tant qu'aucune échéance suivante n'est payée.",
+    "close_requires_prepayment": "Il reste du capital à rembourser : soldez le prêt par un remboursement anticipé.",
+    "reopen_requires_cancel": "Ce prêt a été soldé par anticipation : annulez ce remboursement pour le rouvrir.",
+    "installment_locked": "Cette échéance précède un remboursement anticipé : elle doit rester payée, capital compris.",
+    "balance_mismatch": "Le solde du compte ne correspond pas au capital restant dû : vérifiez les virements manuels et les mensualités modifiées."
   },
   "backup": {
     "invalid_filename": "Nom de fichier invalide",

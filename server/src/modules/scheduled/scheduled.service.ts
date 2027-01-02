@@ -1,6 +1,6 @@
 import type { Database } from 'better-sqlite3';
 
-import { getAccountEnvelopeType } from '../../lib/accountHelpers.js';
+import { assertNotLoanAccount, getAccountEnvelopeType } from '../../lib/accountHelpers.js';
 import { getTransferIds } from '../../lib/administrationDataConstants.js';
 import { BadRequestError, NotFoundError } from '../../lib/errors.js';
 import { generateScheduledTransactions } from '../../lib/generateScheduled.js';
@@ -31,6 +31,7 @@ export function scheduledCreate(db: Database, userId: number, data: CreateSchedu
   const { paymentMethodId } = getTransferIds(db, userId);
   checkTransferConstraints(data, paymentMethodId);
   checkVersementConstraints(db, data);
+  if (data.active) assertNotLoanAccount(db, data.to_account_id);
   const result = repo.create(userId, data);
   generateScheduledTransactions(userId, db);
   return repo.getById(Number(result.lastInsertRowid), userId)!;
@@ -47,6 +48,7 @@ export function scheduledUpdate(
   const { paymentMethodId } = getTransferIds(db, userId);
   checkTransferConstraints(data, paymentMethodId);
   checkVersementConstraints(db, data);
+  if (data.active) assertNotLoanAccount(db, data.to_account_id);
   repo.update(id, userId, data);
   generateScheduledTransactions(userId, db);
   return repo.getById(id, userId)!;

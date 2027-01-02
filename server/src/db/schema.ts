@@ -350,6 +350,26 @@ export function initSchema(db: Database) {
             UNIQUE (loan_id, installment_number)
         );
 
+        CREATE TABLE IF NOT EXISTS loan_prepayments
+        (
+            id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id                  INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            loan_id                  INTEGER NOT NULL REFERENCES loans (id) ON DELETE CASCADE,
+            date                     TEXT    NOT NULL,
+            amount                   INTEGER NOT NULL CHECK (amount > 0),
+            mode                     TEXT    NOT NULL CHECK (mode IN ('duration', 'payment')),
+            is_full                  INTEGER NOT NULL DEFAULT 0,
+            transaction_id           INTEGER REFERENCES transactions (id) ON DELETE SET NULL,
+            fees_transaction_id      INTEGER REFERENCES transactions (id) ON DELETE SET NULL,
+            interest_transaction_id  INTEGER REFERENCES transactions (id) ON DELETE SET NULL,
+            previous_monthly_payment INTEGER NOT NULL,
+            replaced_installments    TEXT    NOT NULL, -- échéances remplacées (JSON), rétablies à l'annulation
+            created_at               TEXT             DEFAULT (datetime('now'))
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_loan_prepayments_loan ON loan_prepayments(loan_id);
+        CREATE INDEX IF NOT EXISTS idx_loan_prepayments_txid ON loan_prepayments(transaction_id);
+
         CREATE INDEX IF NOT EXISTS idx_loan_installments_txid ON loan_installments(transaction_id);
 
         CREATE TABLE IF NOT EXISTS tax_brackets

@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 
 import type { ErrorCode } from './errorCodes.js';
-import { NotFoundError } from './errors.js';
+import { BadRequestError, NotFoundError } from './errors.js';
 
 /** Le compte appartient à l'utilisateur, sinon 404 `code` (`account.not_found` par défaut). */
 export function assertOwnedAccount(
@@ -15,6 +15,14 @@ export function assertOwnedAccount(
     .get(accountId, userId);
   if (!owned) {
     throw new NotFoundError(code);
+  }
+}
+
+/** Un prêt ne se rembourse que par ses échéances ou un remboursement anticipé. */
+export function assertNotLoanAccount(db: Database, accountId: number | null | undefined): void {
+  if (accountId == null) return;
+  if (db.prepare('SELECT 1 FROM loans WHERE account_id = ?').get(accountId)) {
+    throw new BadRequestError('transfer.use_loan_prepayment');
   }
 }
 

@@ -8,6 +8,7 @@ import { NotFoundError } from '../../lib/errors.js';
 import { parseIdParam } from '../../lib/routeHelpers.js';
 import { dateSchema, descriptionSchema, positiveAmountSchema } from '../../lib/validators.js';
 import { currentUserId, requireAuth } from '../../middleware.js';
+import { assertLoanPaymentEditable } from '../loans/loanGuards.js';
 import { createTransactionsRepo } from './transactions.repo.js';
 import { transactionCreate, transactionDelete, transactionUpdate } from './transactions.service.js';
 
@@ -102,6 +103,8 @@ export function createTransactionsRouter(db: Database): Router {
     if (!transactionsRepo.getById(id, userId)) {
       throw new NotFoundError('transaction.not_found');
     }
+
+    assertLoanPaymentEditable(db, id, data);
 
     transactionsRepo.setValidated(userId, id, data.validated);
     res.json(transactionsRepo.getWithDetails(id));

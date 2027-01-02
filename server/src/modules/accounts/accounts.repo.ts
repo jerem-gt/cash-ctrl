@@ -42,7 +42,11 @@ const ACCOUNT_SELECT = `
          a.initial_balance + COALESCE(bal_all.s, 0) AS balance_all,
          COALESCE(stocks.s, 0)                      AS balance_stocks,
          COALESCE(ins.s, 0)                         AS balance_insurance,
-         l.principal_amount - COALESCE(inst_val.s, 0)  AS capital_restant_du
+         CASE
+           WHEN l.id IS NULL THEN NULL
+           WHEN a.closed_at IS NOT NULL THEN 0
+           ELSE l.principal_amount - COALESCE(inst_val.s, 0) - COALESCE(prepaid.s, 0)
+         END                            AS capital_restant_du
   FROM accounts a
   LEFT JOIN banks b ON a.bank_id = b.id
   LEFT JOIN account_types at ON a.account_type_id = at.id
@@ -71,7 +75,10 @@ const ACCOUNT_SELECT = `
     FROM loan_installments li
     INNER JOIN transactions t ON t.id = li.transaction_id AND t.validated = 1
     GROUP BY li.loan_id
-  ) inst_val ON inst_val.loan_id = l.id`;
+  ) inst_val ON inst_val.loan_id = l.id
+  LEFT JOIN (
+    SELECT loan_id, SUM(amount) AS s FROM loan_prepayments GROUP BY loan_id
+  ) prepaid ON prepaid.loan_id = l.id`;
 
 const FREQUENT_TX_MONTHS = 6;
 const FREQUENT_TX_MIN_COUNT = 2;

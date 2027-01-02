@@ -8,6 +8,7 @@ import { toCents, toEuros } from '../../lib/money.js';
 import { parseIdParam } from '../../lib/routeHelpers.js';
 import { dateSchema, nameSchema, optionalDateSchema } from '../../lib/validators.js';
 import { currentUserId, requireAuth } from '../../middleware.js';
+import { createLoanPrepaymentsRepo } from '../loans/loanPrepayments.repo.js';
 import { createLoansRepo } from '../loans/loans.repo.js';
 import { createTransfersRepo } from '../transfers/transfers.repo.js';
 import { createAccountsRepo } from './accounts.repo.js';
@@ -44,6 +45,7 @@ export const favoritesReorderSchema = z
 export function createAccountsRouter(db: Database): Router {
   const accountsRepo = createAccountsRepo(db);
   const loansRepo = createLoansRepo(db);
+  const prepaymentsRepo = createLoanPrepaymentsRepo(db);
   const transfersRepo = createTransfersRepo(db);
   const router = Router();
   router.use(requireAuth);
@@ -129,6 +131,9 @@ export function createAccountsRouter(db: Database): Router {
       throw new BadRequestError('account.already_closed');
     }
     const data = closeSchema.parse(req.body);
+    if ((account.capital_restant_du ?? 0) > 0) {
+      throw new ConflictError('loan.close_requires_prepayment');
+    }
     const isInsurance =
       account.envelope_type === 'life_insurance' || account.envelope_type === 'per';
     const balance = toEuros(toCents(isInsurance ? account.balance_insurance : account.balance));
@@ -166,6 +171,14 @@ export function createAccountsRouter(db: Database): Router {
     }
     if (!account.closed_at) {
       throw new BadRequestError('account.not_closed');
+    }
+    if (prepaymentsRepo.isFullyPrepaid(id)) {
+      throw new ConflictError('loan.reopen_requires_cancel');
+    }
+    // Prêt clôturé par un simple virement : le rouvrir ferait réapparaître une dette déjà réglée
+    const loan = prepaymentsRepo.getStateByAccount(id);
+    if (loan && loan.balance !== -loan.remaining) {
+      throw new ConflictError('loan.balance_mismatch');
     }
     accountsRepo.reopen(userId, id);
     res.json(accountsRepo.getById(id, userId));

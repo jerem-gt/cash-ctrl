@@ -12,6 +12,26 @@ import { dateSchema, optionalDateSchema } from '../../lib/validators.js';
 import { currentUserId, requireAuth } from '../../middleware.js';
 import { createImportRepo } from './import.repo.js';
 
+const replacedInstallmentsSchema = z
+  .array(
+    z.object({
+      installment_number: z.number().int().positive(),
+      due_date: dateSchema,
+      total_amount: z.number().int(),
+      principal_amount: z.number().int(),
+      interest_amount: z.number().int(),
+    }),
+  )
+  .nonempty();
+
+function isReplacedInstallments(json: string): boolean {
+  try {
+    return replacedInstallmentsSchema.safeParse(JSON.parse(json)).success;
+  } catch {
+    return false;
+  }
+}
+
 const newAccountSchema = z.object({
   source_name: z.string().min(1),
   name: z.string().min(1).max(100),
@@ -255,6 +275,21 @@ export const jsonFullSchema = z.object({
           interest_transaction_id: z.number().int().positive().nullable().optional(),
         }),
       ),
+      prepayments: z
+        .array(
+          z.object({
+            date: dateSchema,
+            amount: z.number().int().positive(),
+            mode: z.enum(['duration', 'payment']),
+            is_full: z.number().int().min(0).max(1),
+            transaction_id: z.number().int().positive().nullable(),
+            fees_transaction_id: z.number().int().positive().nullable(),
+            interest_transaction_id: z.number().int().positive().nullable(),
+            previous_monthly_payment: z.number().int().positive(),
+            replaced_installments: z.string().refine(isReplacedInstallments),
+          }),
+        )
+        .default([]),
     }),
   ),
   insurance_supports: z

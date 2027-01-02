@@ -39,7 +39,7 @@ interface LoanRow {
   name: string;
   bank: string;
   interest_rate: number;
-  principal_amount: number;
+  principal_after_prepayments: number;
 }
 
 interface InstallmentRow {
@@ -130,7 +130,10 @@ export function createBrokerSummaryRepo(db: Database) {
     const rows = db
       .prepare<[number], LoanRow>(
         `SELECT l.id, l.account_id, a.name, COALESCE(b.name, '') AS bank,
-                l.interest_rate, l.principal_amount
+                l.interest_rate,
+                l.principal_amount - COALESCE(
+                  (SELECT SUM(amount) FROM loan_prepayments WHERE loan_id = l.id), 0
+                ) AS principal_after_prepayments
          FROM loans l
          JOIN accounts a ON a.id = l.account_id
          LEFT JOIN banks b ON b.id = a.bank_id
@@ -155,7 +158,7 @@ export function createBrokerSummaryRepo(db: Database) {
       const paidPrincipal = installments
         .filter((i) => i.validated === 1)
         .reduce((sum, i) => sum + i.principal_amount, 0);
-      const remaining = Math.max(0, loan.principal_amount - paidPrincipal);
+      const remaining = Math.max(0, loan.principal_after_prepayments - paidPrincipal);
       if (remaining <= 0 || unpaid.length === 0) continue;
       result.push({
         account_id: loan.account_id,

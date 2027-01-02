@@ -152,24 +152,31 @@ export function computeYearlyWealth(db: Database, userId: number): YearlyWealth 
     )
     .all(userId);
 
-  type InstallmentRow = { loan_id: number; principal_cents: number; date: string };
-  const installmentRows: InstallmentRow[] =
+  // Échéances payées, remboursements anticipés, et solde de tout compte d'un prêt clôturé
+  type RepaidRow = { loan_id: number; principal_cents: number; date: string };
+  const repaidRows: RepaidRow[] =
     loanData.length === 0
       ? []
       : db
-          .prepare<[number], InstallmentRow>(
+          .prepare<[number, number, number], RepaidRow>(
             `SELECT li.loan_id, li.principal_amount AS principal_cents, t.date
              FROM loan_installments li
              INNER JOIN transactions t ON t.id = li.transaction_id AND t.validated = 1
              WHERE li.user_id = ?
-             ORDER BY t.date`,
+             UNION ALL
+             SELECT loan_id, amount, date FROM loan_prepayments WHERE user_id = ?
+             UNION ALL
+             SELECT l.id, l.principal_amount, a.closed_at
+             FROM loans l JOIN accounts a ON a.id = l.account_id
+             WHERE l.user_id = ? AND a.closed_at IS NOT NULL
+             ORDER BY 3`,
           )
-          .all(userId);
+          .all(userId, userId, userId);
 
   // Capital restant dû per loan account at year-end (in euros, positive = remaining debt)
   const capitalRestantAt = (yearEnd: string): Map<number, number> => {
     const repaidMap = new Map<number, number>();
-    for (const row of installmentRows) {
+    for (const row of repaidRows) {
       if (row.date > yearEnd) break;
       repaidMap.set(row.loan_id, (repaidMap.get(row.loan_id) ?? 0) + row.principal_cents);
     }

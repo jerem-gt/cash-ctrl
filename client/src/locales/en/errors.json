@@ -44,7 +44,9 @@
     "same_account": "The two accounts must be different",
     "not_a_transfer_update": "Not a transfer — use PUT /api/transactions/:id",
     "loan_account_locked": "A loan payment must stay on that loan's account.",
-    "not_a_transfer_delete": "Not a transfer — use DELETE /api/transactions/:id"
+    "not_a_transfer_delete": "Not a transfer — use DELETE /api/transactions/:id",
+    "use_loan_prepayment": "Repay a loan from its page, using “Early repayment”.",
+    "is_loan_prepayment": "This transfer is an early repayment: cancel it from the loan page."
   },
   "bank": {
     "not_found": "Bank not found",
@@ -133,7 +135,18 @@
   },
   "loan": {
     "not_found": "Loan not found",
-    "installment_not_found": "Installment not found"
+    "installment_not_found": "Installment not found",
+    "closed": "This loan is closed.",
+    "installments_pending": "Validate the payments due before this date first.",
+    "prepayment_not_found": "Early repayment not found",
+    "prepayment_exceeds": "The amount exceeds the outstanding principal (€{{remaining}}).",
+    "prepayment_date_invalid": "The date must be between the loan's last operation ({{earliest}}) and today.",
+    "prepayment_source_invalid": "This account cannot be debited to repay a loan.",
+    "prepayment_locked": "Only the latest early repayment can be cancelled, as long as no later payment has been made.",
+    "close_requires_prepayment": "There is still principal to repay: settle the loan with an early repayment.",
+    "reopen_requires_cancel": "This loan was settled early: cancel that repayment to reopen it.",
+    "installment_locked": "This payment precedes an early repayment: it must stay paid, principal included.",
+    "balance_mismatch": "The account balance does not match the outstanding principal: check manual transfers and edited payments."
   },
   "backup": {
     "invalid_filename": "Invalid filename",

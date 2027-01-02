@@ -2,11 +2,12 @@ import type { Loan, LoanInstallment } from '@cashctrl/types';
 import type { Database } from 'better-sqlite3';
 
 import { getAccountTypeIds } from '../../lib/administrationDataConstants.js';
-import { dateStr } from '../../lib/dateUtils.js';
 import { toCents, toEuros } from '../../lib/money.js';
 import { createTransfersRepo } from '../transfers/transfers.repo.js';
 import { createLoanInterestRepo } from './loanInterest.js';
+import { createLoanPrepaymentsRepo } from './loanPrepayments.repo.js';
 import type { CreateLoanInput, UpdateInstallmentInput, UpdateLoanInput } from './loans.types.js';
+import { buildSchedule, calcMonthlyPayment } from './loanSchedule.js';
 
 function mapLoan(row: Loan): Loan {
   return {
@@ -25,50 +26,10 @@ function mapInstallment<T extends LoanInstallment>(row: T): T {
   };
 }
 
-function addMonths(s: string, n: number): string {
-  const [y, m, d] = s.split('-').map(Number);
-  const target = new Date(y, m - 1 + n, 1);
-  const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  const day = Math.min(d, maxDay);
-  return dateStr(new Date(target.getFullYear(), target.getMonth(), day));
-}
-
-function calcMonthlyPayment(principal: number, annualRate: number, months: number): number {
-  if (annualRate === 0) return toEuros(toCents(principal / months));
-  const r = annualRate / 12;
-  const payment = (principal * r * (1 + r) ** months) / ((1 + r) ** months - 1);
-  return toEuros(toCents(payment));
-}
-
-function buildSchedule(
-  principal: number,
-  annualRate: number,
-  months: number,
-  startDate: string,
-  monthlyPayment: number,
-) {
-  const r = annualRate / 12;
-  let remaining = principal;
-  return Array.from({ length: months }, (_, i) => {
-    const n = i + 1;
-    const interestAmt = toEuros(toCents(remaining * r));
-    const isLast = n === months;
-    const principalAmt = isLast ? remaining : toEuros(toCents(monthlyPayment - interestAmt));
-    const totalAmt = isLast ? toEuros(toCents(remaining + interestAmt)) : monthlyPayment;
-    remaining = toEuros(toCents(remaining - principalAmt));
-    return {
-      installment_number: n,
-      due_date: addMonths(startDate, i),
-      total_amount: totalAmt,
-      principal_amount: principalAmt,
-      interest_amount: interestAmt,
-    };
-  });
-}
-
 export function createLoansRepo(db: Database) {
   const transfersRepo = createTransfersRepo(db);
   const interestRepo = createLoanInterestRepo(db);
+  const prepaymentsRepo = createLoanPrepaymentsRepo(db);
 
   const getByAccountIdStmt = db.prepare<{ accountId: number; userId: number }, Loan>(
     'SELECT * FROM loans WHERE account_id = :accountId AND user_id = :userId',
@@ -360,6 +321,8 @@ export function createLoansRepo(db: Database) {
       const peerTxIds = getInstallmentPeerTxIdsStmt.all({ loanId: loan.id });
 
       db.transaction(() => {
+        prepaymentsRepo.deleteAllTransactions(loan.id);
+
         // Supprimer les expenses de remboursement sur le compte débiteur
         for (const { peer_id } of peerTxIds) {
           deleteTxStmt.run({ id: peer_id });

@@ -49,6 +49,10 @@ export const ERROR_MESSAGES = {
     "Ce n'est pas un transfert — utilisez PUT /api/transactions/:id",
   'transfer.not_a_transfer_delete':
     "Ce n'est pas un transfert — utilisez DELETE /api/transactions/:id",
+  'transfer.use_loan_prepayment':
+    'Un prêt se rembourse depuis sa page, avec « Remboursement anticipé ».',
+  'transfer.is_loan_prepayment':
+    'Ce virement est un remboursement anticipé : annulez-le depuis la page du prêt.',
   'transfer.loan_account_locked': 'Une mensualité de prêt reste versée au compte de ce prêt.',
 
   // ── Banques ───────────────────────────────────────────────────────────────
@@ -121,6 +125,23 @@ export const ERROR_MESSAGES = {
   // ── Prêts ─────────────────────────────────────────────────────────────────
   'loan.not_found': 'Prêt introuvable',
   'loan.installment_not_found': 'Mensualité introuvable',
+  'loan.closed': 'Ce prêt est clôturé.',
+  'loan.installments_pending': "Validez d'abord les échéances dues avant cette date.",
+  'loan.prepayment_not_found': 'Remboursement anticipé introuvable',
+  'loan.prepayment_exceeds': 'Le montant dépasse le capital restant dû ({{remaining}} €).',
+  'loan.prepayment_date_invalid':
+    "La date doit être comprise entre la dernière opération du prêt ({{earliest}}) et aujourd'hui.",
+  'loan.prepayment_source_invalid': 'Ce compte ne peut pas être débité pour rembourser un prêt.',
+  'loan.prepayment_locked':
+    "Seul le dernier remboursement peut être annulé, tant qu'aucune échéance suivante n'est payée.",
+  'loan.installment_locked':
+    'Cette échéance précède un remboursement anticipé : elle doit rester payée, capital compris.',
+  'loan.balance_mismatch':
+    'Le solde du compte ne correspond pas au capital restant dû : vérifiez les virements manuels et les mensualités modifiées.',
+  'loan.close_requires_prepayment':
+    'Il reste du capital à rembourser : soldez le prêt par un remboursement anticipé.',
+  'loan.reopen_requires_cancel':
+    'Ce prêt a été soldé par anticipation : annulez ce remboursement pour le rouvrir.',
 
   // ── Sauvegardes ───────────────────────────────────────────────────────────
   'backup.invalid_filename': 'Nom de fichier invalide',

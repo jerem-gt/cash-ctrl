@@ -44,6 +44,8 @@ import {
 } from '../modules/insurance/insurance.routes.js';
 import {
   createLoanSchema,
+  prepaymentPreviewSchema,
+  prepaymentSchema,
   updateInstallmentSchema,
   updateLoanSchema,
 } from '../modules/loans/loans.routes.js';
@@ -148,6 +150,7 @@ const pTransactionId = [pathInt('transactionId')];
 const pAccountIdOperationId = [pathInt('accountId'), pathInt('operationId')];
 const pAccountIdSupportId = [pathInt('accountId'), pathInt('supportId')];
 const pTransactionIdLinkedId = [pathInt('transactionId'), pathInt('linkedId')];
+const pLoanIdPrepaymentId = [pathInt('loanId'), pathInt('prepaymentId')];
 const pLoanIdInstallmentId = [pathInt('loanId'), pathInt('installmentId')];
 
 // ─── spec ──────────────────────────────────────────────────────────────────
@@ -236,7 +239,7 @@ export function buildOpenApiSpec() {
           security: sessionAuth,
           parameters: pId,
           requestBody: body(closeSchema),
-          responses: { ...r200(), ...r400, ...r404 },
+          responses: { ...r200(), ...r400, ...r404, ...r409 },
         },
       },
       '/api/accounts/{id}/reopen': {
@@ -245,7 +248,7 @@ export function buildOpenApiSpec() {
           summary: 'Réouvrir un compte',
           security: sessionAuth,
           parameters: pId,
-          responses: { ...r200(), ...r400, ...r404 },
+          responses: { ...r200(), ...r400, ...r404, ...r409 },
         },
       },
 
@@ -420,14 +423,14 @@ export function buildOpenApiSpec() {
           security: sessionAuth,
           parameters: pId,
           requestBody: body(transactionSchema),
-          responses: { ...r200(), ...r400, ...r404 },
+          responses: { ...r200(), ...r400, ...r404, ...r409 },
         },
         delete: {
           tags: ['Transactions'],
           summary: 'Supprimer une transaction',
           security: sessionAuth,
           parameters: pId,
-          responses: { ...r204, ...r400, ...r404 },
+          responses: { ...r204, ...r400, ...r404, ...r409 },
         },
       },
       '/api/transactions/{id}/validate': {
@@ -437,7 +440,7 @@ export function buildOpenApiSpec() {
           security: sessionAuth,
           parameters: pId,
           requestBody: body(validateSchema),
-          responses: { ...r200(), ...r400, ...r404 },
+          responses: { ...r200(), ...r400, ...r404, ...r409 },
         },
       },
 
@@ -458,14 +461,14 @@ export function buildOpenApiSpec() {
           security: sessionAuth,
           parameters: pId,
           requestBody: body(transferUpdateSchema),
-          responses: { ...r200(), ...r400, ...r404 },
+          responses: { ...r200(), ...r400, ...r404, ...r409 },
         },
         delete: {
           tags: ['Transfers'],
           summary: 'Supprimer un virement',
           security: sessionAuth,
           parameters: pId,
-          responses: { ...r204, ...r400, ...r404 },
+          responses: { ...r204, ...r400, ...r404, ...r409 },
         },
       },
 
@@ -888,7 +891,44 @@ export function buildOpenApiSpec() {
           security: sessionAuth,
           parameters: pLoanIdInstallmentId,
           requestBody: body(updateInstallmentSchema),
+          responses: { ...r200(), ...r400, ...r404, ...r409 },
+        },
+      },
+
+      '/api/loans/{loanId}/prepayments': {
+        get: {
+          tags: ['Loans'],
+          summary: "Remboursements anticipés d'un prêt",
+          security: sessionAuth,
+          parameters: pLoanId,
           responses: { ...r200(), ...r400, ...r404 },
+        },
+        post: {
+          tags: ['Loans'],
+          summary: 'Rembourser un prêt par anticipation (partiel ou total)',
+          security: sessionAuth,
+          parameters: pLoanId,
+          requestBody: body(prepaymentSchema),
+          responses: { ...r201, ...r400, ...r404, ...r409 },
+        },
+      },
+      '/api/loans/{loanId}/prepayments/preview': {
+        post: {
+          tags: ['Loans'],
+          summary: "Simuler un remboursement anticipé, sans l'enregistrer",
+          security: sessionAuth,
+          parameters: pLoanId,
+          requestBody: body(prepaymentPreviewSchema),
+          responses: { ...r200(), ...r400, ...r404, ...r409 },
+        },
+      },
+      '/api/loans/{loanId}/prepayments/{prepaymentId}': {
+        delete: {
+          tags: ['Loans'],
+          summary: 'Annuler le dernier remboursement anticipé',
+          security: sessionAuth,
+          parameters: pLoanIdPrepaymentId,
+          responses: { ...r204, ...r400, ...r404, ...r409 },
         },
       },
 

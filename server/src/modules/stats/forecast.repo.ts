@@ -97,10 +97,12 @@ export function createForecastRepo(db: Database) {
     SELECT a.id AS account_id, a.name AS account_name, a.bank_id,
            a.initial_balance + COALESCE(bal.s, 0) AS balance
     FROM accounts a
+    LEFT JOIN account_types at ON at.id = a.account_type_id
     LEFT JOIN (
       ${VALIDATED_TX_SUM_SELECT} GROUP BY account_id
     ) bal ON bal.account_id = a.id
     WHERE a.user_id = :userId AND a.closed_at IS NULL
+      AND at.envelope_type IS NOT 'loan' -- toujours négatif : ni projection ni alerte
       AND (:accountId IS NULL OR a.id = :accountId)
   `);
 

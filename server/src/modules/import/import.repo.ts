@@ -1,5 +1,6 @@
 import type { Database, Statement } from 'better-sqlite3';
 
+import { assertNotLoanAccount } from '../../lib/accountHelpers.js';
 import { getTransferIds } from '../../lib/administrationDataConstants.js';
 import { toCents } from '../../lib/money.js';
 import type { FullExport } from '../export/export.types.js';
@@ -130,6 +131,8 @@ function insertImportTransfers(
     const fromId = resolveAccount(accountMap, tf.from_account_id, tf.from_account_source_name);
     const toId = resolveAccount(accountMap, tf.to_account_id, tf.to_account_source_name);
     if (fromId === null || toId === null) continue;
+    assertNotLoanAccount(deps.db, fromId);
+    assertNotLoanAccount(deps.db, toId);
     const tfCents = toCents(tf.amount);
     const expenseId = Number(
       deps.insertTxStmt.run({
@@ -295,6 +298,12 @@ export function createImportRepo(db: Database) {
     INSERT OR IGNORE INTO loan_installments
     (user_id, loan_id, installment_number, due_date, total_amount, principal_amount, interest_amount, transaction_id, interest_transaction_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insertPrepayment = db.prepare(`
+    INSERT INTO loan_prepayments
+    (user_id, loan_id, date, amount, mode, is_full, transaction_id,
+     fees_transaction_id, interest_transaction_id, previous_monthly_payment, replaced_installments)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const findInsuranceSupportByName = db.prepare<[number, string], { id: number }>(
     `SELECT id FROM insurance_supports WHERE account_id = ? AND name = ?`,
@@ -661,6 +670,21 @@ export function createImportRepo(db: Database) {
           inst.interest_amount,
           resolveFromMap(inst.transaction_id, txMap),
           resolveFromMap(inst.interest_transaction_id ?? null, txMap),
+        );
+      }
+      for (const p of loan.prepayments ?? []) {
+        insertPrepayment.run(
+          userId,
+          newLoanId,
+          p.date,
+          p.amount,
+          p.mode,
+          p.is_full,
+          resolveFromMap(p.transaction_id, txMap),
+          resolveFromMap(p.fees_transaction_id, txMap),
+          resolveFromMap(p.interest_transaction_id, txMap),
+          p.previous_monthly_payment,
+          p.replaced_installments,
         );
       }
       // Ancien export : dépense globale d'intérêts à répartir sur les mensualités

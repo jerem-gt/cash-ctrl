@@ -10,6 +10,7 @@ import {
   FullExportInsuranceSupport,
   FullExportLoan,
   FullExportLoanInstallment,
+  FullExportLoanPrepayment,
   FullExportPaymentMethod,
   FullExportScheduled,
   FullExportSplit,
@@ -149,7 +150,7 @@ export function createExportRepo(db: Database) {
         .all(userId);
 
       const loansRaw = db
-        .prepare<[number], Omit<FullExportLoan, 'installments'>>(
+        .prepare<[number], Omit<FullExportLoan, 'installments' | 'prepayments'>>(
           `SELECT l.id, l.account_id, l.principal_amount, l.interest_rate,
                   l.duration_months, l.start_date, l.monthly_payment,
                   l.source_account_id, l.deposit_account_id, l.deposit_transaction_id
@@ -187,9 +188,17 @@ export function createExportRepo(db: Database) {
         installsByLoanId.set(inst.loan_id, list);
       }
 
+      const prepaymentsStmt = db.prepare<[number], FullExportLoanPrepayment>(
+        `SELECT date, amount, mode, is_full, transaction_id,
+                fees_transaction_id, interest_transaction_id, previous_monthly_payment,
+                replaced_installments
+         FROM loan_prepayments WHERE loan_id = ? ORDER BY id`,
+      );
+
       const loans: FullExportLoan[] = loansRaw.map((l) => ({
         ...l,
         installments: installsByLoanId.get(l.id) ?? [],
+        prepayments: prepaymentsStmt.all(l.id),
       }));
 
       const insuranceSupports = db

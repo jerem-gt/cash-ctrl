@@ -201,6 +201,35 @@ export interface LoanInstallment {
   transaction_validated: number | null;
 }
 
+export type PrepaymentMode = 'duration' | 'payment';
+
+export interface LoanPrepayment {
+  id: number;
+  loan_id: number;
+  date: string;
+  amount: number;
+  mode: PrepaymentMode;
+  is_full: number;
+  fees: number;
+  accrued_interest: number;
+}
+
+export interface LoanPrepaymentPreview {
+  is_full: boolean;
+  remaining_before: number;
+  remaining_after: number;
+  monthly_payment_before: number;
+  monthly_payment_after: number;
+  end_date_before: string;
+  end_date_after: string;
+  installments_before: number;
+  installments_after: number;
+  /** Intérêts courus calculés au prorata, à proposer par défaut. */
+  accrued_interest_due: number;
+  interest_saved: number;
+  total_debited: number;
+}
+
 // ─── Stocks ───────────────────────────────────────────────────────────────────
 
 export interface StockPosition {

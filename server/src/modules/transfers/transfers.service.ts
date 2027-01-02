@@ -1,8 +1,9 @@
 import type { Database } from 'better-sqlite3';
 
-import { assertOwnedAccount } from '../../lib/accountHelpers.js';
+import { assertNotLoanAccount, assertOwnedAccount } from '../../lib/accountHelpers.js';
 import { BadRequestError, NotFoundError } from '../../lib/errors.js';
 import { toCents } from '../../lib/money.js';
+import { assertLoanPaymentEditable } from '../loans/loanGuards.js';
 import { createLoanInterestRepo } from '../loans/loanInterest.js';
 import { createStocksRepo } from '../stocks/stocks.repo.js';
 import { createTransactionsRepo } from '../transactions/transactions.repo.js';
@@ -28,6 +29,8 @@ export function transferCreate(db: Database, userId: number, data: TransferInput
   }
   assertOwnedAccount(db, data.from_account_id, userId);
   assertOwnedAccount(db, data.to_account_id, userId);
+  assertNotLoanAccount(db, data.from_account_id);
+  assertNotLoanAccount(db, data.to_account_id);
 
   return transfersRepo.create(userId, data);
 }
@@ -44,6 +47,10 @@ export function transferUpdate(
   const tx = transactionsRepo.getById(id, userId);
   if (!tx) throw new NotFoundError('transaction.not_found');
   if (!tx.transfer_peer_id) throw new BadRequestError('transfer.not_a_transfer_update');
+  assertLoanPaymentEditable(db, id, {
+    validated: data.validated,
+    amountCents: toCents(data.amount),
+  });
 
   if (data.from_account_id) assertOwnedAccount(db, data.from_account_id, userId);
   if (data.to_account_id) assertOwnedAccount(db, data.to_account_id, userId);
@@ -61,6 +68,9 @@ export function transferUpdate(
   );
 
   const peerId = tx.transfer_peer_id;
+  const peer = transactionsRepo.getById(peerId, userId);
+  if (thisAccountId !== tx.account_id) assertNotLoanAccount(db, thisAccountId);
+  if (peerAccountId !== peer?.account_id) assertNotLoanAccount(db, peerAccountId);
   db.transaction(() => {
     transfersRepo.updateBothShared(userId, id, peerId, {
       amount: data.amount,
@@ -84,6 +94,7 @@ export function transferDelete(db: Database, userId: number, id: number) {
   const tx = transactionsRepo.getById(id, userId);
   if (!tx) throw new NotFoundError('transaction.not_found');
   if (!tx.transfer_peer_id) throw new BadRequestError('transfer.not_a_transfer_delete');
+  assertLoanPaymentEditable(db, id);
 
   const opThis = stocksRepo.getOperationByTransactionId(id);
   const opPeer = stocksRepo.getOperationByTransactionId(tx.transfer_peer_id);

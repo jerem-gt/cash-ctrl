@@ -1,4 +1,4 @@
-import type { Availability } from '@cashctrl/types';
+import type { Availability, PrepaymentMode } from '@cashctrl/types';
 
 export interface FullExportAccountType {
   id: number;
@@ -118,6 +118,18 @@ export interface FullExportLoanInstallment {
   interest_transaction_id?: number | null;
 }
 
+export interface FullExportLoanPrepayment {
+  date: string;
+  amount: number;
+  mode: PrepaymentMode;
+  is_full: number;
+  transaction_id: number | null;
+  fees_transaction_id: number | null;
+  interest_transaction_id: number | null;
+  previous_monthly_payment: number;
+  replaced_installments: string;
+}
+
 export interface FullExportLoan {
   id: number;
   account_id: number;
@@ -130,6 +142,7 @@ export interface FullExportLoan {
   deposit_account_id: number;
   deposit_transaction_id: number | null;
   installments: FullExportLoanInstallment[];
+  prepayments?: FullExportLoanPrepayment[];
 }
 
 export interface FullExportInsuranceSupport {
