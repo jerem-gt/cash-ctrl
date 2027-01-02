@@ -13,6 +13,7 @@
  *
  * Usage :
  *   node docs/take-screenshots.mjs
+ *   SCREENSHOT_CHANNEL=msedge node docs/take-screenshots.mjs   (navigateur installé, sans `npx playwright install`)
  *
  * Les captures sont enregistrées dans docs/screenshots/.
  */
@@ -24,9 +25,10 @@ import { fileURLToPath } from 'node:url';
 const BASE = process.env.SCREENSHOT_BASE ?? 'http://localhost:5173';
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screenshots');
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, channel: process.env.SCREENSHOT_CHANNEL });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
 const page = await ctx.newPage();
+page.setDefaultTimeout(10_000);
 
 async function shot(name) {
   await page.waitForTimeout(2000);
@@ -68,11 +70,12 @@ async function captureAll(suffix) {
 
   await page.goto(`${BASE}/reports`);
   await page.waitForTimeout(1000);
-  // Sélectionner 2025 + comparer avec 2024 pour montrer la comparaison annuelle
-  const selects = await page.locator('select').all();
-  await selects[0].selectOption('2026');
-  await page.waitForTimeout(500);
-  await selects[1].selectOption('2025');
+  // 2026 comparée à 2025 : la comparaison se coche dans un menu, refermé avant la capture
+  await page.locator('main select').first().selectOption('2026');
+  const compare = page.getByRole('button', { name: /^Comparer avec/ });
+  await compare.click();
+  await page.getByRole('checkbox', { name: '2025' }).check();
+  await page.mouse.click(640, 5);
   await shot(`reports${suffix}`);
 
   // Synthèse courtier : réglages de démonstration posés dans le navigateur
